@@ -34,3 +34,5 @@
 .material-presets button{padding:7px 3px;border:1px solid #39463a;border-radius:6px;background:#222d24;color:#9eae9f;font-size:9px}
 .material-presets button:disabled{opacity:.35}
 @media(max-width:700px){.material-controls{padding:10px}.material-presets button{padding:9px 2px}}
+
+.vertex-move-controls{display:flex;gap:4px;flex-wrap:wrap;width:100%}.vertex-move-controls button{flex:1;min-width:36px}
