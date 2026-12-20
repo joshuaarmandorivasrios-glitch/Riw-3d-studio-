@@ -108,3 +108,12 @@
 - Successful validation run after bundle splitting: `50672522471` passed TypeScript validation, all 13 geometry tests and the production build. The Three.js core chunk remains 724.03 kB raw / 187.09 kB gzip; this is a known performance target, not a build failure.
 - A lightweight scan of the current public source/docs files found no obvious private-key, GitHub-token, API-key or JWT patterns. This is not a substitute for GitHub's full secret scanning/history review.
 - The CI portion is validated. Hands-on Android touch behavior, transform gizmo use and GLB export still need device verification before the full editing milestone can be closed.
+
+
+## 2026-12-20 — Android-sized browser smoke tests
+- Added Playwright and an Android-sized Chromium project to the validation workflow.
+- Added smoke coverage for editor startup, primitive creation, access to vertex/edge/face editing controls, and binary GLB download.
+- Fixed test discovery so Vitest only runs geometry unit tests and Playwright owns the dedicated `.e2e.ts` suite.
+- Fixed a strict-locator ambiguity in the mobile test by targeting the visible mobile-panel hint.
+- Successful end-to-end validation run: `50673225564`. TypeScript validation passed, all 13 geometry tests passed, the production build passed, and all 3 Android-sized browser tests passed.
+- Browser emulation is not a substitute for testing on the actual Android phone. Physical touch-gizmo, orbit/pinch gestures and device GLB export remain to be checked before closing the complete editing milestone.
