@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createBoxMesh, extrudeFace, insetFace, rebuildEdges, triangulateMesh, validateMeshData } from './mesh'
+import { bevelFace, createBoxMesh, extrudeFace, insetFace, rebuildEdges, triangulateMesh, validateMeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
   it('creates a valid closed box with eight vertices, twelve edges and six faces', () => {
@@ -23,6 +23,14 @@ describe('RIW editable mesh kernel', () => {
 
   it('insets a face and preserves valid manifold-style face loops', () => {
     const result = insetFace(createBoxMesh(), 2, 0.2)
+    expect(result.vertices).toHaveLength(12)
+    expect(result.faces).toHaveLength(10)
+    expect(validateMeshData(result).valid).toBe(true)
+  })
+
+
+  it('bevels a face with a validated inset cap and offset', () => {
+    const result = bevelFace(createBoxMesh(), 0, 0.15, 0.08)
     expect(result.vertices).toHaveLength(12)
     expect(result.faces).toHaveLength(10)
     expect(validateMeshData(result).valid).toBe(true)
