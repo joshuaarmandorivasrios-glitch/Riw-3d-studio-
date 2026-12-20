@@ -20,6 +20,7 @@
 - [x] Mesh edit mode for box meshes with face picking and selected-face highlighting
 - [x] Face extrusion, inset and bevel operations connected to the editor and undo history
 - [x] Correct raycast triangle-to-polygon mapping for face selection in non-indexed viewport geometry
+- [x] Harden imported mesh validation against malformed structures, empty meshes, stale/unused edges and invalid UV/index data
 - [x] Custom editable mesh rendering, topology validation on project import and GLB export
 - [ ] Loop cut, edge/vertex selection, multi-face operations and non-destructive modifier stack
 - [x] Base PBR controls for roughness and metalness, plus Matte/Metal/Plastic/Rubber presets
