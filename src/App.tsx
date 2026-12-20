@@ -4,7 +4,7 @@ import { Grid, OrbitControls, TransformControls } from '@react-three/drei'
 import { Download, Eye, EyeOff, Layers3, Maximize2, MousePointer2, Move3D, Plus, Rotate3D, Save, Settings2, Trash2, Undo2, Redo2, X, Cuboid, ChevronDown, Check, SlidersHorizontal, Copy, FileJson, Upload, Pencil, FolderOpen, ImagePlus } from 'lucide-react'
 import * as THREE from 'three'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
-import { bevelFace, createBoxMesh, extrudeFace, insetFace, rebuildEdges, triangulateMesh, validateMeshData, type MeshData } from './geometry/mesh'
+import { bevelFace, createBoxMesh, extrudeFace, faceIdForTriangle, insetFace, rebuildEdges, triangulateMesh, validateMeshData, type MeshData } from './geometry/mesh'
 
 type Item = { id: string; name: string; kind: string; position: [number,number,number]; rotation: [number,number,number]; scale: [number,number,number]; color: string; visible: boolean; imageData?: string; meshData?: MeshData; roughness?: number; metalness?: number }
 const initial: Item[] = [{ id:'cube-1', name:'Cube', kind:'box', position:[0,0.5,0], rotation:[0,0,0], scale:[1,1,1], color:'#a8b6aa', visible:true }]
@@ -62,7 +62,7 @@ function MeshObject({ item, selected, onSelect, tool, onTransformEnd, meshEdit, 
   return <>
     <group ref={ref} position={item.position} rotation={item.rotation} scale={item.scale} visible={item.visible}>
       {selectedFaceGeometry&&<mesh geometry={selectedFaceGeometry} renderOrder={2} onClick={e=>{e.stopPropagation();onSelect();if(meshEdit)onSelectFace(selectedFace)}}><meshBasicMaterial color="#b8f36b" transparent opacity={.3} side={THREE.DoubleSide} depthWrite={false} polygonOffset polygonOffsetFactor={-2}/></mesh>}
-      <mesh geometry={geometry} onClick={e=>{e.stopPropagation();onSelect();if(meshEdit&&editableBuffers&&e.faceIndex!==undefined)onSelectFace(editableBuffers.faceIds[e.faceIndex*3]??null);else onSelectFace(null)}} castShadow receiveShadow>
+      <mesh geometry={geometry} onClick={e=>{e.stopPropagation();onSelect();if(meshEdit&&editableBuffers&&e.faceIndex!==undefined)onSelectFace(faceIdForTriangle(editableBuffers.faceIds,e.faceIndex));else onSelectFace(null)}} castShadow receiveShadow>
         {item.kind==='reference'?<meshBasicMaterial map={referenceTexture||undefined} color={referenceTexture?'#ffffff':item.color} side={THREE.DoubleSide} toneMapped={false}/>:<meshStandardMaterial color={item.color} roughness={item.roughness??.62} metalness={item.metalness??.12} />}
         {selected && !meshEdit && (item.kind==='reference'?<mesh scale={1.01}><planeGeometry args={[2,2/referenceAspect]}/><meshBasicMaterial color="#b8f36b" wireframe transparent opacity={.55}/></mesh>:<mesh scale={1.035}><boxGeometry args={[1,1,1]}/><meshBasicMaterial color="#b8f36b" wireframe transparent opacity={.35}/></mesh>)}
       </mesh>
