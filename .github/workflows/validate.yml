@@ -13,7 +13,35 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run build
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund > install.log 2>&1; echo $? > install.exit
+      - name: TypeScript validation
+        if: always()
+        run: npm run typecheck > typecheck.log 2>&1; echo $? > typecheck.exit
+      - name: Geometry tests
+        if: always()
+        run: npm test > test.log 2>&1; echo $? > test.exit
+      - name: Production build
+        if: always()
+        run: npm run build > build.log 2>&1; echo $? > build.exit
+      - name: Upload validation diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: riw-validation-logs
+          path: |
+            install.log
+            install.exit
+            typecheck.log
+            typecheck.exit
+            test.log
+            test.exit
+            build.log
+            build.exit
+      - name: Fail if any validation failed
+        if: always()
+        run: |
+          test "$(cat install.exit)" = "0"
+          test "$(cat typecheck.exit)" = "0"
+          test "$(cat test.exit)" = "0"
+          test "$(cat build.exit)" = "0"
