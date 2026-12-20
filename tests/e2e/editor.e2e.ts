@@ -83,7 +83,7 @@ test('mesh editing controls remain reachable in the Android-sized layout', async
   await expect(page.getByText('Tap faces to select · Tap again to remove').last()).toBeVisible()
   await expect(page.getByRole('button', { name: 'Extrude' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Inset' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Bevel' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Bevel', exact: true })).toBeVisible()
   await expect(page.getByText('Select one face to inspect and edit its UVs').last()).toBeVisible()
 })
 
