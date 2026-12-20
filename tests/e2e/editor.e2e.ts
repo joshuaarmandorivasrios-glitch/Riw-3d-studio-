@@ -211,3 +211,10 @@ test('adds a Mirror modifier from mobile mesh tools and exports the evaluated me
   const download = await downloadPromise
   expect(download.suggestedFilename()).toBe('riw-model.glb')
 })
+
+test('keeps Bevel unavailable until editable faces are selected', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Tools' }).tap()
+  await page.getByRole('button', { name: 'Edit mesh' }).tap()
+  await expect(page.getByRole('button', { name: 'Add Bevel' })).toBeDisabled()
+})
