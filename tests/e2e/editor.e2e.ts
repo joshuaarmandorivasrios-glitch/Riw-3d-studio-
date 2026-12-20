@@ -24,3 +24,11 @@ test('mesh editing controls remain reachable in the Android-sized layout', async
   await page.getByRole('button', { name: 'Edge' }).click()
   await expect(page.getByText('Tap an edge to select it')).toBeVisible()
 })
+
+test('exports a binary GLB model from the Android-sized editor', async ({ page }) => {
+  await page.goto('/')
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Exportar GLB' }).click()
+  const download = await downloadPromise
+  expect(download.suggestedFilename()).toBe('riw-model.glb')
+})
