@@ -17,7 +17,10 @@
 - [x] Versioned JSON project save/open format
 - [x] Duplicate and rename objects; scene hierarchy and visibility controls
 - [ ] Grouping and nested collections
-- [ ] Mesh edit mode and non-destructive modifiers
+- [x] Mesh edit mode for box meshes with face picking and selected-face highlighting
+- [x] Face extrusion, inset and bevel operations connected to the editor and undo history
+- [x] Custom editable mesh rendering, topology validation on project import and GLB export
+- [ ] Loop cut, edge/vertex selection, multi-face operations and non-destructive modifier stack
 - [ ] Material library and texture slots
 - [ ] Import GLB/glTF
 - [x] Add image reference planes from PNG/JPEG/WEBP/GIF files, with transform controls, project JSON persistence and GLB export
