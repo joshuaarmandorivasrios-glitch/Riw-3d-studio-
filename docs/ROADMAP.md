@@ -1,0 +1,41 @@
+# Roadmap
+
+## Milestone 1 — Editor Foundation
+- [x] Mobile-first dark interface
+- [x] Interactive 3D viewport
+- [x] Create primitive objects
+- [x] Select objects and inspect scene
+- [x] Edit transforms and base color
+- [x] Hide/show and delete objects
+- [x] Local scene persistence
+- [x] GLB export
+- [ ] Automated build/typecheck validation on device
+
+## Milestone 2 — Editing workflow
+- [ ] Real transform gizmo attached to selected mesh
+- [ ] Undo/redo command history
+- [ ] Project save/open format
+- [ ] Duplicate, rename, group and hierarchy
+- [ ] Mesh edit mode and non-destructive modifiers
+- [ ] Material library and texture slots
+- [ ] Import GLB/glTF
+
+## Milestone 3 — AI/MCP
+- [ ] MCP server with tools for inspect/create/update/delete/transform/material/export
+- [ ] Live operation events and viewport sync
+- [ ] Project checkpoints and rollback
+- [ ] Context memory shared by authorized AI clients
+- [ ] ChatGPT and Claude client setup guides
+
+## Milestone 4 — Account and cloud
+- [ ] Google OAuth
+- [ ] Cloud project storage and version history
+- [ ] Per-project access control and device sync
+- [ ] Secure credential handling
+
+## Milestone 5 — Advanced creation
+- [ ] Vehicle construction workflow
+- [ ] Architecture and city procedural tools
+- [ ] Asset/reference browser with source and license metadata
+- [ ] LOD, instancing and scene chunking
+- [ ] Desktop workspace and PWA install experience
