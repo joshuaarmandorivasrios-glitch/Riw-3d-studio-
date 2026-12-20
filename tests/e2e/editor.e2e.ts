@@ -1,3 +1,43 @@
+
+function makeTriangleGlb(): Buffer {
+  const positions = Buffer.alloc(36)
+  ;[0,0,0, 1,0,0, 0,1,0].forEach((value, index) => positions.writeFloatLE(value, index * 4))
+  const indices = Buffer.alloc(6)
+  ;[0,1,2].forEach((value, index) => indices.writeUInt16LE(value, index * 2))
+  const binary = Buffer.concat([positions, indices, Buffer.alloc(2)])
+  const document = {
+    asset: { version: '2.0', generator: 'RIW Playwright fixture' },
+    scene: 0,
+    scenes: [{ nodes: [0] }],
+    nodes: [{ mesh: 0, name: 'TriangleNode' }],
+    meshes: [{ name: 'TriangleMesh', primitives: [{ attributes: { POSITION: 0 }, indices: 1, mode: 4 }] }],
+    buffers: [{ byteLength: 42 }],
+    bufferViews: [
+      { buffer: 0, byteOffset: 0, byteLength: 36, target: 34962 },
+      { buffer: 0, byteOffset: 36, byteLength: 6, target: 34963 },
+    ],
+    accessors: [
+      { bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [0,0,0], max: [1,1,0] },
+      { bufferView: 1, componentType: 5123, count: 3, type: 'SCALAR' },
+    ],
+  }
+  const json = Buffer.from(JSON.stringify(document))
+  const jsonChunk = Buffer.concat([json, Buffer.alloc((4 - json.length % 4) % 4, 0x20)])
+  const totalLength = 12 + 8 + jsonChunk.length + 8 + binary.length
+  const glb = Buffer.alloc(totalLength)
+  glb.writeUInt32LE(0x46546c67, 0)
+  glb.writeUInt32LE(2, 4)
+  glb.writeUInt32LE(totalLength, 8)
+  glb.writeUInt32LE(jsonChunk.length, 12)
+  glb.writeUInt32LE(0x4e4f534a, 16)
+  jsonChunk.copy(glb, 20)
+  const binaryHeader = 20 + jsonChunk.length
+  glb.writeUInt32LE(binary.length, binaryHeader)
+  glb.writeUInt32LE(0x004e4942, binaryHeader + 4)
+  binary.copy(glb, binaryHeader + 8)
+  return glb
+}
+
 import { expect, test } from '@playwright/test'
 
 test('editor loads and creates a primitive from the create sheet', async ({ page }) => {
@@ -72,4 +112,19 @@ test('PWA manifest, service worker and offline app shell are available', async (
   await page.context().setOffline(true)
   await page.reload()
   await expect(page.getByText('3D VIEWPORT')).toBeVisible()
+})
+
+test('imports a GLB file as an editable scene mesh', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Create' }).tap()
+  await page.getByRole('button', { name: /Import 3D model/ }).click()
+  await page.locator('input[type="file"][accept*=".glb"]').setInputFiles({
+    name: 'triangle.glb',
+    mimeType: 'model/gltf-binary',
+    buffer: makeTriangleGlb(),
+  })
+  await expect(page.getByText('2 OBJECTS')).toBeVisible()
+  await page.getByRole('button', { name: 'Tools' }).click()
+  await page.getByRole('button', { name: 'Edit mesh' }).click()
+  await expect(page.getByRole('button', { name: 'Vertex' })).toBeVisible()
 })
