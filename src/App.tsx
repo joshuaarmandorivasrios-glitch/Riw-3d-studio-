@@ -16,6 +16,7 @@ function MeshObject({ item, selected, onSelect, tool, onTransformEnd, meshEdit, 
   const [referenceAspect,setReferenceAspect]=useState(4/3)
   useEffect(()=>{if(item.kind!=='reference'||!item.imageData){setReferenceTexture(null);return}let alive=true;new THREE.TextureLoader().load(item.imageData,texture=>{if(alive){texture.colorSpace=THREE.SRGBColorSpace;setReferenceAspect(texture.image?.width&&texture.image?.height?texture.image.width/texture.image.height:4/3);setReferenceTexture(texture)}else texture.dispose()});return()=>{alive=false}},[item.kind,item.imageData])
   const editableBuffers=useMemo(()=>item.meshData?triangulateMesh(item.meshData):null,[item.meshData])
+  const selectedFaceGeometry=useMemo(()=>{if(!item.meshData||selectedFace===null)return null;const face=item.meshData.faces[selectedFace];if(!face)return null;const positions:number[]=[];for(let i=1;i<face.vertices.length-1;i++){for(const index of [0,i,i+1])positions.push(...item.meshData.vertices[face.vertices[index]])}const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.computeVertexNormals();return geometry},[item.meshData,selectedFace])
   const geometry = useMemo(() => {
     if(item.meshData&&editableBuffers){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(editableBuffers.positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(editableBuffers.uvs,2));g.computeVertexNormals();return g}
     switch(item.kind) {
@@ -29,9 +30,11 @@ function MeshObject({ item, selected, onSelect, tool, onTransformEnd, meshEdit, 
     }
   },[item.kind,referenceAspect,item.meshData,editableBuffers])
   useEffect(()=>()=>geometry.dispose(),[geometry])
+  useEffect(()=>()=>{selectedFaceGeometry?.dispose()},[selectedFaceGeometry])
   useEffect(()=>()=>{referenceTexture?.dispose()},[referenceTexture])
   return <>
     <group ref={ref} position={item.position} rotation={item.rotation} scale={item.scale} visible={item.visible}>
+      {selectedFaceGeometry&&<mesh geometry={selectedFaceGeometry} renderOrder={2} onClick={e=>{e.stopPropagation();onSelect();if(meshEdit)onSelectFace(selectedFace)}}><meshBasicMaterial color="#b8f36b" transparent opacity={.3} side={THREE.DoubleSide} depthWrite={false}/></mesh>}
       <mesh geometry={geometry} onClick={e=>{e.stopPropagation();onSelect();if(meshEdit&&editableBuffers&&e.faceIndex!==undefined)onSelectFace(editableBuffers.faceIds[e.faceIndex]??null);else onSelectFace(null)}} castShadow receiveShadow>
         {item.kind==='reference'?<meshBasicMaterial map={referenceTexture||undefined} color={referenceTexture?'#ffffff':item.color} side={THREE.DoubleSide} toneMapped={false}/>:<meshStandardMaterial color={item.color} roughness={.62} metalness={.12} />}
         {selected && (item.kind==='reference'?<mesh scale={1.01}><planeGeometry args={[2,2/referenceAspect]}/><meshBasicMaterial color="#b8f36b" wireframe transparent opacity={.55}/></mesh>:<mesh scale={1.035}><boxGeometry args={[1,1,1]}/><meshBasicMaterial color="#b8f36b" wireframe transparent opacity={.35}/></mesh>)}
