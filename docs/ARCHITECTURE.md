@@ -66,3 +66,5 @@ Keep the editor usable on mid-range Android: cap device pixel ratio, use instanc
 - World transforms are decomposed into RIW object transforms; the first material slot contributes base color and basic roughness/metalness values.
 - Imported mesh geometry is cloned before conversion. Skinned meshes and unsupported/invalid mesh data are skipped rather than inserted as non-editable transient renderer objects.
 - Current limits: 50 MB per file and 100 imported meshes. External-resource glTF, skinning, morph targets, texture maps and advanced material graphs are not yet supported.
+
+- The browser integration suite verifies a binary GLB can be exported, read from the download stream and re-imported into the same scene as editable mesh data.
