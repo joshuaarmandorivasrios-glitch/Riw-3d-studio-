@@ -20,6 +20,7 @@ RIW 3D Studio is a mobile-first 3D editor built with React, TypeScript, Three.js
 - Basic per-face UV map preview and numeric U/V editing for each polygon corner.
 - Flat named scene collections with grouped Outliner display and mobile object assignment.
 - Non-destructive Array modifier with count, local axis, offset, enable/disable and evaluated GLB export.
+- Non-destructive Mirror modifier for editable meshes with X/Y/Z reflection, optional seam merge and evaluated GLB export.
 - Local image reference planes with transform controls and Front/Side/Rear/Top/Interior placement presets.
 - GLB import as editable scene meshes (static geometry, transforms and basic PBR values) and GLB export.
 
