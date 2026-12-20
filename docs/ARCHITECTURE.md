@@ -35,3 +35,9 @@ Keep the editor usable on mid-range Android: cap device pixel ratio, use instanc
 - `MeshData` is the editor-owned topology source: positions, undirected edges, polygon loops, per-corner UVs and material indices.
 - UI tools call pure operations that return a new validated `MeshData`; the renderer triangulates polygon loops into non-indexed Three.js buffers.
 - Project JSON stores the editable topology, and GLB export evaluates it into renderable triangles. The editor must not treat transient Three.js buffers as the authoritative topology.
+
+
+## Multi-face operation safety
+- Multi-face extrude, inset and bevel are composed from pure single-face operations in descending source-face index order.
+- These batch operations currently accept only non-adjacent faces. Shared-edge selections are rejected explicitly to avoid overlapping generated side geometry until a topology-aware connected-region implementation is added.
+- Face highlighting is derived from the selected polygon loops and is not stored in the project document; selection state remains editor-only.
