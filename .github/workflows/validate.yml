@@ -1,47 +1,43 @@
 name: Validate RIW 3D Studio
+
 on:
   push:
     branches: [main, master]
   pull_request:
     branches: [main, master]
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: riw3d-validation-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
-    runs-on: ubuntu-latest
+    name: Typecheck, tests and production build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: package.json
+
       - name: Install dependencies
-        run: npm install --no-audit --no-fund > install.log 2>&1; echo $? > install.exit
+        run: npm install --no-audit --no-fund
+
       - name: TypeScript validation
-        if: always()
-        run: npm run typecheck > typecheck.log 2>&1; echo $? > typecheck.exit
+        run: npm run typecheck
+
       - name: Geometry tests
-        if: always()
-        run: npm test > test.log 2>&1; echo $? > test.exit
+        run: npm test
+
       - name: Production build
-        if: always()
-        run: npm run build > build.log 2>&1; echo $? > build.exit
-      - name: Upload validation diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: riw-validation-logs
-          path: |
-            install.log
-            install.exit
-            typecheck.log
-            typecheck.exit
-            test.log
-            test.exit
-            build.log
-            build.exit
-      - name: Fail if any validation failed
-        if: always()
-        run: |
-          test "$(cat install.exit)" = "0"
-          test "$(cat typecheck.exit)" = "0"
-          test "$(cat test.exit)" = "0"
-          test "$(cat build.exit)" = "0"
+        run: npm run build
