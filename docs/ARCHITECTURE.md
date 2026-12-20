@@ -53,3 +53,9 @@ Keep the editor usable on mid-range Android: cap device pixel ratio, use instanc
 - The viewport camera rig uses the active Drei OrbitControls instance and changes the camera position and orbit target for perspective, front, side and top presets.
 - Focus Selected updates the orbit target to the active object's scene position while preserving viewing distance.
 - Top view sets a non-parallel camera up vector to keep orbit controls stable.
+
+
+## PWA and offline behavior
+- Production builds register the first-party service worker at `/sw.js` with root scope.
+- The worker precaches the application shell and manifest/icons, uses network-first navigation with cached-shell fallback, and cache-first delivery for same-origin build assets with background refresh.
+- Local scene autosave remains browser storage. Offline support does not imply cloud synchronization or cross-device project sync.
