@@ -59,3 +59,10 @@ Keep the editor usable on mid-range Android: cap device pixel ratio, use instanc
 - Production builds register the first-party service worker at `/sw.js` with root scope.
 - The worker precaches the application shell and manifest/icons, uses network-first navigation with cached-shell fallback, and cache-first delivery for same-origin build assets with background refresh.
 - Local scene autosave remains browser storage. Offline support does not imply cloud synchronization or cross-device project sync.
+
+
+## GLB import pipeline
+- Binary GLB files are parsed with Three.js GLTFLoader, then each static mesh is converted into RIW-owned polygon topology.
+- World transforms are decomposed into RIW object transforms; the first material slot contributes base color and basic roughness/metalness values.
+- Imported mesh geometry is cloned before conversion. Skinned meshes and unsupported/invalid mesh data are skipped rather than inserted as non-editable transient renderer objects.
+- Current limits: 50 MB per file and 100 imported meshes. External-resource glTF, skinning, morph targets, texture maps and advanced material graphs are not yet supported.
