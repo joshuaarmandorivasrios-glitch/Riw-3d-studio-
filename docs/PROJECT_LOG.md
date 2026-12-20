@@ -173,3 +173,12 @@
 - Added Android-sized browser checks for all four view controls and focus action.
 - Successful validation run: `50675603816` passed TypeScript, all 23 unit tests, production build and all 3 Android-sized browser smoke tests.
 - Camera behavior is browser-emulated; physical Android orbit/pinch and view-preset ergonomics remain pending device verification.
+
+
+## 2026-12-20 — Installable PWA and offline shell
+- Added a standalone RIW 3D Studio web app manifest with app identity, theme colors, orientation and SVG any/maskable icons.
+- Added a production service worker that precaches the app shell, caches same-origin hashed assets, serves navigation network-first and falls back to the cached shell offline.
+- Registered the service worker only in production builds and linked manifest, favicon and Apple touch icon metadata.
+- Added an Android-sized browser test that verifies manifest metadata, active service worker registration, a controlled reload and successful offline reload.
+- Successful validation run: `50676048017` passed TypeScript, all 23 unit tests, production build and all 4 Android-sized browser tests, including offline reload.
+- Offline browser validation does not yet verify cloud sync (not implemented) or physical Android install prompts across manufacturers.
