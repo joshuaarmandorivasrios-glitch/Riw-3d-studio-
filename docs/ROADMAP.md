@@ -60,3 +60,9 @@
 - [ ] Add inset, bevel and loop cut commands
 - [ ] Add modifier stack with deterministic evaluation and non-destructive source mesh
 - [ ] Study dependency-graph invalidation for efficient modifier updates
+
+
+## Validation infrastructure
+- The CI workflow targets Ubuntu 22.04 and runs typecheck, geometry tests and production build.
+- A separate manual runner probe is available at `.github/workflows/runner-probe.yml` to distinguish hosted-runner/account availability from source-code failures.
+- A phase cannot be marked complete until the runner probe and validation workflow succeed, and Android interaction/export checks are completed.
