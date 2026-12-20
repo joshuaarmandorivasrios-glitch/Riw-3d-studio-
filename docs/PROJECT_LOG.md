@@ -10,3 +10,13 @@
 - Added a responsive mobile scene drawer so the Scene and Tools tabs open usable panels on phones.
 - Removed a remote HDR environment dependency to improve startup reliability on mobile networks.
 - Added a GitHub Actions workflow for TypeScript and production-build validation. No run was returned yet, so the app is not being marked as build-tested.
+
+
+## 2026-12-20 — Editing workflow milestone
+- Added bounded 60-state undo/redo history for scene edits.
+- Added duplicate and rename operations for objects.
+- Added a versioned RIW JSON project file format with import validation and project name persistence in the file.
+- Added project open/save controls and retained GLB model export.
+- Made visibility toggles participate in undo history.
+- Added mobile-oriented controls for these workflows.
+- Build and device testing remain pending; do not treat this milestone as validated until npm typecheck/build and hands-on mobile checks pass.
