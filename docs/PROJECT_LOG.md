@@ -225,3 +225,13 @@
 - Added an Android-sized Playwright test for moving the selected object into a new collection.
 - Successful validation run: `50690709458` passed TypeScript, all 25 geometry/unit tests, production build and all 8 Android-sized browser tests.
 - This milestone provides flat grouping; nested collections, collapse/expand and batch collection operations remain future work.
+
+
+## 2026-12-20 — Non-destructive Array modifier
+- Added a deterministic modifier evaluator that expands an object's local-space instance offsets without mutating its source mesh.
+- Added an Array modifier with count, X/Y/Z axis, offset and enable/disable controls in the mobile and desktop properties panels.
+- Viewport instances remain part of one editable scene object; modifier data is preserved in local scene storage and RIW project JSON.
+- GLB export evaluates the modifier stack and writes each generated instance into the exported scene; the browser test exports and reimports the result to verify all instances.
+- Added geometry-kernel tests for axis offsets, disabled modifiers, multi-modifier composition, malformed settings and a 2,000-instance safety cap.
+- Successful validation run: `50691632458` passed TypeScript, all 29 unit tests, production build and all 9 Android-sized browser tests.
+- Current stack supports Array only; Mirror, Bevel and subdivision modifiers remain future work.
