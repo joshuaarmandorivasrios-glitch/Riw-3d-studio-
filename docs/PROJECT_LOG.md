@@ -164,3 +164,12 @@
 - Loop Cut remains intentionally limited to one selected edge; multi-edge subdivision supports adjacent selected edges.
 - Successful validation run: `50675321075` passed TypeScript, all 23 unit tests, production build and all 3 Android-sized browser smoke tests.
 - The browser suite verifies that multi-edge selection controls are reachable in the Android-sized layout. Actual phone touch feel and camera/gizmo behavior still require hands-on device testing.
+
+
+## 2026-12-20 — Viewport camera presets and focus
+- Added Perspective, Front, Side and Top camera presets to the viewport toolbar.
+- Added Focus Selected to move the orbit target to the active object's position while preserving the selected camera orientation and current viewing distance.
+- Top view adjusts camera up orientation to avoid the vertical-axis singularity.
+- Added Android-sized browser checks for all four view controls and focus action.
+- Successful validation run: `50675603816` passed TypeScript, all 23 unit tests, production build and all 3 Android-sized browser smoke tests.
+- Camera behavior is browser-emulated; physical Android orbit/pinch and view-preset ergonomics remain pending device verification.
