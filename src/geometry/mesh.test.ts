@@ -60,7 +60,7 @@ describe('RIW editable mesh kernel', () => {
 
   it('rejects malformed mesh documents without throwing', () => {
     expect(validateMeshData(null as unknown as ReturnType<typeof createBoxMesh>).valid).toBe(false)
-    expect(validateMeshData({ name: 'Broken', vertices: [], edges: [], faces: [] } as ReturnType<typeof createBoxMesh>).valid).toBe(true)
+    expect(validateMeshData({ name: 'Broken', vertices: [], edges: [], faces: [] } as ReturnType<typeof createBoxMesh>).valid).toBe(false)
   })
 
   it('rejects stale edges that are not referenced by any face', () => {
