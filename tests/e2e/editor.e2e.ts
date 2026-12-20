@@ -223,7 +223,7 @@ test('adds a Mirror modifier to a primitive and exposes editable axis and seam c
   await page.goto('/')
   await page.getByRole('button', { name: 'Tools' }).tap()
   await page.getByRole('button', { name: 'Add Mirror' }).tap()
-  await expect(page.getByText('MIRROR', { exact: true })).toBeVisible()
+  await expect(page.getByText('MIRROR', { exact: true }).last()).toBeVisible()
   await expect(page.getByLabel('Mirror axis').last()).toHaveValue('x')
   await page.getByLabel('Mirror axis').last().selectOption('y')
   await expect(page.getByLabel('Mirror axis').last()).toHaveValue('y')
