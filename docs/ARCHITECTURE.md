@@ -47,3 +47,9 @@ Keep the editor usable on mid-range Android: cap device pixel ratio, use instanc
 - Batch edge subdivision stores selected edges as stable endpoint pairs before applying operations. It resolves each pair against the updated edge list after each split because edge indices are not stable across topology rebuilds.
 - Adjacent selected edges are supported; every affected face loop receives midpoint vertices and interpolated corner UV coordinates.
 - Loop Cut is restricted to a single selected edge until multi-path loop-cut conflict handling is implemented.
+
+
+## Viewport camera controls
+- The viewport camera rig uses the active Drei OrbitControls instance and changes the camera position and orbit target for perspective, front, side and top presets.
+- Focus Selected updates the orbit target to the active object's scene position while preserving viewing distance.
+- Top view sets a non-parallel camera up vector to keep orbit controls stable.
