@@ -177,9 +177,9 @@ test('evaluates an Array modifier in the viewport and exports every instance to 
   await page.getByRole('button', { name: 'Tools' }).tap()
   await page.getByRole('button', { name: 'Add Array' }).tap()
   await expect(page.getByRole('spinbutton', { name: 'Array count' })).toHaveValue('3')
-  await page.getByRole('spinbutton', { name: 'Array count' }).fill('4')
-  await page.getByLabel('Array axis').selectOption('z')
-  await page.getByLabel('Array offset').fill('2')
+  await page.getByRole('spinbutton', { name: 'Array count' }).last().fill('4')
+  await page.getByLabel('Array axis').last().selectOption('z')
+  await page.getByLabel('Array offset').last().fill('2')
   const downloadPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Export GLB' }).click()
   const download = await downloadPromise
