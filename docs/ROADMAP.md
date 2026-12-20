@@ -12,7 +12,7 @@
 - [ ] Automated build/typecheck validation on device (workflow added; awaiting a reported run)
 
 ## Milestone 2 — Editing workflow
-- [ ] Real transform gizmo attached to selected mesh
+- [x] Real transform gizmo attached to selected mesh (move/rotate/scale; commits to scene history on release)
 - [x] Undo/redo command history (60-state bounded history)
 - [x] Versioned JSON project save/open format
 - [x] Duplicate and rename objects; scene hierarchy and visibility controls
@@ -40,3 +40,10 @@
 - [ ] Asset/reference browser with source and license metadata
 - [ ] LOD, instancing and scene chunking
 - [ ] Desktop workspace and PWA install experience
+
+## Blender study track
+- [x] Identify BMesh topology model and Mesh storage model as primary geometry-kernel references
+- [ ] Define RIW's own mesh topology schema (vertices, edges, faces, face-corners/attributes)
+- [ ] Add reversible mesh commands (extrude, inset, bevel, loop cut) with topology validation
+- [ ] Add modifier stack with deterministic evaluation and non-destructive source mesh
+- [ ] Study dependency-graph invalidation for efficient modifier updates
