@@ -36,3 +36,10 @@
 - Added import validation for embedded reference image data and a mobile-friendly Create-sheet entry point.
 - This is the first reference-image layer only; multi-view boards, reference alignment tools, model-image matching and AI-assisted reconstruction remain planned.
 - Build/typecheck and Android runtime checks are still pending; this feature is not marked tested.
+
+
+## 2026-12-20 — Editable mesh kernel foundation
+- Added `src/geometry/mesh.ts` with RIW-owned mesh topology types for vertices, undirected edges, polygon face loops and per-corner UVs/material indices.
+- Added topology validation, unique edge rebuilding, a validated six-face box mesh generator and immutable face extrusion that generates side quads and validates the result.
+- This is geometry-kernel groundwork, not yet connected to the visible editor: custom mesh rendering, face selection, UI extrusion, undo integration, inset, bevel and loop cut remain future tasks.
+- Typecheck/build and runtime verification are pending.
