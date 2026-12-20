@@ -229,6 +229,13 @@ export function insetFace(mesh: MeshData, faceIndex: number, amount: number): Me
   return result
 }
 
+/** Resolve the polygon face for a Three.js triangle index in the non-indexed buffer. */
+export function faceIdForTriangle(faceIds: number[], triangleIndex: number): number | null {
+  if (!Number.isInteger(triangleIndex) || triangleIndex < 0) return null
+  const faceId = faceIds[triangleIndex * 3]
+  return Number.isInteger(faceId) && faceId >= 0 ? faceId : null
+}
+
 /** Convert editable polygon loops into a non-indexed Three.js-friendly buffer payload. */
 export function triangulateMesh(mesh: MeshData): { positions: number[]; uvs: number[]; faceIds: number[] } {
   const validation = validateMeshData(mesh)
