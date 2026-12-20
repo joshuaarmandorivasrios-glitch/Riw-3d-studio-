@@ -10,7 +10,7 @@ const initial: Item[] = [{ id:'cube-1', name:'Cube', kind:'box', position:[0,0.5
 const uid = () => Math.random().toString(36).slice(2,9)
 type ToolMode = 'select' | 'translate' | 'rotate' | 'scale'
 function MeshObject({ item, selected, onSelect, tool, onTransformEnd }: { item: Item; selected: boolean; onSelect: () => void; tool: ToolMode; onTransformEnd: (transform: Pick<Item, 'position'|'rotation'|'scale'>) => void }) {
-  const ref = useRef<THREE.Mesh>(null)
+  const ref = useRef<THREE.Group>(null!)
   const geometry = useMemo(() => {
     switch(item.kind) {
       case 'sphere': return new THREE.SphereGeometry(.65,32,24)
@@ -23,11 +23,13 @@ function MeshObject({ item, selected, onSelect, tool, onTransformEnd }: { item: 
   },[item.kind])
   useEffect(()=>()=>geometry.dispose(),[geometry])
   return <>
-    <mesh ref={ref} geometry={geometry} position={item.position} rotation={item.rotation} scale={item.scale} visible={item.visible} onClick={e=>{e.stopPropagation();onSelect()}} castShadow receiveShadow>
-      <meshStandardMaterial color={item.color} roughness={.62} metalness={.12} />
-      {selected && <mesh scale={1.035}><boxGeometry args={[1,1,1]}/><meshBasicMaterial color="#b8f36b" wireframe transparent opacity={.35}/></mesh>}
-    </mesh>
-    {selected && tool !== 'select' && <TransformControls object={ref} mode={tool} onMouseUp={() => { if (!ref.current) return; onTransformEnd({ position: ref.current.position.toArray() as [number,number,number], rotation: [ref.current.rotation.x,ref.current.rotation.y,ref.current.rotation.z], scale: ref.current.scale.toArray() as [number,number,number] }) }} />}
+    <group ref={ref} position={item.position} rotation={item.rotation} scale={item.scale} visible={item.visible}>
+      <mesh geometry={geometry} onClick={e=>{e.stopPropagation();onSelect()}} castShadow receiveShadow>
+        <meshStandardMaterial color={item.color} roughness={.62} metalness={.12} />
+        {selected && <mesh scale={1.035}><boxGeometry args={[1,1,1]}/><meshBasicMaterial color="#b8f36b" wireframe transparent opacity={.35}/></mesh>}
+      </mesh>
+    </group>
+    {selected && tool !== 'select' && <TransformControls object={ref as unknown as React.MutableRefObject<THREE.Object3D>} mode={tool} onMouseUp={() => { if (!ref.current) return; onTransformEnd({ position: ref.current.position.toArray() as [number,number,number], rotation: [ref.current.rotation.x,ref.current.rotation.y,ref.current.rotation.z], scale: ref.current.scale.toArray() as [number,number,number] }) }} />}
   </>
 }
 function Scene({ items, selected, setSelected, tool, onTransformEnd }: { items:Item[]; selected:string|null; setSelected:(id:string|null)=>void; tool:ToolMode; onTransformEnd:(id:string, transform:Pick<Item,'position'|'rotation'|'scale'>)=>void }) {
@@ -56,6 +58,7 @@ export default function App() {
   const [projectName,setProjectName]=useState('Untitled project')
   const fileInput=useRef<HTMLInputElement>(null)
   const active=items.find(x=>x.id===selected)||null
+  const mobileTools=<div className="mobile-tool-strip"><button className={tool==='select'?'active':''} onClick={()=>setTool('select')}><MousePointer2 size={15}/> Select</button><button className={tool==='translate'?'active':''} onClick={()=>setTool('translate')}><Move3D size={15}/> Move</button><button className={tool==='rotate'?'active':''} onClick={()=>setTool('rotate')}><Rotate3D size={15}/> Rotate</button><button className={tool==='scale'?'active':''} onClick={()=>setTool('scale')}><Maximize2 size={15}/> Scale</button></div>
   const applyScene=(next:Item[])=>{setItems(next);setHistory(prev=>[...prev.slice(0,historyIndex+1),next.map(x=>({...x,position:[...x.position] as [number,number,number],rotation:[...x.rotation] as [number,number,number],scale:[...x.scale] as [number,number,number]}))].slice(-60));setHistoryIndex(i=>Math.min(i+1,59))}
   const undo=()=>{if(historyIndex<=0)return;const next=history[historyIndex-1];setItems(next);setHistoryIndex(i=>i-1);notify('Cambio deshecho')}
   const redo=()=>{if(historyIndex>=history.length-1)return;const next=history[historyIndex+1];setItems(next);setHistoryIndex(i=>i+1);notify('Cambio restaurado')}
