@@ -234,4 +234,14 @@
 - GLB export evaluates the modifier stack and writes each generated instance into the exported scene; the browser test exports and reimports the result to verify all instances.
 - Added geometry-kernel tests for axis offsets, disabled modifiers, multi-modifier composition, malformed settings and a 2,000-instance safety cap.
 - Successful validation run: `50691632458` passed TypeScript, all 29 unit tests, production build and all 9 Android-sized browser tests.
-- Current stack supports Array only; Mirror, Bevel and subdivision modifiers remain future work.
+- Current stack supports Array and Mirror; Bevel and subdivision modifiers remain future work.
+
+
+## 2026-12-20 — Non-destructive Mirror modifier and mobile export
+- Added a Mirror modifier for editable mesh topology with X/Y/Z axis selection, optional seam merging and configurable merge distance.
+- Mirror evaluation creates a new validated mesh and preserves the source topology; the viewport displays evaluated geometry outside mesh-edit mode.
+- GLB export evaluates Mirror geometry before exporting, and the mobile Tools panel now exposes GLB export directly.
+- Added geometry tests for mirrored topology, source immutability, disabled modifiers and invalid merge settings.
+- Added Android-sized browser coverage for adding a Mirror modifier, changing its axis and exporting the evaluated model.
+- Successful validation run: `50693151066` passed TypeScript validation, all 31 unit tests, production build and all 10 Android-sized browser tests.
+- Physical Android touch/gizmo and export verification is still required; browser emulation does not replace testing on the actual phone.
