@@ -331,6 +331,24 @@ export function splitEdges(mesh: MeshData, edgeIndices: number[]): MeshData {
 }
 
 
+
+/** Update per-corner UV coordinates for one polygon without changing shared vertex topology. */
+export function setFaceUVs(mesh: MeshData, faceIndex: number, uvs: Vec2[]): MeshData {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot edit UVs on invalid mesh: ${validation.errors.join('; ')}`)
+  if (!Number.isInteger(faceIndex) || faceIndex < 0 || faceIndex >= mesh.faces.length) throw new Error('Face index is out of range')
+  const face = mesh.faces[faceIndex]
+  if (!Array.isArray(uvs) || uvs.length !== face.vertices.length) throw new Error('UV count must match face corner count')
+  if (uvs.some(uv => !Array.isArray(uv) || uv.length !== 2 || !uv.every(value => Number.isFinite(value) && Math.abs(value) <= 10000))) throw new Error('UV coordinates must be finite bounded pairs')
+  const faces = mesh.faces.map((current, index) => index === faceIndex
+    ? { ...current, uvs: uvs.map(([u, v]) => [u, v] as Vec2) }
+    : { ...current, vertices: [...current.vertices], uvs: current.uvs.map(([u, v]) => [u, v] as Vec2) })
+  const result = { ...mesh, faces }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) throw new Error(`UV edit produced invalid mesh: ${resultValidation.errors.join('; ')}`)
+  return result
+}
+
 /**
  * Cut a quad edge loop through adjacent faces. The operation follows the
  * opposite edge of each quad and stops at a boundary or non-quad face.
