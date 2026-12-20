@@ -171,3 +171,28 @@ test('moves the selected object into a named scene collection', async ({ page })
   await expect(panel.getByText('Vehicles').first()).toBeVisible()
   await expect(panel.getByText('Cube')).toBeVisible()
 })
+
+test('evaluates an Array modifier in the viewport and exports every instance to GLB', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Tools' }).tap()
+  await page.getByRole('button', { name: 'Add Array' }).tap()
+  await expect(page.getByRole('spinbutton', { name: 'Array count' })).toHaveValue('3')
+  await page.getByRole('spinbutton', { name: 'Array count' }).fill('4')
+  await page.getByLabel('Array axis').selectOption('z')
+  await page.getByLabel('Array offset').fill('2')
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Export GLB' }).click()
+  const download = await downloadPromise
+  const stream = await download.createReadStream()
+  if (!stream) throw new Error('Array GLB download stream was not available')
+  const chunks: Buffer[] = []
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk))
+  await page.getByRole('button', { name: 'Create' }).tap()
+  await page.getByRole('button', { name: /Import 3D model/ }).click()
+  await page.locator('input[type="file"][accept*=".glb"]').setInputFiles({
+    name: download.suggestedFilename(),
+    mimeType: 'model/gltf-binary',
+    buffer: Buffer.concat(chunks),
+  })
+  await expect(page.getByText('5 OBJECTS')).toBeVisible()
+})
