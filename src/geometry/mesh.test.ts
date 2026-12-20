@@ -16,7 +16,7 @@ describe('RIW editable mesh kernel', () => {
     expect(source.vertices).toHaveLength(8)
     expect(source.faces).toHaveLength(6)
     expect(result.vertices).toHaveLength(12)
-    expect(result.faces).toHaveLength(9)
+    expect(result.faces).toHaveLength(10)
     expect(result.edges).toEqual(rebuildEdges(result.faces))
     expect(validateMeshData(result).valid).toBe(true)
   })
@@ -24,7 +24,7 @@ describe('RIW editable mesh kernel', () => {
   it('insets a face and preserves valid manifold-style face loops', () => {
     const result = insetFace(createBoxMesh(), 2, 0.2)
     expect(result.vertices).toHaveLength(12)
-    expect(result.faces).toHaveLength(9)
+    expect(result.faces).toHaveLength(10)
     expect(validateMeshData(result).valid).toBe(true)
   })
 
