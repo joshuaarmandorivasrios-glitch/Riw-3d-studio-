@@ -1,4 +1,4 @@
-import { rebuildEdges, validateMeshData, type MeshData, type Vec3 } from './mesh'
+import { bevelFaces, rebuildEdges, validateMeshData, type MeshData, type Vec3 } from './mesh'
 
 export type ArrayModifier = {
   id: string
@@ -18,7 +18,16 @@ export type MirrorModifier = {
   mergeDistance: number
 }
 
-export type ObjectModifier = ArrayModifier | MirrorModifier
+export type BevelModifier = {
+  id: string
+  type: 'bevel'
+  enabled: boolean
+  faces: number[]
+  width: number
+  depth: number
+}
+
+export type ObjectModifier = ArrayModifier | MirrorModifier | BevelModifier
 
 const axisIndex: Record<'x' | 'y' | 'z', 0 | 1 | 2> = { x: 0, y: 1, z: 2 }
 
@@ -35,6 +44,12 @@ function validateModifier(modifier: ObjectModifier) {
     if (!Number.isFinite(modifier.mergeDistance) || modifier.mergeDistance < 0 || modifier.mergeDistance > 1) throw new Error('Mirror merge distance must be between 0 and 1')
     return
   }
+  if (modifier.type === 'bevel') {
+    if (!Array.isArray(modifier.faces) || modifier.faces.length < 1 || modifier.faces.length > 1000 || modifier.faces.some(index => !Number.isInteger(index) || index < 0) || new Set(modifier.faces).size !== modifier.faces.length) throw new Error('Bevel faces must be a non-empty list of unique non-negative indices')
+    if (!Number.isFinite(modifier.width) || modifier.width <= 0 || modifier.width >= .49) throw new Error('Bevel width must be greater than zero and less than 0.49')
+    if (!Number.isFinite(modifier.depth) || Math.abs(modifier.depth) > 100) throw new Error('Bevel depth must be finite and within ±100')
+    return
+  }
   throw new Error('Unsupported modifier type')
 }
 
@@ -44,7 +59,7 @@ export function evaluateModifierOffsets(modifiers: readonly ObjectModifier[] = [
   if (modifiers.length > 8) throw new Error('Modifier stack supports at most 8 modifiers')
   for (const modifier of modifiers) {
     validateModifier(modifier)
-    if (!modifier.enabled || modifier.type === 'mirror') continue
+    if (!modifier.enabled || modifier.type !== 'array') continue
     const axis = axisIndex[modifier.axis]
     const next: Vec3[] = []
     for (let index = 0; index < modifier.count; index++) {
@@ -99,6 +114,9 @@ export function evaluateMeshModifiers(mesh: MeshData, modifiers: readonly Object
   if (modifiers.length > 8) throw new Error('Modifier stack supports at most 8 modifiers')
   return modifiers.reduce((current, modifier) => {
     validateModifier(modifier)
-    return modifier.enabled && modifier.type === 'mirror' ? mirrorMesh(current, modifier) : current
+    if (!modifier.enabled) return current
+    if (modifier.type === 'mirror') return mirrorMesh(current, modifier)
+    if (modifier.type === 'bevel') return bevelFaces(current, modifier.faces, modifier.width, modifier.depth)
+    return current
   }, mesh)
 }
