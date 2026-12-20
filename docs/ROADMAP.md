@@ -45,7 +45,11 @@
 
 ## Blender study track
 - [x] Identify BMesh topology model and Mesh storage model as primary geometry-kernel references
-- [ ] Define RIW's own mesh topology schema (vertices, edges, faces, face-corners/attributes)
-- [ ] Add reversible mesh commands (extrude, inset, bevel, loop cut) with topology validation
+- [x] Define RIW's own mesh topology schema (vertices, edges, faces, per-corner UVs)
+- [x] Add topology validation, edge rebuilding and a closed box mesh generator
+- [x] Implement immutable face extrusion in the geometry core with post-operation validation
+- [ ] Connect custom mesh data to the viewport, project format and undo stack
+- [ ] Add face picking and extrusion controls to the editor UI
+- [ ] Add inset, bevel and loop cut commands
 - [ ] Add modifier stack with deterministic evaluation and non-destructive source mesh
 - [ ] Study dependency-graph invalidation for efficient modifier updates
