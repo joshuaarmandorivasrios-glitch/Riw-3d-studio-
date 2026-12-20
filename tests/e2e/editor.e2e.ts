@@ -148,3 +148,16 @@ test('round-trips the editor scene through GLB export and import', async ({ page
   })
   await expect(page.getByText('2 OBJECTS')).toBeVisible()
 })
+
+test('adds a side-view image reference with its alignment preset', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Create' }).tap()
+  await page.locator('.reference-view-picker').getByRole('button', { name: 'Side' }).tap()
+  await page.getByRole('button', { name: /Add image reference/ }).click()
+  await page.locator('input[type="file"][accept^="image/"]').setInputFiles({
+    name: 'vehicle-side.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a5Z8AAAAASUVORK5CYII=', 'base64'),
+  })
+  await expect(page.getByText('Reference · SIDE').last()).toBeVisible()
+})
