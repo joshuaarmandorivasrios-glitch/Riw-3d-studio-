@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bevelFace, createBoxMesh, extrudeFace, faceIdForTriangle, insetFace, rebuildEdges, triangulateMesh, validateMeshData } from './mesh'
+import { bevelFace, createBoxMesh, extrudeFace, faceIdForTriangle, insetFace, moveVertices, rebuildEdges, splitEdge, triangulateMesh, validateMeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
   it('creates a valid closed box with eight vertices, twelve edges and six faces', () => {
@@ -48,6 +48,31 @@ describe('RIW editable mesh kernel', () => {
     expect(result.positions).toHaveLength(36 * 3)
     expect(result.uvs).toHaveLength(36 * 2)
     expect(result.faceIds).toHaveLength(36)
+  })
+
+  it('moves selected vertices without mutating the source mesh', () => {
+    const source = createBoxMesh()
+    const result = moveVertices(source, [0, 1], [0, 1, 0])
+    expect(source.vertices[0][1]).toBe(-0.5)
+    expect(result.vertices[0][1]).toBe(0.5)
+    expect(result.vertices[1][1]).toBe(0.5)
+    expect(validateMeshData(result).valid).toBe(true)
+  })
+
+  it('splits an edge in every incident face and interpolates corner UVs', () => {
+    const source = createBoxMesh()
+    const result = splitEdge(source, 0)
+    expect(source.vertices).toHaveLength(8)
+    expect(result.vertices).toHaveLength(9)
+    expect(result.faces.filter(face => face.vertices.includes(8))).toHaveLength(2)
+    expect(result.edges).toEqual(rebuildEdges(result.faces))
+    expect(validateMeshData(result).valid).toBe(true)
+  })
+
+  it('rejects invalid vertex selections and edge indices', () => {
+    const mesh = createBoxMesh()
+    expect(() => moveVertices(mesh, [99], [1, 0, 0])).toThrow('Vertex selection')
+    expect(() => splitEdge(mesh, 99)).toThrow('Edge index is out of range')
   })
 
   it('maps raycast triangle indices to polygon face IDs in non-indexed geometry', () => {
