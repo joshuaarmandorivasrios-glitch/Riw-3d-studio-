@@ -31,7 +31,7 @@
 - [x] Vertex/edge/face selection modes with touch-friendly multi-vertex/multi-edge selection, axis translation and batch edge subdivision
 - [x] Quad edge-loop cut through connected faces with UV interpolation and undo history
 - [x] Multi-face selection with batch extrude, inset and bevel for non-adjacent faces
-- [ ] Non-destructive modifier stack
+- [x] Non-destructive Array and Mirror modifier stack with evaluated viewport and GLB output
 - [x] Base PBR controls for roughness and metalness, plus Matte/Metal/Plastic/Rubber presets
 - [x] Basic per-face UV preview and numeric corner-coordinate editing
 - [ ] UV unwrap/seam tools, reusable material library, texture slots and texture painting
@@ -71,7 +71,8 @@
 - [x] Add inset and bevel commands
 - [x] Add loop cut command
 - [x] Add deterministic non-destructive Array modifier with local-axis offsets, enable/disable, count and offset controls
-- [ ] Expand the modifier stack with Mirror, Bevel and subdivision while preserving source mesh
+- [x] Add non-destructive Mirror modifier with X/Y/Z reflection, optional seam merge and merge-distance controls
+- [ ] Expand the modifier stack with Bevel and subdivision while preserving source mesh
 - [ ] Study dependency-graph invalidation for efficient modifier updates
 
 
