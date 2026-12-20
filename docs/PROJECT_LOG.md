@@ -149,3 +149,11 @@
 - Added a topology safety guard that rejects adjacent face selections for these independent operations rather than generating overlapping side walls.
 - Selected-face overlay is excluded from raycasting so taps reach the underlying editable mesh and can toggle selected faces off.
 - Successful validation run: `50674945591` passed TypeScript, all 21 unit tests, production build and all 3 Android-sized browser smoke tests.
+
+
+## 2026-12-20 — Multi-edge selection and batch subdivision
+- Added touch/Shift-toggle selection for multiple edges with simultaneous viewport highlighting and wider line hit targets.
+- Added a batch subdivision operation that remembers original selected edges by endpoint identity, then resolves each edge again after previous splits change edge-list indices.
+- Adjacent selected edges can be subdivided together; each shared face loop receives all relevant midpoint vertices and interpolated UVs.
+- Loop Cut remains available only when exactly one edge is selected, preventing ambiguous overlapping loop paths.
+- Geometry tests cover batch subdivision, stable endpoint resolution, source immutability and invalid selections. Browser tests cover the mobile multi-edge controls.
