@@ -9,13 +9,14 @@
 - [x] Hide/show and delete objects
 - [x] Local scene persistence
 - [x] GLB export
-- [ ] Automated build/typecheck validation on device
+- [ ] Automated build/typecheck validation on device (workflow added; awaiting a reported run)
 
 ## Milestone 2 — Editing workflow
 - [ ] Real transform gizmo attached to selected mesh
-- [ ] Undo/redo command history
-- [ ] Project save/open format
-- [ ] Duplicate, rename, group and hierarchy
+- [x] Undo/redo command history (60-state bounded history)
+- [x] Versioned JSON project save/open format
+- [x] Duplicate and rename objects; scene hierarchy and visibility controls
+- [ ] Grouping and nested collections
 - [ ] Mesh edit mode and non-destructive modifiers
 - [ ] Material library and texture slots
 - [ ] Import GLB/glTF
