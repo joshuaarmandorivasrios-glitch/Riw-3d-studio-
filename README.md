@@ -18,7 +18,7 @@ RIW 3D Studio is a mobile-first 3D editor built with React, TypeScript, Three.js
 - Basic vertex translation and shared-edge subdivision.
 - PBR roughness/metalness controls and Matte, Metal, Plastic and Rubber presets.
 - Local image reference planes with transform controls.
-- GLB export.
+- GLB import as editable scene meshes (static geometry, transforms and basic PBR values) and GLB export.
 
 ## Development
 
@@ -44,7 +44,7 @@ The GitHub Actions validation workflow runs typecheck, geometry tests, the produ
 
 The editor and geometry kernel are still under active development. The current editing milestone is not considered complete until CI passes and the interactive workflows, GLB export and mobile touch behavior are verified on an Android device.
 
-Still planned: connected-region multi-face operations, non-destructive modifiers, reusable material/texture workflows, UV editing, GLB import, MCP integration, shared project context, account/cloud sync, procedural vehicle and architecture workflows, and large-scene optimization.
+Still planned: connected-region multi-face operations, non-destructive modifiers, reusable material/texture workflows, UV editing, advanced glTF resource/animation import, MCP integration, shared project context, account/cloud sync, procedural vehicle and architecture workflows, and large-scene optimization.
 
 ## AI account and context model
 
