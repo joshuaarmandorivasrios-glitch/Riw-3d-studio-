@@ -19,9 +19,11 @@ const axisIndex: Record<ArrayModifier['axis'], 0 | 1 | 2> = { x: 0, y: 1, z: 2 }
  */
 export function evaluateModifierOffsets(modifiers: readonly ObjectModifier[] = []): Vec3[] {
   let offsets: Vec3[] = [[0, 0, 0]]
+  if (modifiers.length > 8) throw new Error('Modifier stack supports at most 8 modifiers')
   for (const modifier of modifiers) {
+    if (!modifier || typeof modifier.id !== 'string' || !modifier.id || modifier.type !== 'array' || typeof modifier.enabled !== 'boolean') throw new Error('Invalid modifier data')
+    if (!['x', 'y', 'z'].includes(modifier.axis)) throw new Error('Invalid array axis')
     if (!modifier.enabled) continue
-    if (modifier.type !== 'array') throw new Error('Unsupported modifier type')
     if (!Number.isInteger(modifier.count) || modifier.count < 1 || modifier.count > 100) {
       throw new Error('Array count must be an integer from 1 to 100')
     }
