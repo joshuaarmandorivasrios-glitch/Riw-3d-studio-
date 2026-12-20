@@ -1,6 +1,6 @@
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
-import { Environment, Grid, OrbitControls } from '@react-three/drei'
+import { Grid, OrbitControls } from '@react-three/drei'
 import { Box, Circle, Cone, Cylinder, Download, Eye, EyeOff, FolderOpen, Grid3X3, Layers3, Lightbulb, Maximize2, Menu, MousePointer2, Move3D, Plus, Rotate3D, Save, Settings2, Sparkles, Trash2, Undo2, Redo2, X, Cuboid, ChevronDown, Check, PanelRight, Palette, Camera, Search, SlidersHorizontal } from 'lucide-react'
 import * as THREE from 'three'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
@@ -30,7 +30,7 @@ function Scene({ items, selected, setSelected }: { items:Item[]; selected:string
   return <Canvas shadows camera={{position:[5,4,7],fov:45}} dpr={[1,1.6]} gl={{antialias:true, powerPreference:'high-performance'}} onPointerMissed={()=>setSelected(null)}>
     <color attach="background" args={['#171c19']} />
     <ambientLight intensity={.65}/><directionalLight position={[5,8,4]} intensity={2.1} castShadow shadow-mapSize={[1024,1024]}/>
-    <Suspense fallback={null}><Environment preset="city"/></Suspense>
+    <hemisphereLight args={['#dce8dc','#39443b',0.55]}/>
     <Grid infiniteGrid cellSize={1} sectionSize={5} cellColor="#303a33" sectionColor="#536052" fadeDistance={35} position={[0,-.025,0]}/>
     {items.map(item=><MeshObject key={item.id} item={item} selected={item.id===selected} onSelect={()=>setSelected(item.id)}/>)}
     <OrbitControls makeDefault minDistance={2} maxDistance={35} enableDamping dampingFactor={.08}/>
