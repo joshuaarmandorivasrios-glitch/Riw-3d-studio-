@@ -10,6 +10,7 @@ RIW 3D Studio is a mobile-first 3D editor built with React, TypeScript, Three.js
 - Versioned RIW project JSON import/export with structural validation.
 - Editable polygon topology for built-in primitives, including vertex, edge and face selection.
 - Face extrusion, inset and bevel operations.
+- Quad edge-loop cuts that follow adjacent faces, interpolate UVs and preserve the source mesh.
 - Basic vertex translation and shared-edge subdivision.
 - PBR roughness/metalness controls and Matte, Metal, Plastic and Rubber presets.
 - Local image reference planes with transform controls.
