@@ -9,7 +9,8 @@
 - [x] Hide/show and delete objects
 - [x] Local scene persistence
 - [x] GLB export
-- [ ] Automated build/typecheck validation on device (workflow added; awaiting a reported run)
+- [x] Automated GitHub CI typecheck, geometry tests and production build
+- [ ] Hands-on Android interaction, touch-gizmo and GLB export verification
 
 ## Milestone 2 — Editing workflow
 - [x] Real transform gizmo attached to selected mesh (move/rotate/scale; commits to scene history on release)
@@ -66,5 +67,6 @@
 
 ## Validation infrastructure
 - The CI workflow targets Ubuntu 22.04 and runs typecheck, geometry tests and production build.
+- The validation workflow has completed successfully on a public-repository hosted runner; see the project log for the run and commit.
 - A separate manual runner probe is available at `.github/workflows/runner-probe.yml` to distinguish hosted-runner/account availability from source-code failures.
-- A phase cannot be marked complete until the runner probe and validation workflow succeed, and Android interaction/export checks are completed.
+- CI success does not replace hands-on Android interaction, touch-gizmo and GLB export verification; those checks remain open.
