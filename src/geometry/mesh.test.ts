@@ -58,6 +58,17 @@ describe('RIW editable mesh kernel', () => {
     expect(faceIdForTriangle(result.faceIds, 999)).toBeNull()
   })
 
+  it('rejects malformed mesh documents without throwing', () => {
+    expect(validateMeshData(null as unknown as ReturnType<typeof createBoxMesh>).valid).toBe(false)
+    expect(validateMeshData({ name: 'Broken', vertices: [], edges: [], faces: [] } as ReturnType<typeof createBoxMesh>).valid).toBe(true)
+  })
+
+  it('rejects stale edges that are not referenced by any face', () => {
+    const mesh = createBoxMesh()
+    mesh.edges.push([0, 6])
+    expect(validateMeshData(mesh).valid).toBe(false)
+  })
+
   it('reports invalid topology instead of silently accepting missing vertices', () => {
     const mesh = createBoxMesh()
     mesh.faces[0].vertices[0] = 999
