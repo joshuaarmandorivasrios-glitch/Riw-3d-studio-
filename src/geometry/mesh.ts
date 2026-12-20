@@ -313,6 +313,24 @@ export function splitEdge(mesh: MeshData, edgeIndex: number): MeshData {
 }
 
 
+/** Split multiple original edges, resolving each by its stable endpoint IDs after every edit. */
+export function splitEdges(mesh: MeshData, edgeIndices: number[]): MeshData {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot split edges on invalid mesh: ${validation.errors.join('; ')}`)
+  if (!Array.isArray(edgeIndices) || edgeIndices.length === 0) throw new Error('Edge selection is empty')
+  if (edgeIndices.some(index => !Number.isInteger(index) || index < 0 || index >= mesh.edges.length)) throw new Error('Edge selection contains an out-of-range index')
+  if (new Set(edgeIndices).size !== edgeIndices.length) throw new Error('Edge selection contains duplicate indices')
+  const selectedPairs = edgeIndices.map(index => [...mesh.edges[index]] as Edge)
+  let result = mesh
+  for (const [a, b] of selectedPairs) {
+    const currentIndex = result.edges.findIndex(edge => edgeKey(edge[0], edge[1]) === edgeKey(a, b))
+    if (currentIndex < 0) throw new Error('An original selected edge no longer exists')
+    result = splitEdge(result, currentIndex)
+  }
+  return result
+}
+
+
 /**
  * Cut a quad edge loop through adjacent faces. The operation follows the
  * opposite edge of each quad and stops at a boundary or non-quad face.
