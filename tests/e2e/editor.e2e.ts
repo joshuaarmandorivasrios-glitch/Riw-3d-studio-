@@ -181,7 +181,7 @@ test('evaluates an Array modifier in the viewport and exports every instance to 
   await page.getByLabel('Array axis').last().selectOption('z')
   await page.getByLabel('Array offset').last().fill('2')
   const downloadPromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Exportar GLB' }).click()
+  await page.getByRole('button', { name: 'Exportar GLB' }).last().click()
   const download = await downloadPromise
   const stream = await download.createReadStream()
   if (!stream) throw new Error('Array GLB download stream was not available')
