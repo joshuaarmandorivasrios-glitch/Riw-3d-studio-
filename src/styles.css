@@ -9,3 +9,7 @@
 
 /* Transform gizmo controls */
 .mobile-tool-strip{display:flex;align-items:center;gap:6px;overflow-x:auto;padding:2px 0 13px}.mobile-tool-strip>span{font:9px 'DM Mono';color:#839087;letter-spacing:.1em;margin-right:3px}.mobile-tool-strip button{flex:none;display:flex;align-items:center;gap:5px;padding:8px 9px;border:1px solid #354137;border-radius:8px;background:#202921;color:#9eaa9f;font-size:10px}.mobile-tool-strip button.active{border-color:#9bc66b;background:#2b3a2b;color:#d3f3a9}
+
+/* Image reference workflow */
+.reference-create-btn{width:100%;display:flex;align-items:center;gap:10px;padding:13px 14px;margin:0 0 12px;border:1px solid #506448;border-radius:11px;background:#263326;color:#d2f3a7;font-size:11px;font-weight:700;text-align:left}.reference-create-btn svg{flex:none}.reference-create-btn span{margin-left:auto;color:#94a38f;font:8px 'DM Mono';font-weight:400}
+@media(max-width:420px){.reference-create-btn{flex-wrap:wrap}.reference-create-btn span{width:100%;margin-left:27px}}
