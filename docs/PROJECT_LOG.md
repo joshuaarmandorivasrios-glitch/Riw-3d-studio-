@@ -20,3 +20,11 @@
 - Made visibility toggles participate in undo history.
 - Added mobile-oriented controls for these workflows.
 - Build and device testing remain pending; do not treat this milestone as validated until npm typecheck/build and hands-on mobile checks pass.
+
+
+## 2026-12-20 — Blender architecture study and transform gizmo
+- Reviewed official Blender developer documentation for Mesh, BMesh and code layout; documented the separation between persistent mesh storage, topology editing, editor tools and dependency evaluation.
+- Added a selected-object transform gizmo with Move, Rotate and Scale modes; transform values are committed back into the RIW scene and undo/redo history when the gizmo drag ends.
+- Added mobile-accessible gizmo mode controls.
+- Removed an accidental duplicate Duplicate Object button found during source inspection.
+- Not yet build-tested. Drei TransformControls behavior and mobile touch interaction still require device verification.
