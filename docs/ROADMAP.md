@@ -17,13 +17,14 @@
 - [x] Versioned JSON project save/open format
 - [x] Duplicate and rename objects; scene hierarchy and visibility controls
 - [ ] Grouping and nested collections
-- [x] Mesh edit mode for box meshes with face picking and selected-face highlighting
+- [x] Mesh edit mode for editable primitive meshes with face picking and selected-face highlighting
 - [x] Face extrusion, inset and bevel operations connected to the editor and undo history
 - [x] Correct raycast triangle-to-polygon mapping for face selection in non-indexed viewport geometry
 - [x] Harden imported mesh validation against malformed structures, empty meshes, stale/unused edges and invalid UV/index data
 - [x] Add pure geometry-kernel operations for moving vertex selections and subdividing shared edges with UV interpolation
 - [x] Custom editable mesh rendering, topology validation on project import and GLB export
-- [ ] Loop cut, edge/vertex selection, multi-face operations and non-destructive modifier stack
+- [x] Vertex/edge/face selection modes with basic vertex translation and edge subdivision
+- [ ] Loop cut, multi-face operations and non-destructive modifier stack
 - [x] Base PBR controls for roughness and metalness, plus Matte/Metal/Plastic/Rubber presets
 - [ ] Reusable material library, texture slots, UV editing and texture painting
 - [ ] Import GLB/glTF
@@ -55,9 +56,10 @@
 - [x] Define RIW's own mesh topology schema (vertices, edges, faces, per-corner UVs)
 - [x] Add topology validation, edge rebuilding and a closed box mesh generator
 - [x] Implement immutable face extrusion in the geometry core with post-operation validation
-- [ ] Connect custom mesh data to the viewport, project format and undo stack
-- [ ] Add face picking and extrusion controls to the editor UI
-- [ ] Add inset, bevel and loop cut commands
+- [x] Connect custom mesh data to the viewport, project format, undo stack and GLB export
+- [x] Add face picking, extrusion, inset and bevel controls to the editor UI
+- [x] Add inset and bevel commands
+- [ ] Add loop cut command
 - [ ] Add modifier stack with deterministic evaluation and non-destructive source mesh
 - [ ] Study dependency-graph invalidation for efficient modifier updates
 
