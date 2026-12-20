@@ -28,3 +28,9 @@ Keep the editor usable on mid-range Android: cap device pixel ratio, use instanc
 - Keep RIW's editor tools separate from the geometry kernel. UI actions should call typed, reversible geometry commands rather than mutate renderer objects as the source of truth.
 - Study Blender's dependency graph as a model for invalidation and ordered evaluation of modifiers, constraints and generated assets.
 - Treat Blender source as GPL-licensed reference material. Prefer independently implemented behavior and compatible third-party libraries unless a deliberate GPL distribution strategy is approved. Track provenance and licenses for any copied code.
+
+
+## Editable mesh kernel contract
+- `MeshData` is the editor-owned topology source: positions, undirected edges, polygon loops, per-corner UVs and material indices.
+- UI tools call pure operations that return a new validated `MeshData`; the renderer triangulates polygon loops into non-indexed Three.js buffers.
+- Project JSON stores the editable topology, and GLB export evaluates it into renderable triangles. The editor must not treat transient Three.js buffers as the authoritative topology.
