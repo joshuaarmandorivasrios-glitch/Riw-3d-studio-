@@ -21,7 +21,8 @@
 - [x] Face extrusion, inset and bevel operations connected to the editor and undo history
 - [x] Custom editable mesh rendering, topology validation on project import and GLB export
 - [ ] Loop cut, edge/vertex selection, multi-face operations and non-destructive modifier stack
-- [ ] Material library and texture slots
+- [x] Base PBR controls for roughness and metalness, plus Matte/Metal/Plastic/Rubber presets
+- [ ] Reusable material library, texture slots, UV editing and texture painting
 - [ ] Import GLB/glTF
 - [x] Add image reference planes from PNG/JPEG/WEBP/GIF files, with transform controls, project JSON persistence and GLB export
 - [ ] Multi-view reference board with front/side/rear/top grouping and image alignment
