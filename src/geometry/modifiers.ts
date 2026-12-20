@@ -1,4 +1,4 @@
-import type { Vec3 } from './mesh'
+import { rebuildEdges, validateMeshData, type MeshData, type Vec3 } from './mesh'
 
 export type ArrayModifier = {
   id: string
@@ -9,27 +9,42 @@ export type ArrayModifier = {
   offset: number
 }
 
-export type ObjectModifier = ArrayModifier
+export type MirrorModifier = {
+  id: string
+  type: 'mirror'
+  enabled: boolean
+  axis: 'x' | 'y' | 'z'
+  merge: boolean
+  mergeDistance: number
+}
 
-const axisIndex: Record<ArrayModifier['axis'], 0 | 1 | 2> = { x: 0, y: 1, z: 2 }
+export type ObjectModifier = ArrayModifier | MirrorModifier
 
-/**
- * Evaluate the non-destructive object modifier stack as local-space instance
- * offsets. Each Array modifier expands every instance produced before it.
- */
+const axisIndex: Record<'x' | 'y' | 'z', 0 | 1 | 2> = { x: 0, y: 1, z: 2 }
+
+function validateModifier(modifier: ObjectModifier) {
+  if (!modifier || typeof modifier.id !== 'string' || !modifier.id || typeof modifier.enabled !== 'boolean') throw new Error('Invalid modifier data')
+  if (!['x', 'y', 'z'].includes(modifier.axis)) throw new Error('Invalid modifier axis')
+  if (modifier.type === 'array') {
+    if (!Number.isInteger(modifier.count) || modifier.count < 1 || modifier.count > 100) throw new Error('Array count must be an integer from 1 to 100')
+    if (!Number.isFinite(modifier.offset) || Math.abs(modifier.offset) > 1000) throw new Error('Array offset must be finite and within ±1000')
+    return
+  }
+  if (modifier.type === 'mirror') {
+    if (typeof modifier.merge !== 'boolean') throw new Error('Mirror merge must be boolean')
+    if (!Number.isFinite(modifier.mergeDistance) || modifier.mergeDistance < 0 || modifier.mergeDistance > 1) throw new Error('Mirror merge distance must be between 0 and 1')
+    return
+  }
+  throw new Error('Unsupported modifier type')
+}
+
+/** Evaluate the non-destructive modifier stack as bounded local-space array offsets. */
 export function evaluateModifierOffsets(modifiers: readonly ObjectModifier[] = []): Vec3[] {
   let offsets: Vec3[] = [[0, 0, 0]]
   if (modifiers.length > 8) throw new Error('Modifier stack supports at most 8 modifiers')
   for (const modifier of modifiers) {
-    if (!modifier || typeof modifier.id !== 'string' || !modifier.id || modifier.type !== 'array' || typeof modifier.enabled !== 'boolean') throw new Error('Invalid modifier data')
-    if (!['x', 'y', 'z'].includes(modifier.axis)) throw new Error('Invalid array axis')
-    if (!Number.isInteger(modifier.count) || modifier.count < 1 || modifier.count > 100) {
-      throw new Error('Array count must be an integer from 1 to 100')
-    }
-    if (!Number.isFinite(modifier.offset) || Math.abs(modifier.offset) > 1000) {
-      throw new Error('Array offset must be finite and within ±1000')
-    }
-    if (!modifier.enabled) continue
+    validateModifier(modifier)
+    if (!modifier.enabled || modifier.type === 'mirror') continue
     const axis = axisIndex[modifier.axis]
     const next: Vec3[] = []
     for (let index = 0; index < modifier.count; index++) {
@@ -43,4 +58,47 @@ export function evaluateModifierOffsets(modifiers: readonly ObjectModifier[] = [
     offsets = next
   }
   return offsets
+}
+
+/** Reflect editable polygon topology across a local axis without changing the source mesh. */
+export function mirrorMesh(mesh: MeshData, modifier: MirrorModifier): MeshData {
+  validateModifier(modifier)
+  if (modifier.type !== 'mirror') throw new Error('Expected a Mirror modifier')
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error('Cannot mirror invalid mesh: ' + validation.errors.join('; '))
+  const axis = axisIndex[modifier.axis]
+  const vertices: Vec3[] = mesh.vertices.map(vertex => [...vertex] as Vec3)
+  const reflectedIndex: number[] = mesh.vertices.map((vertex, index) => {
+    if (modifier.merge && Math.abs(vertex[axis]) <= modifier.mergeDistance) return index
+    const reflected: Vec3 = [...vertex]
+    reflected[axis] *= -1
+    const result = vertices.length
+    vertices.push(reflected)
+    return result
+  })
+  const reflectedFaces = mesh.faces.flatMap(face => {
+    if (modifier.merge && face.vertices.every(index => Math.abs(mesh.vertices[index][axis]) <= modifier.mergeDistance)) return []
+    const mirroredVertices = face.vertices.slice().reverse().map(index => reflectedIndex[index])
+    if (new Set(mirroredVertices).size < 3) return []
+    const uvs = face.uvs.slice().reverse().map(([u, v]) => [1 - u, v] as [number, number])
+    return [{ vertices: mirroredVertices, uvs, materialIndex: face.materialIndex }]
+  })
+  const result: MeshData = {
+    name: mesh.name,
+    vertices,
+    edges: rebuildEdges([...mesh.faces, ...reflectedFaces]),
+    faces: [...mesh.faces.map(face => ({ ...face, vertices: [...face.vertices], uvs: face.uvs.map(([u, v]) => [u, v] as [number, number]) })), ...reflectedFaces],
+  }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) throw new Error('Mirror produced invalid mesh: ' + resultValidation.errors.join('; '))
+  return result
+}
+
+/** Apply geometric modifiers in order; instance modifiers are evaluated separately. */
+export function evaluateMeshModifiers(mesh: MeshData, modifiers: readonly ObjectModifier[] = []): MeshData {
+  if (modifiers.length > 8) throw new Error('Modifier stack supports at most 8 modifiers')
+  return modifiers.reduce((current, modifier) => {
+    validateModifier(modifier)
+    return modifier.enabled && modifier.type === 'mirror' ? mirrorMesh(current, modifier) : current
+  }, mesh)
 }
