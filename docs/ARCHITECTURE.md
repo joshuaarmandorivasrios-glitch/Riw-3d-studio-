@@ -95,3 +95,11 @@ Keep the editor usable on mid-range Android: cap device pixel ratio, use instanc
 - Multiple Array operations compose in stack order; the evaluator caps output at 2,000 instances to protect mobile performance.
 - Viewport copies remain part of the same scene object. GLB export bakes the evaluated instances into separate mesh nodes.
 - The modifier stack currently contains Array only; additional geometric modifiers will be introduced with dedicated kernel tests.
+
+
+## Non-destructive modifiers
+- Scene objects can store a bounded modifier stack in project data.
+- Array modifiers generate bounded local-space instance offsets and are evaluated in the viewport and GLB export.
+- Mirror modifiers operate on editable polygon topology, reflect vertices and face loops across a local axis, optionally merge vertices on the mirror plane, and validate the generated mesh.
+- Modifier evaluation does not overwrite the source mesh; mesh-edit mode continues to expose the original editable topology.
+- Current supported modifiers: Array and Mirror. Bevel and subdivision remain planned.
