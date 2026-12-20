@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bevelFace, createBoxMesh, extrudeFace, faceIdForTriangle, insetFace, moveVertices, rebuildEdges, splitEdge, triangulateMesh, validateMeshData } from './mesh'
+import { bevelFace, createBoxMesh, extrudeFace, faceIdForTriangle, insetFace, loopCutEdge, moveVertices, rebuildEdges, splitEdge, triangulateMesh, validateMeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
   it('creates a valid closed box with eight vertices, twelve edges and six faces', () => {
@@ -73,6 +73,26 @@ describe('RIW editable mesh kernel', () => {
     const mesh = createBoxMesh()
     expect(() => moveVertices(mesh, [99], [1, 0, 0])).toThrow('Vertex selection')
     expect(() => splitEdge(mesh, 99)).toThrow('Edge index is out of range')
+  })
+
+
+  it('cuts a closed quad edge loop into four validated faces without mutating the source', () => {
+    const source = createBoxMesh()
+    const result = loopCutEdge(source, 0)
+    expect(source.vertices).toHaveLength(8)
+    expect(source.faces).toHaveLength(6)
+    expect(result.vertices).toHaveLength(12)
+    expect(result.faces).toHaveLength(10)
+    expect(result.faces.every(face => face.vertices.length === 4)).toBe(true)
+    expect(result.edges).toEqual(rebuildEdges(result.faces))
+    expect(validateMeshData(result).valid).toBe(true)
+  })
+
+  it('supports an off-center loop cut and rejects unsafe factors', () => {
+    const result = loopCutEdge(createBoxMesh(), 0, 0.25)
+    expect(result.vertices[8]).toEqual([-0.5, -0.5, 0])
+    expect(() => loopCutEdge(createBoxMesh(), 0, 0)).toThrow('Loop cut factor')
+    expect(() => loopCutEdge(createBoxMesh(), 99)).toThrow('Edge index is out of range')
   })
 
   it('maps raycast triangle indices to polygon face IDs in non-indexed geometry', () => {
