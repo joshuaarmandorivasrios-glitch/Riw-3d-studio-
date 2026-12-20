@@ -33,7 +33,7 @@ const axisIndex: Record<'x' | 'y' | 'z', 0 | 1 | 2> = { x: 0, y: 1, z: 2 }
 
 function validateModifier(modifier: ObjectModifier) {
   if (!modifier || typeof modifier.id !== 'string' || !modifier.id || typeof modifier.enabled !== 'boolean') throw new Error('Invalid modifier data')
-  if (!['x', 'y', 'z'].includes(modifier.axis)) throw new Error('Invalid modifier axis')
+  if ((modifier.type === 'array' || modifier.type === 'mirror') && !['x', 'y', 'z'].includes(modifier.axis)) throw new Error('Invalid modifier axis')
   if (modifier.type === 'array') {
     if (!Number.isInteger(modifier.count) || modifier.count < 1 || modifier.count > 100) throw new Error('Array count must be an integer from 1 to 100')
     if (!Number.isFinite(modifier.offset) || Math.abs(modifier.offset) > 1000) throw new Error('Array offset must be finite and within ±1000')
