@@ -10,7 +10,8 @@
 - [x] Local scene persistence
 - [x] GLB export
 - [x] Automated GitHub CI typecheck, geometry tests and production build
-- [ ] Hands-on Android interaction, touch-gizmo and GLB export verification
+- [x] Android-sized Playwright smoke tests for app loading, primitive creation, mesh-edit controls and GLB download
+- [ ] Hands-on physical Android device verification of touch gizmo behavior, camera gestures and GLB export
 
 ## Milestone 2 — Editing workflow
 - [x] Real transform gizmo attached to selected mesh (move/rotate/scale; commits to scene history on release)
@@ -66,7 +67,7 @@
 
 
 ## Validation infrastructure
-- The CI workflow targets Ubuntu 22.04 and runs typecheck, geometry tests and production build.
+- The CI workflow targets Ubuntu 22.04 and runs typecheck, geometry tests, production build and Playwright browser smoke tests at an Android-sized viewport.
 - The validation workflow has completed successfully on a public-repository hosted runner; see the project log for the run and commit.
 - A separate manual runner probe is available at `.github/workflows/runner-probe.yml` to distinguish hosted-runner/account availability from source-code failures.
 - CI success does not replace hands-on Android interaction, touch-gizmo and GLB export verification; those checks remain open.
