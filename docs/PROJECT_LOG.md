@@ -59,3 +59,9 @@
 - Added base PBR roughness and metalness controls, plus Matte, Metal, Plastic and Rubber presets, persisted in the RIW project and used in GLB export.
 - Mesh editing remains in progress: edge/vertex selection, loop cut, grouping/collections, reusable material assets, texture slots and GLB import are not complete.
 - CI has been unreliable/inaccessible through the current log retrieval path; a diagnostic artifact workflow was added so the next run can expose install/typecheck/test/build logs. Do not mark this phase as validated until the checks and Android interaction pass.
+
+
+## 2026-12-20 — Face picking correctness fix
+- Corrected the mapping between Three.js raycast triangle indices and RIW polygon face IDs. The viewport uses non-indexed geometry, so a triangle index must resolve through the first vertex entry for that triangle rather than directly indexing the per-vertex face-ID array.
+- Added a small geometry helper and regression tests for first/second triangle mapping plus invalid indices.
+- GitHub Actions runs were triggered for these commits; recent runs were still queued at the time of this log update. Build, typecheck, tests and Android touch behavior remain unverified until a successful run and device test are observed.
