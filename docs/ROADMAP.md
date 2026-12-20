@@ -32,6 +32,7 @@
 - [x] Quad edge-loop cut through connected faces with UV interpolation and undo history
 - [x] Multi-face selection with batch extrude, inset and bevel for non-adjacent faces
 - [x] Non-destructive Array and Mirror modifier stack with evaluated viewport and GLB output
+- [x] Mirror modifier automatically converts supported primitives into editable mesh data before adding the modifier
 - [x] Base PBR controls for roughness and metalness, plus Matte/Metal/Plastic/Rubber presets
 - [x] Basic per-face UV preview and numeric corner-coordinate editing
 - [ ] UV unwrap/seam tools, reusable material library, texture slots and texture painting
