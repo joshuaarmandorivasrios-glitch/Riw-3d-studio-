@@ -91,3 +91,10 @@
 - Vertex mode renders selectable point handles; selected vertices can be translated along +Y and the operation is recorded in scene history.
 - Edge mode renders selectable topology edges; the selected edge can be subdivided, with the geometry kernel updating both incident face loops.
 - Added responsive styling for the three selection modes. Full transform gizmos, multi-select and touch ergonomics remain unverified pending a successful build and Android test.
+
+
+## 2026-12-20 — Isolating GitHub Actions startup failures
+- Changed the validation workflow to use a pinned Ubuntu 22.04 image, explicit read-only repository permissions, no npm cache/lockfile assumptions, and direct visible validation steps.
+- Added a minimal independent runner probe. Both the full validation workflow and the probe fail before any step executes; GitHub reports `runner_id: 0`, blank runner name and an empty `steps` array. This reproduces independently of checkout, npm, TypeScript, Vitest or Vite, so it is not a source-code compilation error.
+- The manual probe is retained for a later retry after hosted-runner availability is restored. It no longer runs on every push, avoiding duplicate jobs.
+- The current evidence points to hosted-runner/account availability or Actions billing/usage configuration. Repository file changes cannot override an account-level runner restriction. Do not mark the phase complete while this remains unresolved.
