@@ -52,3 +52,10 @@
 - Added Vitest and geometry-kernel tests for box topology, extrusion, inset, bevel, triangulation and invalid topology handling.
 - Added mesh-data validation to imported RIW project files and mobile/desktop styling for the edit controls.
 - This is not the full editing milestone yet: edge/vertex selection, loop cut, grouping/collections, modifier stack, material library and GLB import remain outstanding. CI and real Android touch testing are still required.
+
+
+## 2026-12-20 — Primitive mesh conversion and PBR material controls
+- Mesh edit mode now converts all built-in solid primitives (cube, sphere, cylinder, cone, torus and plane) into RIW editable triangle/face-loop topology; image reference planes remain non-editable guides.
+- Added base PBR roughness and metalness controls, plus Matte, Metal, Plastic and Rubber presets, persisted in the RIW project and used in GLB export.
+- Mesh editing remains in progress: edge/vertex selection, loop cut, grouping/collections, reusable material assets, texture slots and GLB import are not complete.
+- CI has been unreliable/inaccessible through the current log retrieval path; a diagnostic artifact workflow was added so the next run can expose install/typecheck/test/build logs. Do not mark this phase as validated until the checks and Android interaction pass.
