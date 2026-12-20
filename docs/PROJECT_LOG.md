@@ -117,3 +117,12 @@
 - Fixed a strict-locator ambiguity in the mobile test by targeting the visible mobile-panel hint.
 - Successful end-to-end validation run: `50673225564`. TypeScript validation passed, all 13 geometry tests passed, the production build passed, and all 3 Android-sized browser tests passed.
 - Browser emulation is not a substitute for testing on the actual Android phone. Physical touch-gizmo, orbit/pinch gestures and device GLB export remain to be checked before closing the complete editing milestone.
+
+
+## 2026-12-20 — Quad edge-loop cut
+- Added immutable `loopCutEdge` to follow the opposite edge across connected quad faces, stopping at a boundary or non-quad face.
+- The operation interpolates vertex positions and per-corner UVs, splits crossed quads into two quads, rebuilds unique edges and validates the resulting topology.
+- Added an Edge-mode Loop cut command alongside Subdivide edge; the operation is committed through the scene history.
+- Added regression tests for closed-loop topology, off-center interpolation, source immutability and invalid parameters.
+- Successful validation run: `50673657839` passed TypeScript, all 15 geometry tests, production build and all 3 Android-sized browser smoke tests.
+- Physical Android touch-gizmo and camera-gesture verification remains open; the browser viewport tests are emulation only.
