@@ -192,3 +192,8 @@
 - Added a generated minimal GLB fixture and an Android-sized browser test that imports it and enters mesh-edit mode.
 - Successful validation run: `50676359576` passed TypeScript, all 23 unit tests, production build and all 5 Android-sized browser smoke tests.
 - Current importer intentionally handles binary GLB only. External-resource .gltf, textures, skinning, morph targets and advanced material graphs remain future work.
+
+
+## 2026-12-20 — GLB round-trip validation
+- Added a browser round-trip test that exports the active editor scene to a binary GLB, reads the download bytes and imports the generated file back into the same scene.
+- Successful validation run: `50676548958` passed TypeScript, all 23 unit tests, production build and all 6 Android-sized browser tests, including GLB import, export and round-trip.
