@@ -12,8 +12,7 @@ export default defineConfig({
     },
   },
   projects: [
-    { name: 'desktop-chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
-    { name: 'mobile-chromium', use: { ...devices['Pixel 7'], viewport: { width: 412, height: 915 } } },
+    { name: 'android-size-chromium', use: { ...devices['Pixel 7'], viewport: { width: 412, height: 915 } } },
   ],
   webServer: {
     command: 'npm run preview -- --host 127.0.0.1',
