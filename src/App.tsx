@@ -22,11 +22,13 @@ function MeshObject({ item, selected, onSelect, tool, onTransformEnd }: { item: 
     }
   },[item.kind])
   useEffect(()=>()=>geometry.dispose(),[geometry])
-  return <mesh ref={ref} geometry={geometry} position={item.position} rotation={item.rotation} scale={item.scale} visible={item.visible} onClick={e=>{e.stopPropagation();onSelect()}} castShadow receiveShadow>
-    <meshStandardMaterial color={item.color} roughness={.62} metalness={.12} />
-    {selected && <mesh scale={1.035}><boxGeometry args={[1,1,1]}/><meshBasicMaterial color="#b8f36b" wireframe transparent opacity={.35}/></mesh>}
+  return <>
+    <mesh ref={ref} geometry={geometry} position={item.position} rotation={item.rotation} scale={item.scale} visible={item.visible} onClick={e=>{e.stopPropagation();onSelect()}} castShadow receiveShadow>
+      <meshStandardMaterial color={item.color} roughness={.62} metalness={.12} />
+      {selected && <mesh scale={1.035}><boxGeometry args={[1,1,1]}/><meshBasicMaterial color="#b8f36b" wireframe transparent opacity={.35}/></mesh>}
+    </mesh>
     {selected && tool !== 'select' && <TransformControls object={ref} mode={tool} onMouseUp={() => { if (!ref.current) return; onTransformEnd({ position: ref.current.position.toArray() as [number,number,number], rotation: [ref.current.rotation.x,ref.current.rotation.y,ref.current.rotation.z], scale: ref.current.scale.toArray() as [number,number,number] }) }} />}
-  </mesh>
+  </>
 }
 function Scene({ items, selected, setSelected, tool, onTransformEnd }: { items:Item[]; selected:string|null; setSelected:(id:string|null)=>void; tool:ToolMode; onTransformEnd:(id:string, transform:Pick<Item,'position'|'rotation'|'scale'>)=>void }) {
   return <Canvas shadows camera={{position:[5,4,7],fov:45}} dpr={[1,1.6]} gl={{antialias:true, powerPreference:'high-performance'}} onPointerMissed={()=>setSelected(null)}>
