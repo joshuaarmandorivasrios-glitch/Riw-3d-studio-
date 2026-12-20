@@ -215,3 +215,13 @@
 - Added an Android-sized browser test that uploads a PNG under the Side category and verifies the created reference label.
 - Successful validation run: `50677438706` passed TypeScript, all 25 unit tests, production build and all 7 Android-sized browser tests.
 - Reference alignment guides and calibration overlays remain future work.
+
+
+## 2026-12-20 — Named scene collections
+- Added flat named collections to organize objects and reference planes in the Outliner.
+- Objects can be moved into a named collection from the mobile scene hierarchy; the inspector also allows reassignment among existing collections.
+- New primitives default to Scene, image references to References, and imported GLB objects to Imported.
+- Collection membership is stored with scene objects, survives local save and RIW project JSON export/import, and is validated on import.
+- Added an Android-sized Playwright test for moving the selected object into a new collection.
+- Successful validation run: `50690709458` passed TypeScript, all 25 geometry/unit tests, production build and all 8 Android-sized browser tests.
+- This milestone provides flat grouping; nested collections, collapse/expand and batch collection operations remain future work.
