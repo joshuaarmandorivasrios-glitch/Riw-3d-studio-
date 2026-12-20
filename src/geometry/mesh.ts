@@ -450,6 +450,48 @@ export function loopCutEdge(mesh: MeshData, edgeIndex: number, factor = 0.5): Me
   return result
 }
 
+/** Validate a set of non-adjacent faces for independent topology operations. */
+function independentFaceIndices(mesh: MeshData, faceIndices: number[]): number[] {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot edit invalid mesh: ${validation.errors.join('; ')}`)
+  if (!Array.isArray(faceIndices) || faceIndices.length === 0) throw new Error('Face selection is empty')
+  if (faceIndices.some(index => !Number.isInteger(index) || index < 0 || index >= mesh.faces.length)) throw new Error('Face selection contains an out-of-range index')
+  const unique = [...new Set(faceIndices)]
+  if (unique.length !== faceIndices.length) throw new Error('Face selection contains duplicate indices')
+  const usedEdges = new Set<string>()
+  for (const index of unique) {
+    const face = mesh.faces[index]
+    const faceEdges = face.vertices.map((vertex, i) => edgeKey(vertex, face.vertices[(i + 1) % face.vertices.length]))
+    if (faceEdges.some(key => usedEdges.has(key))) throw new Error('Selected faces share an edge; select non-adjacent faces')
+    faceEdges.forEach(key => usedEdges.add(key))
+  }
+  return unique.sort((a, b) => b - a)
+}
+
+/** Extrude multiple non-adjacent faces, preserving independent caps and side walls. */
+export function extrudeFaces(mesh: MeshData, faceIndices: number[], distance: number): MeshData {
+  const ordered = independentFaceIndices(mesh, faceIndices)
+  let result = mesh
+  for (const index of ordered) result = extrudeFace(result, index, distance)
+  return result
+}
+
+/** Inset multiple non-adjacent faces without mutating the source mesh. */
+export function insetFaces(mesh: MeshData, faceIndices: number[], amount: number): MeshData {
+  const ordered = independentFaceIndices(mesh, faceIndices)
+  let result = mesh
+  for (const index of ordered) result = insetFace(result, index, amount)
+  return result
+}
+
+/** Bevel multiple non-adjacent faces without mutating the source mesh. */
+export function bevelFaces(mesh: MeshData, faceIndices: number[], width: number, depth: number): MeshData {
+  const ordered = independentFaceIndices(mesh, faceIndices)
+  let result = mesh
+  for (const index of ordered) result = bevelFace(result, index, width, depth)
+  return result
+}
+
 /** Resolve the polygon face for a Three.js triangle index in the non-indexed buffer. */
 export function faceIdForTriangle(faceIds: number[], triangleIndex: number): number | null {
   if (!Number.isInteger(triangleIndex) || triangleIndex < 0) return null
