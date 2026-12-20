@@ -30,9 +30,10 @@ Validation commands:
 npm run typecheck
 npm test
 npm run build
+npm run test:e2e
 ```
 
-The GitHub Actions validation workflow runs those three checks on pushes and pull requests. A separate manual runner probe is available at `.github/workflows/runner-probe.yml`.
+The GitHub Actions validation workflow runs typecheck, geometry tests, the production build, and Android-sized Playwright smoke tests on pushes and pull requests. A separate manual runner probe is available at `.github/workflows/runner-probe.yml`.
 
 ## Project status
 
