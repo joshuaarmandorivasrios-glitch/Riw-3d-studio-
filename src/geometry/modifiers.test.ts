@@ -4,6 +4,7 @@ import {
   evaluateMeshModifiers,
   evaluateModifierOffsets,
   mirrorMesh,
+  moveModifierInStack,
   type ArrayModifier,
   type BevelModifier,
   type MirrorModifier,
@@ -22,6 +23,19 @@ const bevel = (overrides: Partial<BevelModifier> = {}): BevelModifier => ({
 })
 
 describe('non-destructive modifier evaluation', () => {
+  it('reorders modifiers without mutating the source stack and respects boundaries', () => {
+    const stack = [array(), mirror(), bevel()]
+    const moved = moveModifierInStack(stack, 'bevel-1', -1)
+    expect(moved.map(modifier => modifier.type)).toEqual(['array', 'bevel', 'mirror'])
+    expect(stack.map(modifier => modifier.type)).toEqual(['array', 'mirror', 'bevel'])
+    expect(moveModifierInStack(stack, 'array-1', -1)).toBe(stack)
+    expect(moveModifierInStack(stack, 'missing', 1)).toBe(stack)
+  })
+
+  it('rejects duplicate modifier identifiers before evaluation', () => {
+    expect(() => evaluateModifierOffsets([array(), array()])).toThrow('IDs must be unique')
+    expect(() => evaluateMeshModifiers(createBoxMesh(), [mirror(), mirror()])).toThrow('IDs must be unique')
+  })
   it('creates the requested array instances along the chosen local axis', () => {
     expect(evaluateModifierOffsets([array()])).toEqual([[0,0,0],[2,0,0],[4,0,0]])
     expect(evaluateModifierOffsets([array({ axis: 'z', offset: -1 })])).toEqual([[0,0,0],[0,0,-1],[0,0,-2]])

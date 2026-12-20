@@ -31,6 +31,16 @@ export type ObjectModifier = ArrayModifier | MirrorModifier | BevelModifier
 
 const axisIndex: Record<'x' | 'y' | 'z', 0 | 1 | 2> = { x: 0, y: 1, z: 2 }
 
+/** Return a reordered copy of a modifier stack; boundary moves preserve identity. */
+export function moveModifierInStack(modifiers: readonly ObjectModifier[], modifierId: string, direction: -1 | 1): ObjectModifier[] {
+  const index = modifiers.findIndex(modifier => modifier.id === modifierId)
+  const target = index + direction
+  if (index < 0 || target < 0 || target >= modifiers.length) return modifiers as ObjectModifier[]
+  const next = [...modifiers]
+  ;[next[index], next[target]] = [next[target], next[index]]
+  return next
+}
+
 function validateModifier(modifier: ObjectModifier) {
   if (!modifier || typeof modifier.id !== 'string' || !modifier.id || typeof modifier.enabled !== 'boolean') throw new Error('Invalid modifier data')
   if ((modifier.type === 'array' || modifier.type === 'mirror') && !['x', 'y', 'z'].includes(modifier.axis)) throw new Error('Invalid modifier axis')
@@ -57,6 +67,12 @@ function validateModifier(modifier: ObjectModifier) {
 export function evaluateModifierOffsets(modifiers: readonly ObjectModifier[] = []): Vec3[] {
   let offsets: Vec3[] = [[0, 0, 0]]
   if (modifiers.length > 8) throw new Error('Modifier stack supports at most 8 modifiers')
+  const ids = new Set<string>()
+  for (const modifier of modifiers) {
+    validateModifier(modifier)
+    if (ids.has(modifier.id)) throw new Error('Modifier IDs must be unique within a stack')
+    ids.add(modifier.id)
+  }
   for (const modifier of modifiers) {
     validateModifier(modifier)
     if (!modifier.enabled || modifier.type !== 'array') continue
@@ -112,6 +128,12 @@ export function mirrorMesh(mesh: MeshData, modifier: MirrorModifier): MeshData {
 /** Apply geometric modifiers in order; instance modifiers are evaluated separately. */
 export function evaluateMeshModifiers(mesh: MeshData, modifiers: readonly ObjectModifier[] = []): MeshData {
   if (modifiers.length > 8) throw new Error('Modifier stack supports at most 8 modifiers')
+  const ids = new Set<string>()
+  for (const modifier of modifiers) {
+    validateModifier(modifier)
+    if (ids.has(modifier.id)) throw new Error('Modifier IDs must be unique within a stack')
+    ids.add(modifier.id)
+  }
   return modifiers.reduce((current, modifier) => {
     validateModifier(modifier)
     if (!modifier.enabled) return current
