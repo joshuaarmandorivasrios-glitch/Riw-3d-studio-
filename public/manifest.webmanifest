@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "RIW 3D Studio",
+  "short_name": "RIW 3D",
+  "description": "Mobile-first 3D modeling studio.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#101311",
+  "theme_color": "#101311",
+  "categories": ["design", "productivity", "utilities"],
+  "icons": [
+    { "src": "/icons/riw-mark.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icons/riw-maskable.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}
