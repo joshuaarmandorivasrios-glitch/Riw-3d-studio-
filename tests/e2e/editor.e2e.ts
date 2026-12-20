@@ -212,6 +212,21 @@ test('adds a Mirror modifier from mobile mesh tools and exports the evaluated me
   expect(download.suggestedFilename()).toBe('riw-model.glb')
 })
 
+test('reorders the modifier stack from the mobile controls', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Tools' }).tap()
+  await page.getByRole('button', { name: 'Add Array' }).tap()
+  await page.getByRole('button', { name: 'Add Mirror' }).tap()
+  const cards = page.locator('.modifier-card')
+  await expect(cards.nth(0).getByText('ARRAY', { exact: true })).toBeVisible()
+  await expect(cards.nth(1).getByText('MIRROR', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Move mirror modifier up' }).tap()
+  await expect(cards.nth(0).getByText('MIRROR', { exact: true })).toBeVisible()
+  await expect(cards.nth(1).getByText('ARRAY', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Move mirror modifier up' })).toBeDisabled()
+})
+
+
 test('keeps Bevel unavailable until editable faces are selected', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Tools' }).tap()
