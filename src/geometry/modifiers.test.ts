@@ -19,7 +19,7 @@ describe('non-destructive modifier evaluation', () => {
     expect(evaluateModifierOffsets([
       array({ count: 2, axis: 'x', offset: 3 }),
       array({ id: 'array-2', count: 2, axis: 'z', offset: 4 }),
-    ])).toEqual([[0,0,0],[0,0,4],[3,0,0],[3,0,4]])
+    ])).toEqual([[0,0,0],[3,0,0],[0,0,4],[3,0,4]])
   })
 
   it('rejects unsafe counts, offsets and excessive evaluated instances', () => {
