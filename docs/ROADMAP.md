@@ -32,7 +32,8 @@
 - [x] Multi-face selection with batch extrude, inset and bevel for non-adjacent faces
 - [ ] Non-destructive modifier stack
 - [x] Base PBR controls for roughness and metalness, plus Matte/Metal/Plastic/Rubber presets
-- [ ] Reusable material library, texture slots, UV editing and texture painting
+- [x] Basic per-face UV preview and numeric corner-coordinate editing
+- [ ] UV unwrap/seam tools, reusable material library, texture slots and texture painting
 - [x] Import GLB files as editable meshes, preserving transforms and basic PBR material values; export/import round-trip verified
 - [ ] Full glTF JSON import with external resource resolution, skinning and morph targets
 - [x] Add image reference planes from PNG/JPEG/WEBP/GIF files, with transform controls, project JSON persistence and GLB export
