@@ -212,20 +212,48 @@ test('adds a Mirror modifier from mobile mesh tools and exports the evaluated me
   expect(download.suggestedFilename()).toBe('riw-model.glb')
 })
 
-test('reorders the modifier stack from the mobile controls', async ({ page }) => {
+test('reorders the visible mobile modifier stack and supports undo and redo', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Tools' }).tap()
   await page.getByRole('button', { name: 'Add Array' }).tap()
   await page.getByRole('button', { name: 'Add Mirror' }).tap()
-  const cards = page.locator('.modifier-card')
+  const cards = page.locator('.mobile-panel .modifier-card')
   await expect(cards.nth(0).getByText('ARRAY', { exact: true })).toBeVisible()
   await expect(cards.nth(1).getByText('MIRROR', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Move mirror modifier up' }).tap()
   await expect(cards.nth(0).getByText('MIRROR', { exact: true })).toBeVisible()
   await expect(cards.nth(1).getByText('ARRAY', { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Move mirror modifier up' })).toBeDisabled()
+  await expect(cards.nth(0).getByRole('button', { name: 'Move mirror modifier up' })).toBeDisabled()
+  await page.locator('.viewport-tools').getByRole('button', { name: 'Undo' }).tap()
+  await expect(cards.nth(0).getByText('ARRAY', { exact: true })).toBeVisible()
+  await expect(cards.nth(1).getByText('MIRROR', { exact: true })).toBeVisible()
+  await page.locator('.viewport-tools').getByRole('button', { name: 'Redo' }).tap()
+  await expect(cards.nth(0).getByText('MIRROR', { exact: true })).toBeVisible()
+  await expect(cards.nth(1).getByText('ARRAY', { exact: true })).toBeVisible()
 })
 
+
+
+test('exports and reimports the evaluated Mirror modifier as editable geometry', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Tools' }).tap()
+  await page.getByRole('button', { name: 'Add Mirror' }).tap()
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Exportar GLB' }).last().tap()
+  const download = await downloadPromise
+  const stream = await download.createReadStream()
+  if (!stream) throw new Error('Mirror GLB download stream was not available')
+  const chunks: Buffer[] = []
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk))
+  await page.getByRole('button', { name: 'Create' }).tap()
+  await page.getByRole('button', { name: /Import 3D model/ }).click()
+  await page.locator('input[type="file"][accept*=".glb"]').setInputFiles({
+    name: download.suggestedFilename(),
+    mimeType: 'model/gltf-binary',
+    buffer: Buffer.concat(chunks),
+  })
+  await expect(page.getByText('2 OBJECTS')).toBeVisible()
+})
 
 test('keeps Bevel unavailable until editable faces are selected', async ({ page }) => {
   await page.goto('/')
