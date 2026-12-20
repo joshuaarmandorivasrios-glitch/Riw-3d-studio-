@@ -80,3 +80,10 @@ Keep the editor usable on mid-range Android: cap device pixel ratio, use instanc
 - Reference planes carry a `referenceView` category: front, side, rear, top or interior.
 - Each category supplies a default plane transform to place the image around the modeling origin; users can further align it through ordinary object transforms.
 - Category metadata is persisted with the scene item and project JSON. Alignment guides and calibrated orthographic overlays are not implemented yet.
+
+
+## Scene collections
+- Each scene item carries an optional `collection` string, normalized to `Scene` for legacy project data.
+- The Outliner groups items by collection and allows moving the active object to a newly named collection; the inspector can assign an existing collection.
+- Collection names and memberships are part of the RIW project JSON and are checked during import.
+- Current implementation is flat; nested collection trees and batch operations are deferred.
