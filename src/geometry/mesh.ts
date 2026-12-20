@@ -52,6 +52,8 @@ export function validateMeshData(mesh: MeshData): MeshValidation {
   const vertices = candidate.vertices as unknown[]
   const edges = candidate.edges as unknown[]
   const faces = candidate.faces as unknown[]
+  if (vertices.length < 3) errors.push('Mesh must contain at least three vertices')
+  if (faces.length < 1) errors.push('Mesh must contain at least one face')
   vertices.forEach((raw, index) => {
     if (!Array.isArray(raw) || raw.length !== 3 || raw.some(value => typeof value !== 'number' || !Number.isFinite(value))) {
       errors.push(`Vertex ${index} contains invalid coordinates`)
