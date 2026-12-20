@@ -83,7 +83,7 @@
 - Added immutable `moveVertices` for validated multi-vertex translation.
 - Added `splitEdge`, which inserts a shared midpoint into every incident face loop and interpolates face-corner UVs before rebuilding the unique edge set.
 - Added tests for non-mutation, shared-face propagation, UV-safe topology validation and invalid selections.
-- The current editor UI still exposes face-level editing only; vertex/edge selection and direct manipulation controls remain to be wired into the viewport.
+- At the time of this entry the UI exposed face-level editing only; the later viewport-controls entry below supersedes that status.
 
 
 ## 2026-12-20 — Viewport vertex and edge editing controls
