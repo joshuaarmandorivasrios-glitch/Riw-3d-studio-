@@ -206,3 +206,12 @@
 - Added unit coverage for immutable updates and invalid UV data; Android-sized browser coverage verifies the UV editor prompt in face-edit mode.
 - Successful validation run: `50677094420` passed TypeScript, all 25 unit tests, production build and all 6 Android-sized browser tests.
 - This is basic per-face coordinate editing only; automatic unwrap, seam marking, texture slots and texture painting remain future work.
+
+
+## 2026-12-20 — Multi-view image reference board
+- Added reference-view categories: Front, Side, Rear, Top and Interior.
+- Each category places the image plane with a matching orientation and starting position around the scene, while retaining transform controls for manual alignment.
+- Reference category is stored in the scene item/project JSON and shown in the object inspector.
+- Added an Android-sized browser test that uploads a PNG under the Side category and verifies the created reference label.
+- Successful validation run: `50677438706` passed TypeScript, all 25 unit tests, production build and all 7 Android-sized browser tests.
+- Reference alignment guides and calibration overlays remain future work.
