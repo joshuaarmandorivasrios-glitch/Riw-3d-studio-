@@ -43,3 +43,12 @@
 - Added topology validation, unique edge rebuilding, a validated six-face box mesh generator and immutable face extrusion that generates side quads and validates the result.
 - This is geometry-kernel groundwork, not yet connected to the visible editor: custom mesh rendering, face selection, UI extrusion, undo integration, inset, bevel and loop cut remain future tasks.
 - Typecheck/build and runtime verification are pending.
+
+
+## 2026-12-20 — Interactive mesh editing milestone (in progress)
+- Connected RIW's editable polygon mesh data to the Three.js viewport and GLB exporter.
+- Added face picking and selected-face highlighting in mesh edit mode for cube-based meshes.
+- Added editor controls for face extrusion, inset and bevel; operations create new mesh data and enter the existing bounded undo/redo history.
+- Added Vitest and geometry-kernel tests for box topology, extrusion, inset, bevel, triangulation and invalid topology handling.
+- Added mesh-data validation to imported RIW project files and mobile/desktop styling for the edit controls.
+- This is not the full editing milestone yet: edge/vertex selection, loop cut, grouping/collections, modifier stack, material library and GLB import remain outstanding. CI and real Android touch testing are still required.
