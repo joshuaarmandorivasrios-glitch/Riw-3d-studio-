@@ -102,4 +102,6 @@ Keep the editor usable on mid-range Android: cap device pixel ratio, use instanc
 - Array modifiers generate bounded local-space instance offsets and are evaluated in the viewport and GLB export.
 - Mirror modifiers operate on editable polygon topology, reflect vertices and face loops across a local axis, optionally merge vertices on the mirror plane, and validate the generated mesh.
 - Modifier evaluation does not overwrite the source mesh; mesh-edit mode continues to expose the original editable topology.
-- Current supported modifiers: Array and Mirror. Bevel and subdivision remain planned.
+- Current supported modifiers: Array, Mirror and Bevel. Subdivision remains planned.
+- The stack is limited to eight entries, modifier IDs must be unique, and the UI supports immutable up/down reordering through scene history.
+- Array evaluation is bounded to 2,000 generated instances. Mesh modifiers are evaluated in stored stack order, and the same evaluated mesh data is used by viewport rendering and GLB export.
