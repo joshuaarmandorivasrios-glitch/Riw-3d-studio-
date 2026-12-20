@@ -93,7 +93,7 @@ function MeshObject({ item, selected, onSelect, tool, onTransformEnd, meshEdit, 
   const [referenceTexture,setReferenceTexture]=useState<THREE.Texture|null>(null)
   const [referenceAspect,setReferenceAspect]=useState(4/3)
   useEffect(()=>{if(item.kind!=='reference'||!item.imageData){setReferenceTexture(null);return}let alive=true;new THREE.TextureLoader().load(item.imageData,texture=>{if(alive){texture.colorSpace=THREE.SRGBColorSpace;setReferenceAspect(texture.image?.width&&texture.image?.height?texture.image.width/texture.image.height:4/3);setReferenceTexture(texture)}else texture.dispose()});return()=>{alive=false}},[item.kind,item.imageData])
-  const renderMeshData=useMemo(()=>item.meshData&&!meshEdit?evaluateMeshModifiers(item.meshData,item.modifiers??[]):item.meshData,[item.meshData,item.modifiers,meshEdit])
+  const renderMeshData=useMemo(()=>{if(!item.meshData||meshEdit)return item.meshData;try{return evaluateMeshModifiers(item.meshData,item.modifiers??[])}catch{return item.meshData}},[item.meshData,item.modifiers,meshEdit])
   const editableBuffers=useMemo(()=>renderMeshData?triangulateMesh(renderMeshData):null,[renderMeshData])
   const instanceOffsets=useMemo(()=>evaluateModifierOffsets(item.modifiers??[]),[item.modifiers])
   const selectedFaceGeometry=useMemo(()=>{if(!item.meshData||selectedFaces.length===0||meshSelection!=='face')return null;const positions:number[]=[];for(const faceIndex of selectedFaces){const face=item.meshData.faces[faceIndex];if(!face)continue;for(let i=1;i<face.vertices.length-1;i++){for(const index of [0,i,i+1])positions.push(...item.meshData.vertices[face.vertices[index]])}}if(!positions.length)return null;const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.computeVertexNormals();return geometry},[item.meshData,selectedFaces,meshSelection])
@@ -289,7 +289,7 @@ export default function App() {
           if(item.roughness!==undefined&&(typeof item.roughness!=='number'||item.roughness<0||item.roughness>1))return false
           if(item.metalness!==undefined&&(typeof item.metalness!=='number'||item.metalness<0||item.metalness>1))return false
           if(item.meshData!==undefined&&!validateMeshData(item.meshData).valid)return false
-          if(item.modifiers!==undefined){if(!Array.isArray(item.modifiers))return false;try{evaluateModifierOffsets(item.modifiers)}catch{return false}}
+          if(item.modifiers!==undefined){if(!Array.isArray(item.modifiers))return false;try{evaluateModifierOffsets(item.modifiers);if(item.modifiers.some((modifier:any)=>modifier.type==='bevel')&&!item.meshData)return false;if(item.meshData)evaluateMeshModifiers(item.meshData,item.modifiers)}catch{return false}}
           if(item.collection!==undefined&&(typeof item.collection!=='string'||!item.collection.trim()||item.collection.length>48))return false
           ids.add(item.id)
           return true
