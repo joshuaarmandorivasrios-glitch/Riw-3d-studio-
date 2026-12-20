@@ -68,3 +68,9 @@ Keep the editor usable on mid-range Android: cap device pixel ratio, use instanc
 - Current limits: 50 MB per file and 100 imported meshes. External-resource glTF, skinning, morph targets, texture maps and advanced material graphs are not yet supported.
 
 - The browser integration suite verifies a binary GLB can be exported, read from the download stream and re-imported into the same scene as editable mesh data.
+
+
+## UV editing
+- UV coordinates are stored per face corner, not per shared mesh vertex, so adjacent faces can maintain independent seams.
+- The basic UV editor previews one selected polygon and commits numeric U/V edits through the immutable `setFaceUVs` geometry operation.
+- Automatic UV unwrap, seam marking, texture slots, image texture authoring and painting are not implemented yet.
