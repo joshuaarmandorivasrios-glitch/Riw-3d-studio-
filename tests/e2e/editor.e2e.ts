@@ -53,3 +53,23 @@ test('exports a binary GLB model from the Android-sized editor', async ({ page }
   const download = await downloadPromise
   expect(download.suggestedFilename()).toBe('riw-model.glb')
 })
+
+test('PWA manifest, service worker and offline app shell are available', async ({ page }) => {
+  await page.goto('/')
+  const manifestLink = await page.locator('link[rel="manifest"]').getAttribute('href')
+  expect(manifestLink).toBe('/manifest.webmanifest')
+  const pwa = await page.evaluate(async () => {
+    const response = await fetch('/manifest.webmanifest')
+    const manifest = await response.json()
+    const registration = await navigator.serviceWorker.ready
+    return { name: manifest.name, display: manifest.display, activeScript: registration.active?.scriptURL }
+  })
+  expect(pwa.name).toBe('RIW 3D Studio')
+  expect(pwa.display).toBe('standalone')
+  expect(pwa.activeScript).toContain('/sw.js')
+  await page.reload()
+  await expect(page.getByText('3D VIEWPORT')).toBeVisible()
+  await page.context().setOffline(true)
+  await page.reload()
+  await expect(page.getByText('3D VIEWPORT')).toBeVisible()
+})
