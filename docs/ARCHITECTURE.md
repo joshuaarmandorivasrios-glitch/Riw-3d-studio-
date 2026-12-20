@@ -74,3 +74,9 @@ Keep the editor usable on mid-range Android: cap device pixel ratio, use instanc
 - UV coordinates are stored per face corner, not per shared mesh vertex, so adjacent faces can maintain independent seams.
 - The basic UV editor previews one selected polygon and commits numeric U/V edits through the immutable `setFaceUVs` geometry operation.
 - Automatic UV unwrap, seam marking, texture slots, image texture authoring and painting are not implemented yet.
+
+
+## Multi-view image references
+- Reference planes carry a `referenceView` category: front, side, rear, top or interior.
+- Each category supplies a default plane transform to place the image around the modeling origin; users can further align it through ordinary object transforms.
+- Category metadata is persisted with the scene item and project JSON. Alignment guides and calibrated orthographic overlays are not implemented yet.
