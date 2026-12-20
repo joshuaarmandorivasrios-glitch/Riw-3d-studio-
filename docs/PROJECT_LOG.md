@@ -197,3 +197,12 @@
 ## 2026-12-20 — GLB round-trip validation
 - Added a browser round-trip test that exports the active editor scene to a binary GLB, reads the download bytes and imports the generated file back into the same scene.
 - Successful validation run: `50676548958` passed TypeScript, all 23 unit tests, production build and all 6 Android-sized browser tests, including GLB import, export and round-trip.
+
+
+## 2026-12-20 — Per-face UV editor
+- Added an immutable geometry-kernel operation for editing per-corner UV coordinates on an individual polygon, with finite-value and corner-count validation.
+- Added a 2D UV polygon preview and numeric U/V controls for each selected face corner.
+- UV changes flow through the same scene history and project mesh data, preserving other faces' UVs and shared vertex topology.
+- Added unit coverage for immutable updates and invalid UV data; Android-sized browser coverage verifies the UV editor prompt in face-edit mode.
+- Successful validation run: `50677094420` passed TypeScript, all 25 unit tests, production build and all 6 Android-sized browser tests.
+- This is basic per-face coordinate editing only; automatic unwrap, seam marking, texture slots and texture painting remain future work.
