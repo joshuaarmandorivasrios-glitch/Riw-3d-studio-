@@ -257,6 +257,61 @@ export function insetFace(mesh: MeshData, faceIndex: number, amount: number): Me
   return result
 }
 
+/** Move a set of vertices by a world-local delta without mutating the source mesh. */
+export function moveVertices(mesh: MeshData, vertexIndices: number[], delta: Vec3): MeshData {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot move vertices on invalid mesh: ${validation.errors.join('; ')}`)
+  if (!delta.every(Number.isFinite)) throw new Error('Vertex movement delta must contain finite values')
+  if (!vertexIndices.length || vertexIndices.some(index => !Number.isInteger(index) || index < 0 || index >= mesh.vertices.length)) {
+    throw new Error('Vertex selection is empty or contains an invalid index')
+  }
+  const selected = new Set(vertexIndices)
+  const vertices = mesh.vertices.map((point, index) => selected.has(index)
+    ? [point[0] + delta[0], point[1] + delta[1], point[2] + delta[2]] as Vec3
+    : [...point] as Vec3)
+  const result: MeshData = { ...mesh, vertices }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) throw new Error(`Vertex movement produced invalid topology: ${resultValidation.errors.join('; ')}`)
+  return result
+}
+
+/** Split an existing edge by inserting a midpoint into every incident face loop. */
+export function splitEdge(mesh: MeshData, edgeIndex: number): MeshData {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot split edge on invalid mesh: ${validation.errors.join('; ')}`)
+  if (!Number.isInteger(edgeIndex) || edgeIndex < 0 || edgeIndex >= mesh.edges.length) throw new Error('Edge index is out of range')
+  const [a, b] = mesh.edges[edgeIndex]
+  const pa = mesh.vertices[a]
+  const pb = mesh.vertices[b]
+  const midpoint: Vec3 = [(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2, (pa[2] + pb[2]) / 2]
+  const vertices = mesh.vertices.map(point => [...point] as Vec3)
+  vertices.push(midpoint)
+  const midpointIndex = vertices.length - 1
+  const faces = mesh.faces.map(face => {
+    const corners: number[] = []
+    const uvs: Vec2[] = []
+    for (let i = 0; i < face.vertices.length; i += 1) {
+      const current = face.vertices[i]
+      const nextIndex = (i + 1) % face.vertices.length
+      const next = face.vertices[nextIndex]
+      corners.push(current)
+      uvs.push([...face.uvs[i]] as Vec2)
+      if ((current === a && next === b) || (current === b && next === a)) {
+        corners.push(midpointIndex)
+        uvs.push([
+          (face.uvs[i][0] + face.uvs[nextIndex][0]) / 2,
+          (face.uvs[i][1] + face.uvs[nextIndex][1]) / 2,
+        ])
+      }
+    }
+    return { vertices: corners, uvs, materialIndex: face.materialIndex }
+  })
+  const result: MeshData = { name: mesh.name, vertices, edges: rebuildEdges(faces), faces }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) throw new Error(`Edge split produced invalid topology: ${resultValidation.errors.join('; ')}`)
+  return result
+}
+
 /** Resolve the polygon face for a Three.js triangle index in the non-indexed buffer. */
 export function faceIdForTriangle(faceIds: number[], triangleIndex: number): number | null {
   if (!Number.isInteger(triangleIndex) || triangleIndex < 0) return null
