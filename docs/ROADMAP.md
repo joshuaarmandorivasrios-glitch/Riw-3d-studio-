@@ -37,7 +37,8 @@
 - [x] Import GLB files as editable meshes, preserving transforms and basic PBR material values; export/import round-trip verified
 - [ ] Full glTF JSON import with external resource resolution, skinning and morph targets
 - [x] Add image reference planes from PNG/JPEG/WEBP/GIF files, with transform controls, project JSON persistence and GLB export
-- [ ] Multi-view reference board with front/side/rear/top grouping and image alignment
+- [x] Multi-view reference planes with front/side/rear/top/interior category and placement presets
+- [ ] Reference alignment guides, image scaling calibration and synchronized view overlays
 
 ## Milestone 3 — AI/MCP
 - [ ] MCP server with tools for inspect/create/update/delete/transform/material/export
