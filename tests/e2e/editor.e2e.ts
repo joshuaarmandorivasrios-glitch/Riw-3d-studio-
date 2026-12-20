@@ -90,7 +90,7 @@ test('mesh editing controls remain reachable in the Android-sized layout', async
 test('exports a binary GLB model from the Android-sized editor', async ({ page }) => {
   await page.goto('/')
   const downloadPromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Exportar GLB' }).click()
+  await page.getByRole('button', { name: 'Exportar GLB' }).last().click()
   const download = await downloadPromise
   expect(download.suggestedFilename()).toBe('riw-model.glb')
 })
