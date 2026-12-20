@@ -70,7 +70,8 @@
 - [x] Add face picking, extrusion, inset and bevel controls to the editor UI
 - [x] Add inset and bevel commands
 - [x] Add loop cut command
-- [ ] Add modifier stack with deterministic evaluation and non-destructive source mesh
+- [x] Add deterministic non-destructive Array modifier with local-axis offsets, enable/disable, count and offset controls
+- [ ] Expand the modifier stack with Mirror, Bevel and subdivision while preserving source mesh
 - [ ] Study dependency-graph invalidation for efficient modifier updates
 
 
