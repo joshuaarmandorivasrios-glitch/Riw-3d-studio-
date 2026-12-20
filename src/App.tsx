@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { Grid, OrbitControls, TransformControls } from '@react-three/drei'
 import { Download, Eye, EyeOff, Layers3, Maximize2, MousePointer2, Move3D, Plus, Rotate3D, Save, Settings2, Trash2, Undo2, Redo2, X, Cuboid, ChevronDown, Check, SlidersHorizontal, Copy, FileJson, Upload, Pencil, FolderOpen } from 'lucide-react'
@@ -29,7 +29,7 @@ function MeshObject({ item, selected, onSelect, tool, onTransformEnd }: { item: 
         {selected && <mesh scale={1.035}><boxGeometry args={[1,1,1]}/><meshBasicMaterial color="#b8f36b" wireframe transparent opacity={.35}/></mesh>}
       </mesh>
     </group>
-    {selected && tool !== 'select' && <TransformControls object={ref as unknown as React.MutableRefObject<THREE.Object3D>} mode={tool} onMouseUp={() => { if (!ref.current) return; onTransformEnd({ position: ref.current.position.toArray() as [number,number,number], rotation: [ref.current.rotation.x,ref.current.rotation.y,ref.current.rotation.z], scale: ref.current.scale.toArray() as [number,number,number] }) }} />}
+    {selected && tool !== 'select' && <TransformControls object={ref as unknown as MutableRefObject<THREE.Object3D>} mode={tool} onMouseUp={() => { if (!ref.current) return; onTransformEnd({ position: ref.current.position.toArray() as [number,number,number], rotation: [ref.current.rotation.x,ref.current.rotation.y,ref.current.rotation.z], scale: ref.current.scale.toArray() as [number,number,number] }) }} />}
   </>
 }
 function Scene({ items, selected, setSelected, tool, onTransformEnd }: { items:Item[]; selected:string|null; setSelected:(id:string|null)=>void; tool:ToolMode; onTransformEnd:(id:string, transform:Pick<Item,'position'|'rotation'|'scale'>)=>void }) {
