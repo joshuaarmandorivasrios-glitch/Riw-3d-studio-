@@ -3,6 +3,7 @@
 ## Milestone 1 — Editor Foundation
 - [x] Mobile-first dark interface
 - [x] Interactive 3D viewport
+- [x] Installable PWA manifest, app icons and offline app-shell/asset caching
 - [x] Perspective, front, side and top camera presets with focus-selected-object control
 - [x] Create primitive objects
 - [x] Select objects and inspect scene
@@ -54,7 +55,7 @@
 - [ ] Architecture and city procedural tools
 - [ ] Asset/reference browser with source and license metadata
 - [ ] LOD, instancing and scene chunking
-- [ ] Desktop workspace and PWA install experience
+- [ ] Desktop workspace and expanded PWA update UX
 
 ## Blender study track
 - [x] Identify BMesh topology model and Mesh storage model as primary geometry-kernel references
