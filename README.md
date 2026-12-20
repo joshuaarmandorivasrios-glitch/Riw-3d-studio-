@@ -1,35 +1,49 @@
 # RIW 3D Studio
 
-RIW 3D Studio is a mobile-first web 3D editor. The first milestone delivers a working viewport, primitive creation, object selection, scene outline, transform and color editing, local project persistence, and GLB export.
+RIW 3D Studio is a mobile-first 3D editor built with React, TypeScript, Three.js and React Three Fiber. It is an independent project inspired by established 3D-editor architecture; it is not a Blender replacement.
 
-## Run locally
+## Current editor capabilities
+
+- Interactive 3D viewport with touch-friendly orbit and zoom.
+- Primitive creation, scene hierarchy, selection, visibility, deletion, duplication and renaming.
+- Move, rotate and scale gizmos, with bounded undo/redo history.
+- Versioned RIW project JSON import/export with structural validation.
+- Editable polygon topology for built-in primitives, including vertex, edge and face selection.
+- Face extrusion, inset and bevel operations.
+- Basic vertex translation and shared-edge subdivision.
+- PBR roughness/metalness controls and Matte, Metal, Plastic and Rubber presets.
+- Local image reference planes with transform controls.
+- GLB export.
+
+## Development
+
+Requirements: Node.js 22 or newer and npm.
 
 ```bash
 npm install
 npm run dev -- --host 0.0.0.0
 ```
 
-Open the local Vite address from your phone browser. For Termux, use the address printed by Vite and keep the dev server running.
+Validation commands:
 
-## Current milestone: Editor Foundation
+```bash
+npm run typecheck
+npm test
+npm run build
+```
 
-- React + TypeScript + Vite
-- Three.js rendered through React Three Fiber
-- Touch-friendly orbit/zoom viewport
-- Primitive mesh creation and selection
-- Scene outline and visibility toggles
-- Position, rotation, scale and base-color controls
-- Local device autosave and manual save
-- GLB binary export
+The GitHub Actions validation workflow runs those three checks on pushes and pull requests. A separate manual runner probe is available at `.github/workflows/runner-probe.yml`.
 
-## Next milestones
+## Project status
 
-1. Complete transform gizmos, undo/redo, project file format and robust tests.
-2. Modeling tools, mesh editing, modifiers, materials and texture workflow.
-3. MCP server with strict schemas, safe operations, event log, checkpoints and live viewport updates.
-4. Google sign-in and cloud project/context sync; connect ChatGPT and Claude as separate MCP clients.
-5. Desktop layout, asset library, advanced import/export and large-scene performance.
+The editor and geometry kernel are still under active development. The current editing milestone is not considered complete until CI passes and the interactive workflows, GLB export and mobile touch behavior are verified on an Android device.
 
-## Important
+Still planned: loop cuts, multi-face editing, non-destructive modifiers, reusable material/texture workflows, GLB import, MCP integration, shared project context, account/cloud sync, procedural vehicle and architecture workflows, and large-scene optimization.
 
-Google sign-in will identify the same RIW account across devices. It does not automatically merge private ChatGPT or Claude chat histories. RIW stores its own project context and exposes authorized context through the MCP integration. AI provider/API credentials are separate from Google sign-in.
+## AI account and context model
+
+Google sign-in, when implemented, will identify the same RIW account across devices. It will not automatically merge private ChatGPT or Claude chat histories. RIW will store its own project context and expose authorized context through its MCP integration. AI provider/API credentials are separate from Google sign-in.
+
+## Public repository notice
+
+This repository is currently public for development and CI validation. Do not commit API keys, passwords, access tokens, private user data, or production credentials. Public visibility exposes the source code and commit history.
