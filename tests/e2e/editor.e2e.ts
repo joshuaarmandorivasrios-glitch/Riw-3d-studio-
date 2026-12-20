@@ -161,3 +161,13 @@ test('adds a side-view image reference with its alignment preset', async ({ page
   })
   await expect(page.getByText('Reference · SIDE').last()).toBeVisible()
 })
+
+test('moves the selected object into a named scene collection', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Scene' }).tap()
+  const panel = page.locator('.mobile-panel')
+  await panel.getByRole('textbox', { name: 'New collection name' }).fill('Vehicles')
+  await panel.getByRole('button', { name: 'Move selected' }).tap()
+  await expect(panel.getByText('Vehicles').first()).toBeVisible()
+  await expect(panel.getByText('Cube')).toBeVisible()
+})
