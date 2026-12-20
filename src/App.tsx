@@ -4,11 +4,38 @@ import { Grid, OrbitControls, TransformControls } from '@react-three/drei'
 import { Download, Eye, EyeOff, Layers3, Maximize2, MousePointer2, Move3D, Plus, Rotate3D, Save, Settings2, Trash2, Undo2, Redo2, X, Cuboid, ChevronDown, Check, SlidersHorizontal, Copy, FileJson, Upload, Pencil, FolderOpen, ImagePlus } from 'lucide-react'
 import * as THREE from 'three'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
-import { bevelFace, createBoxMesh, extrudeFace, insetFace, triangulateMesh, validateMeshData, type MeshData } from './geometry/mesh'
+import { bevelFace, createBoxMesh, extrudeFace, insetFace, rebuildEdges, triangulateMesh, validateMeshData, type MeshData } from './geometry/mesh'
 
 type Item = { id: string; name: string; kind: string; position: [number,number,number]; rotation: [number,number,number]; scale: [number,number,number]; color: string; visible: boolean; imageData?: string; meshData?: MeshData }
 const initial: Item[] = [{ id:'cube-1', name:'Cube', kind:'box', position:[0,0.5,0], rotation:[0,0,0], scale:[1,1,1], color:'#a8b6aa', visible:true }]
 const uid = () => Math.random().toString(36).slice(2,9)
+function geometryToMeshData(geometry:THREE.BufferGeometry,name:string):MeshData {
+  const position=geometry.getAttribute('position')
+  const uv=geometry.getAttribute('uv')
+  if(!position||position.count<3)throw new Error('Primitive has no editable vertex data')
+  const vertices:MeshData['vertices']=[]
+  const vertexMap=new Map<string,number>()
+  const sourceToVertex:number[]=[]
+  for(let i=0;i<position.count;i++){
+    const point:[number,number,number]=[position.getX(i),position.getY(i),position.getZ(i)]
+    const key=point.map(value=>Math.round(value*1e6)).join(':')
+    let index=vertexMap.get(key)
+    if(index===undefined){index=vertices.length;vertices.push(point);vertexMap.set(key,index)}
+    sourceToVertex[i]=index
+  }
+  const sourceIndices=geometry.index?Array.from(geometry.index.array):Array.from({length:position.count},(_,i)=>i)
+  const faces:MeshData['faces']=[]
+  for(let i=0;i+2<sourceIndices.length;i+=3){
+    const source=[sourceIndices[i],sourceIndices[i+1],sourceIndices[i+2]]
+    const indices=source.map(index=>sourceToVertex[index])
+    if(new Set(indices).size!==3)continue
+    faces.push({vertices:indices,uvs:source.map(index=>uv?([uv.getX(index),uv.getY(index)] as [number,number]):[0,0]),materialIndex:0})
+  }
+  const mesh:MeshData={name,vertices,edges:rebuildEdges(faces),faces}
+  const result=validateMeshData(mesh)
+  if(!result.valid)throw new Error('Primitive conversion failed: '+result.errors.join('; '))
+  return mesh
+}
 type ToolMode = 'select' | 'translate' | 'rotate' | 'scale'
 function MeshObject({ item, selected, onSelect, tool, onTransformEnd, meshEdit, onSelectFace, selectedFace }: { item: Item; selected: boolean; onSelect: () => void; tool: ToolMode; onTransformEnd: (transform: Pick<Item, 'position'|'rotation'|'scale'>) => void; meshEdit: boolean; onSelectFace: (face: number|null) => void; selectedFace: number|null }) {
   const ref = useRef<THREE.Group>(null!)
@@ -73,7 +100,7 @@ export default function App() {
   const referenceInput=useRef<HTMLInputElement>(null)
   const active=items.find(x=>x.id===selected)||null
   useEffect(()=>{setMeshEdit(false);setSelectedFace(null)},[selected])
-  const meshTools=<div className="mesh-tools"><button disabled={!active||(active.kind!=='box'&&!active.meshData)} className={meshEdit?'active':''} onClick={()=>meshEdit?setMeshEdit(false):startMeshEdit()}>{meshEdit?'Exit mesh edit':'Edit mesh'}</button>{meshEdit&&<><span>{selectedFace===null?'Tap a face to select it':`Face ${selectedFace+1} selected`}</span><button disabled={!active?.meshData||selectedFace===null} onClick={extrudeSelected}>Extrude</button><button disabled={!active?.meshData||selectedFace===null} onClick={insetSelected}>Inset</button><button disabled={!active?.meshData||selectedFace===null} onClick={bevelSelected}>Bevel</button></>}</div>
+  const meshTools=<div className="mesh-tools"><button disabled={!active||active.kind==='reference'} className={meshEdit?'active':''} onClick={()=>meshEdit?setMeshEdit(false):startMeshEdit()}>{meshEdit?'Exit mesh edit':'Edit mesh'}</button>{meshEdit&&<><span>{selectedFace===null?'Tap a face to select it':`Face ${selectedFace+1} selected`}</span><button disabled={!active?.meshData||selectedFace===null} onClick={extrudeSelected}>Extrude</button><button disabled={!active?.meshData||selectedFace===null} onClick={insetSelected}>Inset</button><button disabled={!active?.meshData||selectedFace===null} onClick={bevelSelected}>Bevel</button></>}</div>
   const mobileTools=<div className="mobile-tool-strip"><button className={tool==='select'?'active':''} onClick={()=>setTool('select')}><MousePointer2 size={15}/> Select</button><button className={tool==='translate'?'active':''} onClick={()=>setTool('translate')}><Move3D size={15}/> Move</button><button className={tool==='rotate'?'active':''} onClick={()=>setTool('rotate')}><Rotate3D size={15}/> Rotate</button><button className={tool==='scale'?'active':''} onClick={()=>setTool('scale')}><Maximize2 size={15}/> Scale</button></div>
   const applyScene=(next:Item[])=>{setItems(next);setHistory(prev=>[...prev.slice(0,historyIndex+1),next.map(x=>({...x,position:[...x.position] as [number,number,number],rotation:[...x.rotation] as [number,number,number],scale:[...x.scale] as [number,number,number]}))].slice(-60));setHistoryIndex(i=>Math.min(i+1,59))}
   const undo=()=>{if(historyIndex<=0)return;const next=history[historyIndex-1];setItems(next);setHistoryIndex(i=>i-1);notify('Cambio deshecho')}
@@ -82,7 +109,7 @@ export default function App() {
   useEffect(()=>{localStorage.setItem('riw3d-scene',JSON.stringify(items));setSaved(true)},[items])
   const addObject=(kind:string)=>{const name=kind[0].toUpperCase()+kind.slice(1);const item:Item={id:uid(),name,kind,position:[items.length%3-1,.55,Math.floor(items.length/3)],rotation:[0,0,0],scale:[1,1,1],color:'#a8b6aa',visible:true};applyScene([...items,item]);setSelected(item.id);setShowCreate(false);setMobileTab('settings');notify(name+' añadido')}
   const addReference=(file?:File)=>{if(!file)return;if(!['image/png','image/jpeg','image/webp','image/gif'].includes(file.type)){notify('Usa PNG, JPG, WEBP o GIF');return}const storedImageBytes=items.reduce((sum,x)=>sum+(x.imageData?.length||0),0);if(storedImageBytes+file.size*1.4>3.5*1024*1024){notify('El espacio total de referencias del proyecto llegó al límite local');return}if(file.size>2*1024*1024){notify('La imagen supera el límite de 2 MB');return}const reader=new FileReader();reader.onload=()=>{const imageData=String(reader.result||'');if(!imageData.startsWith('data:image/')){notify('No se pudo leer la imagen');return}const item:Item={id:uid(),name:file.name.replace(/\.[^.]+$/,'').slice(0,48)||'Image reference',kind:'reference',position:[0,1,0],rotation:[0,0,0],scale:[1,1,1],color:'#ffffff',visible:true,imageData};applyScene([...items,item]);setSelected(item.id);setShowCreate(false);setMobileTab('settings');notify('Referencia añadida a la escena')};reader.onerror=()=>notify('No se pudo abrir la imagen');reader.readAsDataURL(file)}
-  const startMeshEdit=()=>{if(!active)return;if(active.kind!=='box'&&!active.meshData){notify('La edición de malla comienza con cubos; otros tipos se añadirán después');return}if(!active.meshData)applyScene(items.map(x=>x.id===active.id?{...x,meshData:createBoxMesh(1,1,1,x.name)}:x));setMeshEdit(true);setSelectedFace(null);notify('Modo edición de malla activado')}
+  const startMeshEdit=()=>{if(!active)return;if(active.kind==='reference'){notify('Las imágenes de referencia no son mallas editables');return}if(!active.meshData){let meshData:MeshData;if(active.kind==='box')meshData=createBoxMesh(1,1,1,active.name);else{const geometry=active.kind==='sphere'?new THREE.SphereGeometry(.65,24,16):active.kind==='cylinder'?new THREE.CylinderGeometry(.55,.55,1.2,24):active.kind==='cone'?new THREE.ConeGeometry(.65,1.3,24):active.kind==='torus'?new THREE.TorusGeometry(.55,.18,12,32):new THREE.BoxGeometry(2,.04,2);try{meshData=geometryToMeshData(geometry,active.name)}finally{geometry.dispose()}}applyScene(items.map(x=>x.id===active.id?{...x,meshData}:x))}setMeshEdit(true);setSelectedFace(null);notify('Modo edición de malla activado')}
   const extrudeSelected=()=>{if(!active?.meshData||selectedFace===null)return;try{const meshData=extrudeFace(active.meshData,selectedFace,0.5);applyScene(items.map(x=>x.id===active.id?{...x,meshData}:x));setSelectedFace(meshData.faces.length-5);notify('Cara extruida')}catch(error){notify(error instanceof Error?error.message:'No se pudo extruir')}}
   const insetSelected=()=>{if(!active?.meshData||selectedFace===null)return;try{const meshData=insetFace(active.meshData,selectedFace,0.2);applyScene(items.map(x=>x.id===active.id?{...x,meshData}:x));setSelectedFace(meshData.faces.length-5);notify('Cara inset aplicada')}catch(error){notify(error instanceof Error?error.message:'No se pudo aplicar inset')}}
   const bevelSelected=()=>{if(!active?.meshData||selectedFace===null)return;try{const meshData=bevelFace(active.meshData,selectedFace,0.15,0.08);applyScene(items.map(x=>x.id===active.id?{...x,meshData}:x));setSelectedFace(meshData.faces.length-5);notify('Bevel aplicado')}catch(error){notify(error instanceof Error?error.message:'No se pudo aplicar bevel')}}
