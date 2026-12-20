@@ -49,7 +49,7 @@ function Scene({ items, selected, setSelected, tool, onTransformEnd, meshEdit, s
     <ambientLight intensity={.65}/><directionalLight position={[5,8,4]} intensity={2.1} castShadow shadow-mapSize={[1024,1024]}/>
     <hemisphereLight args={['#dce8dc','#39443b',0.55]}/>
     <Grid infiniteGrid cellSize={1} sectionSize={5} cellColor="#303a33" sectionColor="#536052" fadeDistance={35} position={[0,-.025,0]}/>
-    {items.map(item=><MeshObject key={item.id} item={item} selected={item.id===selected} onSelect={()=>setSelected(item.id)} tool={tool} onTransformEnd={transform=>onTransformEnd(item.id,transform)} meshEdit={meshEdit&&item.id===selected} selectedFace={selectedFace} onSelectFace={setSelectedFace}/>)}
+    {items.map(item=><MeshObject key={item.id} item={item} selected={item.id===selected} onSelect={()=>setSelected(item.id)} tool={tool} onTransformEnd={transform=>onTransformEnd(item.id,transform)} meshEdit={meshEdit&&item.id===selected} selectedFace={meshEdit&&item.id===selected?selectedFace:null} onSelectFace={setSelectedFace}/>)}
     <OrbitControls makeDefault minDistance={2} maxDistance={35} enableDamping dampingFactor={.08}/>
   </Canvas>
 }
@@ -72,7 +72,8 @@ export default function App() {
   const fileInput=useRef<HTMLInputElement>(null)
   const referenceInput=useRef<HTMLInputElement>(null)
   const active=items.find(x=>x.id===selected)||null
-  const meshTools=<div className="mesh-tools"><button className={meshEdit?'active':''} onClick={()=>meshEdit?setMeshEdit(false):startMeshEdit()}>{meshEdit?'Exit mesh edit':'Edit mesh'}</button>{meshEdit&&<><span>{selectedFace===null?'Tap a face to select it':`Face ${selectedFace+1} selected`}</span><button disabled={!active?.meshData||selectedFace===null} onClick={extrudeSelected}>Extrude</button><button disabled={!active?.meshData||selectedFace===null} onClick={insetSelected}>Inset</button></>}</div>
+  useEffect(()=>{setMeshEdit(false);setSelectedFace(null)},[selected])
+  const meshTools=<div className="mesh-tools"><button disabled={!active||(active.kind!=='box'&&!active.meshData)} className={meshEdit?'active':''} onClick={()=>meshEdit?setMeshEdit(false):startMeshEdit()}>{meshEdit?'Exit mesh edit':'Edit mesh'}</button>{meshEdit&&<><span>{selectedFace===null?'Tap a face to select it':`Face ${selectedFace+1} selected`}</span><button disabled={!active?.meshData||selectedFace===null} onClick={extrudeSelected}>Extrude</button><button disabled={!active?.meshData||selectedFace===null} onClick={insetSelected}>Inset</button></>}</div>
   const mobileTools=<div className="mobile-tool-strip"><button className={tool==='select'?'active':''} onClick={()=>setTool('select')}><MousePointer2 size={15}/> Select</button><button className={tool==='translate'?'active':''} onClick={()=>setTool('translate')}><Move3D size={15}/> Move</button><button className={tool==='rotate'?'active':''} onClick={()=>setTool('rotate')}><Rotate3D size={15}/> Rotate</button><button className={tool==='scale'?'active':''} onClick={()=>setTool('scale')}><Maximize2 size={15}/> Scale</button></div>
   const applyScene=(next:Item[])=>{setItems(next);setHistory(prev=>[...prev.slice(0,historyIndex+1),next.map(x=>({...x,position:[...x.position] as [number,number,number],rotation:[...x.rotation] as [number,number,number],scale:[...x.scale] as [number,number,number]}))].slice(-60));setHistoryIndex(i=>Math.min(i+1,59))}
   const undo=()=>{if(historyIndex<=0)return;const next=history[historyIndex-1];setItems(next);setHistoryIndex(i=>i-1);notify('Cambio deshecho')}
