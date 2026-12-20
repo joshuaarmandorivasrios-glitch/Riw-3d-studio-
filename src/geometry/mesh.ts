@@ -247,3 +247,27 @@ export function triangulateMesh(mesh: MeshData): { positions: number[]; uvs: num
   })
   return { positions, uvs, faceIds }
 }
+
+/** Create a shallow face bevel by insetting the polygon and offsetting its cap along the face normal. */
+export function bevelFace(mesh: MeshData, faceIndex: number, width: number, depth: number): MeshData {
+  if (!Number.isFinite(depth)) throw new Error('Bevel depth must be finite')
+  const sourceValidation = validateMeshData(mesh)
+  if (!sourceValidation.valid) throw new Error(`Cannot bevel invalid mesh: ${sourceValidation.errors.join('; ')}`)
+  if (!Number.isInteger(faceIndex) || faceIndex < 0 || faceIndex >= mesh.faces.length) throw new Error('Face index is out of range')
+  const normal = faceNormal(mesh, mesh.faces[faceIndex])
+  const result = insetFace(mesh, faceIndex, width)
+  const capIndex = mesh.faces.length - 1
+  const cap = result.faces[capIndex]
+  const vertices = result.vertices.map(point => [...point] as Vec3)
+  for (const vertexIndex of cap.vertices) {
+    vertices[vertexIndex] = [
+      vertices[vertexIndex][0] + normal[0] * depth,
+      vertices[vertexIndex][1] + normal[1] * depth,
+      vertices[vertexIndex][2] + normal[2] * depth,
+    ]
+  }
+  const beveled: MeshData = { ...result, vertices, edges: rebuildEdges(result.faces) }
+  const validation = validateMeshData(beveled)
+  if (!validation.valid) throw new Error(`Bevel produced invalid topology: ${validation.errors.join('; ')}`)
+  return beveled
+}
