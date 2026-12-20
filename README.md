@@ -18,7 +18,7 @@ RIW 3D Studio is a mobile-first 3D editor built with React, TypeScript, Three.js
 - Basic vertex translation and shared-edge subdivision.
 - PBR roughness/metalness controls and Matte, Metal, Plastic and Rubber presets.
 - Basic per-face UV map preview and numeric U/V editing for each polygon corner.
-- Local image reference planes with transform controls.
+- Local image reference planes with transform controls and Front/Side/Rear/Top/Interior placement presets.
 - GLB import as editable scene meshes (static geometry, transforms and basic PBR values) and GLB export.
 
 ## Development
