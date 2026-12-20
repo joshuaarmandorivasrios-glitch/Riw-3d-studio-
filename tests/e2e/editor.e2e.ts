@@ -1,0 +1,26 @@
+import { expect, test } from '@playwright/test'
+
+test('editor loads and creates a primitive from the create sheet', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByText('RIW', { exact: false }).first()).toBeVisible()
+  await expect(page.getByText('3D VIEWPORT')).toBeVisible()
+  await page.getByRole('button', { name: 'Create' }).click()
+  await expect(page.getByRole('heading', { name: 'Create object' })).toBeVisible()
+  await page.getByRole('button', { name: /Cube/ }).click()
+  await expect(page.getByText('2 OBJECTS')).toBeVisible()
+})
+
+test('mesh editing controls remain reachable in the Android-sized layout', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Create' }).click()
+  await page.getByRole('button', { name: /Cube/ }).click()
+  await page.getByRole('button', { name: 'Tools' }).click()
+  await page.getByRole('button', { name: 'Edit mesh' }).click()
+  await expect(page.getByRole('button', { name: 'Vertex' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Edge' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Face' })).toBeVisible()
+  await page.getByRole('button', { name: 'Vertex' }).click()
+  await expect(page.getByText('Tap a vertex to select it')).toBeVisible()
+  await page.getByRole('button', { name: 'Edge' }).click()
+  await expect(page.getByText('Tap an edge to select it')).toBeVisible()
+})
