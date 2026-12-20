@@ -312,6 +312,144 @@ export function splitEdge(mesh: MeshData, edgeIndex: number): MeshData {
   return result
 }
 
+
+/**
+ * Cut a quad edge loop through adjacent faces. The operation follows the
+ * opposite edge of each quad and stops at a boundary or non-quad face.
+ * Each crossed face is split into two quads; the source mesh is immutable.
+ */
+export function loopCutEdge(mesh: MeshData, edgeIndex: number, factor = 0.5): MeshData {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot loop cut invalid mesh: ${validation.errors.join('; ')}`)
+  if (!Number.isInteger(edgeIndex) || edgeIndex < 0 || edgeIndex >= mesh.edges.length) throw new Error('Edge index is out of range')
+  if (!Number.isFinite(factor) || factor <= 0.001 || factor >= 0.999) throw new Error('Loop cut factor must be between 0.001 and 0.999')
+
+  const splitFactors = new Map<string, { edge: Edge; factor: number }>()
+  let currentEdge: Edge = [...mesh.edges[edgeIndex]] as Edge
+  let currentFactor = factor
+  let faceIndex = mesh.faces.findIndex(face => face.vertices.some((vertex, i) => {
+    const next = face.vertices[(i + 1) % face.vertices.length]
+    return (vertex === currentEdge[0] && next === currentEdge[1]) || (vertex === currentEdge[1] && next === currentEdge[0])
+  }))
+  if (faceIndex < 0) throw new Error('Selected edge is not connected to a face')
+
+  const visited = new Set<string>()
+  while (faceIndex >= 0) {
+    const key = edgeKey(currentEdge[0], currentEdge[1])
+    if (visited.has(key)) break
+    visited.add(key)
+    const face = mesh.faces[faceIndex]
+    const position = face.vertices.findIndex((vertex, i) => {
+      const next = face.vertices[(i + 1) % face.vertices.length]
+      return (vertex === currentEdge[0] && next === currentEdge[1]) || (vertex === currentEdge[1] && next === currentEdge[0])
+    })
+    if (position < 0) break
+    splitFactors.set(key, { edge: currentEdge, factor: currentFactor })
+    if (face.vertices.length !== 4) break
+
+    const orientedStart = face.vertices[position]
+    const orientedEnd = face.vertices[(position + 1) % 4]
+    const factorAlongFace = orientedStart === currentEdge[0] && orientedEnd === currentEdge[1] ? currentFactor : 1 - currentFactor
+    const oppositeStart = face.vertices[(position + 2) % 4]
+    const oppositeEnd = face.vertices[(position + 3) % 4]
+    const oppositeFactorAlongFace = 1 - factorAlongFace
+    const oppositeFactor = oppositeStart < oppositeEnd ? oppositeFactorAlongFace : 1 - oppositeFactorAlongFace
+    const oppositeEdge: Edge = oppositeStart < oppositeEnd ? [oppositeStart, oppositeEnd] : [oppositeEnd, oppositeStart]
+    const oppositeKey = edgeKey(oppositeEdge[0], oppositeEdge[1])
+    splitFactors.set(oppositeKey, { edge: oppositeEdge, factor: oppositeFactor })
+
+    const nextFace = mesh.faces.findIndex((candidate, index) => index !== faceIndex && candidate.vertices.some((vertex, i) => {
+      const next = candidate.vertices[(i + 1) % candidate.vertices.length]
+      return (vertex === oppositeEdge[0] && next === oppositeEdge[1]) || (vertex === oppositeEdge[1] && next === oppositeEdge[0])
+    }))
+    if (nextFace < 0 || visited.has(oppositeKey)) break
+    currentEdge = oppositeEdge
+    currentFactor = oppositeFactor
+    faceIndex = nextFace
+  }
+
+  const vertices = mesh.vertices.map(point => [...point] as Vec3)
+  const splitVertices = new Map<string, number>()
+  for (const [key, split] of splitFactors) {
+    const [a, b] = split.edge
+    const pa = mesh.vertices[a]
+    const pb = mesh.vertices[b]
+    vertices.push([
+      pa[0] + (pb[0] - pa[0]) * split.factor,
+      pa[1] + (pb[1] - pa[1]) * split.factor,
+      pa[2] + (pb[2] - pa[2]) * split.factor,
+    ])
+    splitVertices.set(key, vertices.length - 1)
+  }
+
+  const faces: MeshFace[] = []
+  for (const face of mesh.faces) {
+    const cutPositions = face.vertices.map((vertex, i) => splitFactors.has(edgeKey(vertex, face.vertices[(i + 1) % face.vertices.length])) ? i : -1).filter(i => i >= 0)
+    if (face.vertices.length === 4 && cutPositions.length === 2 && (cutPositions[0] + 2) % 4 === cutPositions[1] || face.vertices.length === 4 && cutPositions.length === 2 && (cutPositions[1] + 2) % 4 === cutPositions[0]) {
+      const i = cutPositions[0]
+      const j = (i + 2) % 4
+      const a = face.vertices[i]
+      const b = face.vertices[(i + 1) % 4]
+      const c = face.vertices[(i + 2) % 4]
+      const d = face.vertices[(i + 3) % 4]
+      const pKey = edgeKey(a, b)
+      const qKey = edgeKey(c, d)
+      const pIndex = splitVertices.get(pKey)!
+      const qIndex = splitVertices.get(qKey)!
+      const pSplit = splitFactors.get(pKey)!
+      const qSplit = splitFactors.get(qKey)!
+      const pT = a === pSplit.edge[0] ? pSplit.factor : 1 - pSplit.factor
+      const qT = c === qSplit.edge[0] ? qSplit.factor : 1 - qSplit.factor
+      const pUV: Vec2 = [
+        face.uvs[i][0] + (face.uvs[(i + 1) % 4][0] - face.uvs[i][0]) * pT,
+        face.uvs[i][1] + (face.uvs[(i + 1) % 4][1] - face.uvs[i][1]) * pT,
+      ]
+      const qUV: Vec2 = [
+        face.uvs[(i + 2) % 4][0] + (face.uvs[(i + 3) % 4][0] - face.uvs[(i + 2) % 4][0]) * qT,
+        face.uvs[(i + 2) % 4][1] + (face.uvs[(i + 3) % 4][1] - face.uvs[(i + 2) % 4][1]) * qT,
+      ]
+      faces.push({
+        vertices: [pIndex, b, c, qIndex],
+        uvs: [pUV, [...face.uvs[(i + 1) % 4]], [...face.uvs[(i + 2) % 4]], qUV],
+        materialIndex: face.materialIndex,
+      })
+      faces.push({
+        vertices: [qIndex, d, a, pIndex],
+        uvs: [qUV, [...face.uvs[(i + 3) % 4]], [...face.uvs[i]], pUV],
+        materialIndex: face.materialIndex,
+      })
+      continue
+    }
+
+    const corners: number[] = []
+    const uvs: Vec2[] = []
+    for (let i = 0; i < face.vertices.length; i += 1) {
+      const current = face.vertices[i]
+      const next = face.vertices[(i + 1) % face.vertices.length]
+      corners.push(current)
+      uvs.push([...face.uvs[i]] as Vec2)
+      const key = edgeKey(current, next)
+      const splitIndex = splitVertices.get(key)
+      if (splitIndex !== undefined) {
+        const split = splitFactors.get(key)!
+        const t = current === split.edge[0] ? split.factor : 1 - split.factor
+        const nextUV = face.uvs[(i + 1) % face.vertices.length]
+        uvs.push([
+          face.uvs[i][0] + (nextUV[0] - face.uvs[i][0]) * t,
+          face.uvs[i][1] + (nextUV[1] - face.uvs[i][1]) * t,
+        ])
+        corners.push(splitIndex)
+      }
+    }
+    faces.push({ vertices: corners, uvs, materialIndex: face.materialIndex })
+  }
+
+  const result: MeshData = { name: mesh.name, vertices, edges: rebuildEdges(faces), faces }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) throw new Error(`Loop cut produced invalid topology: ${resultValidation.errors.join('; ')}`)
+  return result
+}
+
 /** Resolve the polygon face for a Three.js triangle index in the non-indexed buffer. */
 export function faceIdForTriangle(faceIds: number[], triangleIndex: number): number | null {
   if (!Number.isInteger(triangleIndex) || triangleIndex < 0) return null
