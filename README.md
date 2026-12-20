@@ -6,6 +6,7 @@ RIW 3D Studio is a mobile-first 3D editor built with React, TypeScript, Three.js
 
 - Interactive 3D viewport with touch-friendly orbit and zoom.
 - Perspective, front, side and top camera presets, plus focus-selected-object navigation.
+- Installable PWA with RIW app icons, standalone display mode and cached offline app shell/assets.
 - Primitive creation, scene hierarchy, selection, visibility, deletion, duplication and renaming.
 - Move, rotate and scale gizmos, with bounded undo/redo history.
 - Versioned RIW project JSON import/export with structural validation.
