@@ -182,3 +182,13 @@
 - Added an Android-sized browser test that verifies manifest metadata, active service worker registration, a controlled reload and successful offline reload.
 - Successful validation run: `50676048017` passed TypeScript, all 23 unit tests, production build and all 4 Android-sized browser tests, including offline reload.
 - Offline browser validation does not yet verify cloud sync (not implemented) or physical Android install prompts across manufacturers.
+
+
+## 2026-12-20 — GLB model import
+- Added local GLB import from the Create sheet, with a 50 MB file limit and a 100-mesh scene limit.
+- Each imported mesh becomes a normal RIW scene object with editable polygon topology, world transform, visibility and basic PBR base color/roughness/metalness.
+- Geometry is cloned and converted into RIW-owned mesh topology; the imported source scene is not retained as a live Three.js object.
+- Invalid/unconvertible meshes are skipped individually; the importer reports how many valid meshes were added.
+- Added a generated minimal GLB fixture and an Android-sized browser test that imports it and enters mesh-edit mode.
+- Successful validation run: `50676359576` passed TypeScript, all 23 unit tests, production build and all 5 Android-sized browser smoke tests.
+- Current importer intentionally handles binary GLB only. External-resource .gltf, textures, skinning, morph targets and advanced material graphs remain future work.
