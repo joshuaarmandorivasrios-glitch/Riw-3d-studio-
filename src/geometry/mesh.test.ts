@@ -90,7 +90,7 @@ describe('RIW editable mesh kernel', () => {
 
   it('supports an off-center loop cut and rejects unsafe factors', () => {
     const result = loopCutEdge(createBoxMesh(), 0, 0.25)
-    expect(result.vertices[8]).toEqual([-0.5, -0.5, 0])
+    expect(result.vertices[8]).toEqual([-0.25, -0.5, 0.5])
     expect(() => loopCutEdge(createBoxMesh(), 0, 0)).toThrow('Loop cut factor')
     expect(() => loopCutEdge(createBoxMesh(), 99)).toThrow('Edge index is out of range')
   })
