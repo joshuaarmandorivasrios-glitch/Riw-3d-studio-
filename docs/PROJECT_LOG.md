@@ -141,3 +141,11 @@
 - Replaced the single-vertex +Y-only action with six axis movement controls (±X, ±Y, ±Z), moving all selected vertices by 0.25 local units per action.
 - All edits continue through immutable mesh operations and the scene undo history.
 - Successful validation run: `50674344006` passed TypeScript, geometry/editor unit tests, production build and all 3 Android-sized browser tests after the multi-selection changes. Successful validation run: `50674527655` passed TypeScript, all 18 unit tests, production build and all 3 Android-sized browser smoke tests, including visibility of the six axis movement controls.
+
+
+## 2026-12-20 — Multi-face mesh editing
+- Added touch/Shift-toggle selection for multiple polygon faces, with simultaneous viewport highlighting.
+- Added batch extrude, inset and bevel for independent faces. Operations process original face indices in descending order so earlier face IDs remain stable during evaluation.
+- Added a topology safety guard that rejects adjacent face selections for these independent operations rather than generating overlapping side walls.
+- Selected-face overlay is excluded from raycasting so taps reach the underlying editable mesh and can toggle selected faces off.
+- Successful validation run: `50674945591` passed TypeScript, all 21 unit tests, production build and all 3 Android-sized browser smoke tests.
