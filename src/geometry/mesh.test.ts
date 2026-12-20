@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bevelFace, createBoxMesh, extrudeFace, insetFace, rebuildEdges, triangulateMesh, validateMeshData } from './mesh'
+import { bevelFace, createBoxMesh, extrudeFace, faceIdForTriangle, insetFace, rebuildEdges, triangulateMesh, validateMeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
   it('creates a valid closed box with eight vertices, twelve edges and six faces', () => {
@@ -48,6 +48,14 @@ describe('RIW editable mesh kernel', () => {
     expect(result.positions).toHaveLength(36 * 3)
     expect(result.uvs).toHaveLength(36 * 2)
     expect(result.faceIds).toHaveLength(36)
+  })
+
+  it('maps raycast triangle indices to polygon face IDs in non-indexed geometry', () => {
+    const result = triangulateMesh(createBoxMesh())
+    expect(faceIdForTriangle(result.faceIds, 0)).toBe(result.faceIds[0])
+    expect(faceIdForTriangle(result.faceIds, 1)).toBe(result.faceIds[3])
+    expect(faceIdForTriangle(result.faceIds, -1)).toBeNull()
+    expect(faceIdForTriangle(result.faceIds, 999)).toBeNull()
   })
 
   it('reports invalid topology instead of silently accepting missing vertices', () => {
