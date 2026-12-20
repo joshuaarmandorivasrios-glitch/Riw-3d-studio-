@@ -98,3 +98,13 @@
 - Added a minimal independent runner probe. Both the full validation workflow and the probe fail before any step executes; GitHub reports `runner_id: 0`, blank runner name and an empty `steps` array. This reproduces independently of checkout, npm, TypeScript, Vitest or Vite, so it is not a source-code compilation error.
 - The manual probe is retained for a later retry after hosted-runner availability is restored. It no longer runs on every push, avoiding duplicate jobs.
 - The current evidence points to hosted-runner/account availability or Actions billing/usage configuration. Repository file changes cannot override an account-level runner restriction. Do not mark the phase complete while this remains unresolved.
+
+
+## 2026-12-20 — CI recovery, TypeScript fixes and vendor chunking
+- The repository was switched to public by the owner, and GitHub Actions successfully provisioned a hosted runner again.
+- Fixed the nullable Three.js raycast face index guard and changed the face-edit command handlers to function declarations so they are available before the panel JSX references them.
+- Successful validation run: `50672399794` passed TypeScript validation, all 13 geometry tests and the Vite production build.
+- Split the application, React, icons, Three.js core, React Three Fiber and Drei dependencies into separate build chunks to reduce the main application chunk and improve cacheability.
+- Successful validation run after bundle splitting: `50672522471` passed TypeScript validation, all 13 geometry tests and the production build. The Three.js core chunk remains 724.03 kB raw / 187.09 kB gzip; this is a known performance target, not a build failure.
+- A lightweight scan of the current public source/docs files found no obvious private-key, GitHub-token, API-key or JWT patterns. This is not a substitute for GitHub's full secret scanning/history review.
+- The CI portion is validated. Hands-on Android touch behavior, transform gizmo use and GLB export still need device verification before the full editing milestone can be closed.
