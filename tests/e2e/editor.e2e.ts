@@ -196,3 +196,18 @@ test('evaluates an Array modifier in the viewport and exports every instance to 
   })
   await expect(page.getByText('5 OBJECTS')).toBeVisible()
 })
+
+
+test('adds a Mirror modifier from mobile mesh tools and exports the evaluated mesh', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Tools' }).tap()
+  await page.getByRole('button', { name: 'Edit mesh' }).tap()
+  await page.getByRole('button', { name: 'Add Mirror' }).tap()
+  await expect(page.getByText('MIRROR', { exact: true })).toBeVisible()
+  await page.getByLabel('Mirror axis').last().selectOption('z')
+  await expect(page.getByLabel('Merge seam')).toBeChecked()
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Exportar GLB' }).last().click()
+  const download = await downloadPromise
+  expect(download.suggestedFilename()).toBe('riw-model.glb')
+})
