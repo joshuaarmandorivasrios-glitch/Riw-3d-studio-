@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bevelFace, bevelFaces, createBoxMesh, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, rebuildEdges, splitEdge, splitEdges, triangulateMesh, validateMeshData } from './mesh'
+import { bevelFace, bevelFaces, createBoxMesh, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, rebuildEdges, splitEdge, splitEdges, setFaceUVs, triangulateMesh, validateMeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
   it('creates a valid closed box with eight vertices, twelve edges and six faces', () => {
@@ -76,6 +76,24 @@ describe('RIW editable mesh kernel', () => {
   })
 
 
+
+
+  it('updates per-corner UVs immutably without changing adjacent face UVs', () => {
+    const source = createBoxMesh()
+    const replacement: [number,number][] = [[0.1,0.2],[0.9,0.2],[0.9,0.8],[0.1,0.8]]
+    const result = setFaceUVs(source, 0, replacement)
+    expect(result.faces[0].uvs).toEqual(replacement)
+    expect(result.faces[1].uvs).toEqual(source.faces[1].uvs)
+    expect(source.faces[0].uvs).not.toEqual(replacement)
+    expect(validateMeshData(result).valid).toBe(true)
+  })
+
+  it('rejects invalid UV face indices, corner counts and non-finite coordinates', () => {
+    const mesh = createBoxMesh()
+    expect(() => setFaceUVs(mesh, 99, mesh.faces[0].uvs)).toThrow('out of range')
+    expect(() => setFaceUVs(mesh, 0, [[0,0]])).toThrow('corner count')
+    expect(() => setFaceUVs(mesh, 0, [[0,0],[1,0],[1,1],[Number.NaN,1]])).toThrow('finite bounded')
+  })
 
   it('subdivides multiple original edges by stable endpoint identity', () => {
     const source = createBoxMesh()
