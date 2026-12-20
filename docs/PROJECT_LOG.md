@@ -245,3 +245,12 @@
 - Added Android-sized browser coverage for adding a Mirror modifier, changing its axis and exporting the evaluated model.
 - Successful validation run: `50693151066` passed TypeScript validation, all 31 unit tests, production build and all 10 Android-sized browser tests.
 - Physical Android touch/gizmo and export verification is still required; browser emulation does not replace testing on the actual phone.
+
+
+## 2026-12-20 — Mirror setup workflow (implementation part 1)
+- Added a shared primitive-to-editable-mesh conversion helper and reused it in Mesh Edit mode.
+- Mirror can now be added directly to supported primitives from the modifier panel; conversion and modifier creation are committed together as one scene update.
+- Kept reference images excluded from mesh modifiers and retained duplicate-modifier guards.
+- Added Android-sized browser coverage for direct primitive conversion, Mirror axis selection and seam merge toggling.
+- Successful validation run: `50694517179` on commit `a9f3fdd19d4a3b4325c6914d9e0de70fc7773890`; TypeScript validation, geometry tests, production build and all Android-sized browser tests passed.
+- This closes the implementation slice; the next slice can focus on modifier workflow polish and stack behavior before the dedicated validation pass.
