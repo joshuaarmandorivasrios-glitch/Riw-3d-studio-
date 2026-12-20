@@ -25,7 +25,7 @@
 - [x] Harden imported mesh validation against malformed structures, empty meshes, stale/unused edges and invalid UV/index data
 - [x] Add pure geometry-kernel operations for moving vertex selections and subdividing shared edges with UV interpolation
 - [x] Custom editable mesh rendering, topology validation on project import and GLB export
-- [x] Vertex/edge/face selection modes with touch-friendly multi-vertex selection, axis translation and edge subdivision
+- [x] Vertex/edge/face selection modes with touch-friendly multi-vertex/multi-edge selection, axis translation and batch edge subdivision
 - [x] Quad edge-loop cut through connected faces with UV interpolation and undo history
 - [x] Multi-face selection with batch extrude, inset and bevel for non-adjacent faces
 - [ ] Non-destructive modifier stack
