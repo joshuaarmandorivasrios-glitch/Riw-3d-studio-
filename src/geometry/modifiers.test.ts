@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { createBoxMesh } from './mesh'
+import { createBoxMesh, validateMeshData } from './mesh'
 import {
   evaluateMeshModifiers,
   evaluateModifierOffsets,
   mirrorMesh,
   type ArrayModifier,
+  type BevelModifier,
   type MirrorModifier,
 } from './modifiers'
 
@@ -14,6 +15,10 @@ const array = (overrides: Partial<ArrayModifier> = {}): ArrayModifier => ({
 
 const mirror = (overrides: Partial<MirrorModifier> = {}): MirrorModifier => ({
   id: 'mirror-1', type: 'mirror', enabled: true, axis: 'x', merge: true, mergeDistance: .001, ...overrides,
+})
+
+const bevel = (overrides: Partial<BevelModifier> = {}): BevelModifier => ({
+  id: 'bevel-1', type: 'bevel', enabled: true, faces: [0, 1], width: .15, depth: .08, ...overrides,
 })
 
 describe('non-destructive modifier evaluation', () => {
@@ -54,5 +59,20 @@ describe('non-destructive modifier evaluation', () => {
     const source = createBoxMesh()
     expect(evaluateMeshModifiers(source, [mirror({ enabled: false })])).toBe(source)
     expect(() => mirrorMesh(source, mirror({ mergeDistance: 2 }))).toThrow('between 0 and 1')
+  })
+
+  it('evaluates a non-destructive bevel on independent selected faces', () => {
+    const source = createBoxMesh()
+    const result = evaluateMeshModifiers(source, [bevel()])
+    expect(source.vertices).toHaveLength(8)
+    expect(result.vertices).toHaveLength(16)
+    expect(validateMeshData(result).valid).toBe(true)
+  })
+
+  it('rejects adjacent faces and unsafe bevel parameters', () => {
+    const source = createBoxMesh()
+    expect(() => evaluateMeshModifiers(source, [bevel({ faces: [0, 2] })])).toThrow('share an edge')
+    expect(() => evaluateMeshModifiers(source, [bevel({ width: .5 })])).toThrow('less than 0.49')
+    expect(() => evaluateMeshModifiers(source, [bevel({ faces: [0, 0] })])).toThrow('unique')
   })
 })
