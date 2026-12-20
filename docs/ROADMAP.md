@@ -20,6 +20,8 @@
 - [ ] Mesh edit mode and non-destructive modifiers
 - [ ] Material library and texture slots
 - [ ] Import GLB/glTF
+- [x] Add image reference planes from PNG/JPEG/WEBP/GIF files, with transform controls, project JSON persistence and GLB export
+- [ ] Multi-view reference board with front/side/rear/top grouping and image alignment
 
 ## Milestone 3 — AI/MCP
 - [ ] MCP server with tools for inspect/create/update/delete/transform/material/export
