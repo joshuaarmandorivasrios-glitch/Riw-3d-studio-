@@ -20,7 +20,8 @@
 - [x] Undo/redo command history (60-state bounded history)
 - [x] Versioned JSON project save/open format
 - [x] Duplicate and rename objects; scene hierarchy and visibility controls
-- [ ] Grouping and nested collections
+- [x] Flat named collections, object assignment, grouped Outliner display and project JSON persistence
+- [ ] Nested collections, collapse/expand groups and multi-object collection operations
 - [x] Mesh edit mode for editable primitive meshes with face picking and selected-face highlighting
 - [x] Face extrusion, inset and bevel operations connected to the editor and undo history
 - [x] Correct raycast triangle-to-polygon mapping for face selection in non-indexed viewport geometry
