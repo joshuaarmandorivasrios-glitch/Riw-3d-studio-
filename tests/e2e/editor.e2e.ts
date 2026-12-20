@@ -218,3 +218,16 @@ test('keeps Bevel unavailable until editable faces are selected', async ({ page 
   await page.getByRole('button', { name: 'Edit mesh' }).tap()
   await expect(page.getByRole('button', { name: 'Add Bevel' }).last()).toBeDisabled()
 })
+
+test('adds a Mirror modifier to a primitive and exposes editable axis and seam controls', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Tools' }).tap()
+  await page.getByRole('button', { name: 'Add Mirror' }).tap()
+  await expect(page.getByText('MIRROR', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('Mirror axis').last()).toHaveValue('x')
+  await page.getByLabel('Mirror axis').last().selectOption('y')
+  await expect(page.getByLabel('Mirror axis').last()).toHaveValue('y')
+  await expect(page.getByLabel('Merge seam').last()).toBeChecked()
+  await page.getByLabel('Merge seam').last().uncheck()
+  await expect(page.getByLabel('Merge seam').last()).not.toBeChecked()
+})
