@@ -1,0 +1,186 @@
+export type Vec2 = [number, number]
+export type Vec3 = [number, number, number]
+export type Edge = [number, number]
+
+export type MeshFace = {
+  vertices: number[]
+  /** One UV coordinate per face corner, not per shared vertex. */
+  uvs: Vec2[]
+  materialIndex: number
+}
+
+export type MeshData = {
+  name: string
+  vertices: Vec3[]
+  edges: Edge[]
+  faces: MeshFace[]
+}
+
+export type MeshValidation = {
+  valid: boolean
+  errors: string[]
+}
+
+const edgeKey = (a: number, b: number) => a < b ? `${a}:${b}` : `${b}:${a}`
+
+/** Rebuild unique undirected edges from the face loops. */
+export function rebuildEdges(faces: MeshFace[]): Edge[] {
+  const unique = new Map<string, Edge>()
+  for (const face of faces) {
+    for (let i = 0; i < face.vertices.length; i += 1) {
+      const a = face.vertices[i]
+      const b = face.vertices[(i + 1) % face.vertices.length]
+      if (a !== b) unique.set(edgeKey(a, b), a < b ? [a, b] : [b, a])
+    }
+  }
+  return [...unique.values()]
+}
+
+/** Validate topology and face-corner UV alignment before geometry evaluation. */
+export function validateMeshData(mesh: MeshData): MeshValidation {
+  const errors: string[] = []
+  if (!mesh.name.trim()) errors.push('Mesh name is empty')
+
+  mesh.vertices.forEach((vertex, index) => {
+    if (vertex.length !== 3 || vertex.some(value => !Number.isFinite(value))) {
+      errors.push(`Vertex ${index} contains invalid coordinates`)
+    }
+  })
+
+  const edgeKeys = new Set<string>()
+  mesh.edges.forEach(([a, b], index) => {
+    if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0 || a >= mesh.vertices.length || b >= mesh.vertices.length || a === b) {
+      errors.push(`Edge ${index} has invalid vertex indices`)
+      return
+    }
+    const key = edgeKey(a, b)
+    if (edgeKeys.has(key)) errors.push(`Edge ${index} duplicates an existing edge`)
+    edgeKeys.add(key)
+  })
+
+  mesh.faces.forEach((face, faceIndex) => {
+    if (face.vertices.length < 3) {
+      errors.push(`Face ${faceIndex} has fewer than three corners`)
+      return
+    }
+    if (face.uvs.length !== face.vertices.length) errors.push(`Face ${faceIndex} UV count does not match its corners`)
+    if (!Number.isInteger(face.materialIndex) || face.materialIndex < 0) errors.push(`Face ${faceIndex} has an invalid material index`)
+    if (new Set(face.vertices).size !== face.vertices.length) errors.push(`Face ${faceIndex} repeats a vertex`)
+    face.vertices.forEach((vertexIndex, cornerIndex) => {
+      if (!Number.isInteger(vertexIndex) || vertexIndex < 0 || vertexIndex >= mesh.vertices.length) {
+        errors.push(`Face ${faceIndex} corner ${cornerIndex} references a missing vertex`)
+      }
+      const uv = face.uvs[cornerIndex]
+      if (!uv || uv.length !== 2 || uv.some(value => !Number.isFinite(value))) {
+        errors.push(`Face ${faceIndex} corner ${cornerIndex} has invalid UV coordinates`)
+      }
+    })
+    for (let i = 0; i < face.vertices.length; i += 1) {
+      const a = face.vertices[i]
+      const b = face.vertices[(i + 1) % face.vertices.length]
+      if (a >= 0 && b >= 0 && a < mesh.vertices.length && b < mesh.vertices.length && !edgeKeys.has(edgeKey(a, b))) {
+        errors.push(`Face ${faceIndex} uses an edge missing from the edge list`)
+      }
+    }
+  })
+
+  return { valid: errors.length === 0, errors }
+}
+
+const squareUVs = (): Vec2[] => [[0, 0], [1, 0], [1, 1], [0, 1]]
+
+/** Create a closed six-sided box in editable face-loop topology. */
+export function createBoxMesh(width = 1, height = 1, depth = 1, name = 'Box'): MeshData {
+  if (![width, height, depth].every(value => Number.isFinite(value) && value > 0)) {
+    throw new Error('Box dimensions must be finite positive numbers')
+  }
+  const x = width / 2
+  const y = height / 2
+  const z = depth / 2
+  const vertices: Vec3[] = [
+    [-x, -y, -z], [x, -y, -z], [x, y, -z], [-x, y, -z],
+    [-x, -y, z], [x, -y, z], [x, y, z], [-x, y, z],
+  ]
+  const loops = [
+    [4, 5, 6, 7], [1, 0, 3, 2], [5, 1, 2, 6],
+    [0, 4, 7, 3], [3, 7, 6, 2], [0, 1, 5, 4],
+  ]
+  const faces: MeshFace[] = loops.map(indices => ({
+    vertices: indices,
+    uvs: squareUVs(),
+    materialIndex: 0,
+  }))
+  const mesh = { name, vertices, edges: rebuildEdges(faces), faces }
+  const result = validateMeshData(mesh)
+  if (!result.valid) throw new Error(`Generated box mesh is invalid: ${result.errors.join('; ')}`)
+  return mesh
+}
+
+function faceNormal(mesh: MeshData, face: MeshFace): Vec3 {
+  let nx = 0
+  let ny = 0
+  let nz = 0
+  for (let i = 0; i < face.vertices.length; i += 1) {
+    const current = mesh.vertices[face.vertices[i]]
+    const next = mesh.vertices[face.vertices[(i + 1) % face.vertices.length]]
+    nx += (current[1] - next[1]) * (current[2] + next[2])
+    ny += (current[2] - next[2]) * (current[0] + next[0])
+    nz += (current[0] - next[0]) * (current[1] + next[1])
+  }
+  const length = Math.hypot(nx, ny, nz)
+  if (length < 1e-10) throw new Error('Cannot extrude a degenerate face')
+  return [nx / length, ny / length, nz / length]
+}
+
+/**
+ * Extrude one face along its normal. The source face becomes the cap and
+ * side quads are created around its boundary. The input mesh is never mutated.
+ */
+export function extrudeFace(mesh: MeshData, faceIndex: number, distance: number): MeshData {
+  const sourceValidation = validateMeshData(mesh)
+  if (!sourceValidation.valid) throw new Error(`Cannot extrude invalid mesh: ${sourceValidation.errors.join('; ')}`)
+  if (!Number.isInteger(faceIndex) || faceIndex < 0 || faceIndex >= mesh.faces.length) {
+    throw new Error('Face index is out of range')
+  }
+  if (!Number.isFinite(distance) || Math.abs(distance) < 1e-8) {
+    throw new Error('Extrusion distance must be finite and non-zero')
+  }
+
+  const sourceFace = mesh.faces[faceIndex]
+  const normal = faceNormal(mesh, sourceFace)
+  const vertices = mesh.vertices.map(vertex => [...vertex] as Vec3)
+  const newIndices = sourceFace.vertices.map(vertexIndex => {
+    const point = mesh.vertices[vertexIndex]
+    vertices.push([
+      point[0] + normal[0] * distance,
+      point[1] + normal[1] * distance,
+      point[2] + normal[2] * distance,
+    ])
+    return vertices.length - 1
+  })
+
+  const faces = mesh.faces.filter((_, index) => index !== faceIndex).map(face => ({
+    vertices: [...face.vertices],
+    uvs: face.uvs.map(uv => [...uv] as Vec2),
+    materialIndex: face.materialIndex,
+  }))
+  faces.push({
+    vertices: newIndices,
+    uvs: sourceFace.uvs.map(uv => [...uv] as Vec2),
+    materialIndex: sourceFace.materialIndex,
+  })
+
+  for (let i = 0; i < sourceFace.vertices.length; i += 1) {
+    const next = (i + 1) % sourceFace.vertices.length
+    faces.push({
+      vertices: [sourceFace.vertices[i], sourceFace.vertices[next], newIndices[next], newIndices[i]],
+      uvs: [[0, 0], [1, 0], [1, 1], [0, 1]],
+      materialIndex: sourceFace.materialIndex,
+    })
+  }
+
+  const result: MeshData = { name: mesh.name, vertices, edges: rebuildEdges(faces), faces }
+  const validation = validateMeshData(result)
+  if (!validation.valid) throw new Error(`Extrusion produced invalid topology: ${validation.errors.join('; ')}`)
+  return result
+}
