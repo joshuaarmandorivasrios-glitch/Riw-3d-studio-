@@ -216,5 +216,5 @@ test('keeps Bevel unavailable until editable faces are selected', async ({ page 
   await page.goto('/')
   await page.getByRole('button', { name: 'Tools' }).tap()
   await page.getByRole('button', { name: 'Edit mesh' }).tap()
-  await expect(page.getByRole('button', { name: 'Add Bevel' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Add Bevel' }).last()).toBeDisabled()
 })
