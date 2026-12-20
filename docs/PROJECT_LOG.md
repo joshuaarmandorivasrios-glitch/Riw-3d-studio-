@@ -126,3 +126,10 @@
 - Added regression tests for closed-loop topology, off-center interpolation, source immutability and invalid parameters.
 - Successful validation run: `50673657839` passed TypeScript, all 15 geometry tests, production build and all 3 Android-sized browser smoke tests.
 - Physical Android touch-gizmo and camera-gesture verification remains open; the browser viewport tests are emulation only.
+
+
+## 2026-12-20 — Touch-input browser verification
+- Updated the Android-sized Playwright flows to use actual touch `tap()` interactions for creation, mesh mode selection and GLB export, rather than mouse clicks.
+- Added a viewport canvas visibility and size assertion.
+- Successful validation run: `50673987453` passed TypeScript, all 15 geometry tests, production build and all 3 Android-sized touch/browser tests.
+- This remains browser-level touch emulation; final physical-device checks are still pending.
