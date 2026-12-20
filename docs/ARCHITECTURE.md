@@ -6,7 +6,8 @@ Mobile-first PWA/editor with a desktop layout planned as a responsive expansion.
 ## Core layers
 - **Editor UI:** React components, responsive panels, touch interactions.
 - **Viewport:** Three.js scene graph, cameras, lights, render loop, picking and controls.
-- **Geometry:** primitive and mesh operations; Sculta adapter is optional and isolated behind an engine interface.
+- **Geometry:** primitive and mesh operations; editable polygon loops are the source of truth for topology, while Three.js buffers are generated for display/export. Sculta adapter is optional and isolated behind an engine interface.
+- **Materials:** per-object PBR base color, roughness and metalness; planned reusable material assets and texture/UV workflows.
 - **Project model:** versioned scene document, object IDs, transforms, materials, references and metadata.
 - **Persistence:** local autosave first, then authenticated cloud sync.
 - **AI bridge:** remote MCP server with validated tools; ChatGPT and Claude are independent clients.
