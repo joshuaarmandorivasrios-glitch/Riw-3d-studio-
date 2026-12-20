@@ -133,7 +133,7 @@ test('imports a GLB file as an editable scene mesh', async ({ page }) => {
 test('round-trips the editor scene through GLB export and import', async ({ page }) => {
   await page.goto('/')
   const downloadPromise = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Exportar GLB' }).click()
+  await page.getByRole('button', { name: 'Exportar GLB' }).last().click()
   const download = await downloadPromise
   const stream = await download.createReadStream()
   if (!stream) throw new Error('GLB download stream was not available')
