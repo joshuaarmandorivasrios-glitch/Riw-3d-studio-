@@ -34,13 +34,13 @@ function MeshObject({ item, selected, onSelect, tool, onTransformEnd, meshEdit, 
   useEffect(()=>()=>{referenceTexture?.dispose()},[referenceTexture])
   return <>
     <group ref={ref} position={item.position} rotation={item.rotation} scale={item.scale} visible={item.visible}>
-      {selectedFaceGeometry&&<mesh geometry={selectedFaceGeometry} renderOrder={2} onClick={e=>{e.stopPropagation();onSelect();if(meshEdit)onSelectFace(selectedFace)}}><meshBasicMaterial color="#b8f36b" transparent opacity={.3} side={THREE.DoubleSide} depthWrite={false}/></mesh>}
+      {selectedFaceGeometry&&<mesh geometry={selectedFaceGeometry} renderOrder={2} onClick={e=>{e.stopPropagation();onSelect();if(meshEdit)onSelectFace(selectedFace)}}><meshBasicMaterial color="#b8f36b" transparent opacity={.3} side={THREE.DoubleSide} depthWrite={false} polygonOffset polygonOffsetFactor={-2}/></mesh>}
       <mesh geometry={geometry} onClick={e=>{e.stopPropagation();onSelect();if(meshEdit&&editableBuffers&&e.faceIndex!==undefined)onSelectFace(editableBuffers.faceIds[e.faceIndex]??null);else onSelectFace(null)}} castShadow receiveShadow>
         {item.kind==='reference'?<meshBasicMaterial map={referenceTexture||undefined} color={referenceTexture?'#ffffff':item.color} side={THREE.DoubleSide} toneMapped={false}/>:<meshStandardMaterial color={item.color} roughness={.62} metalness={.12} />}
-        {selected && (item.kind==='reference'?<mesh scale={1.01}><planeGeometry args={[2,2/referenceAspect]}/><meshBasicMaterial color="#b8f36b" wireframe transparent opacity={.55}/></mesh>:<mesh scale={1.035}><boxGeometry args={[1,1,1]}/><meshBasicMaterial color="#b8f36b" wireframe transparent opacity={.35}/></mesh>)}
+        {selected && !meshEdit && (item.kind==='reference'?<mesh scale={1.01}><planeGeometry args={[2,2/referenceAspect]}/><meshBasicMaterial color="#b8f36b" wireframe transparent opacity={.55}/></mesh>:<mesh scale={1.035}><boxGeometry args={[1,1,1]}/><meshBasicMaterial color="#b8f36b" wireframe transparent opacity={.35}/></mesh>)}
       </mesh>
     </group>
-    {selected && tool !== 'select' && <TransformControls object={ref as unknown as MutableRefObject<THREE.Object3D>} mode={tool} onMouseUp={() => { if (!ref.current) return; onTransformEnd({ position: ref.current.position.toArray() as [number,number,number], rotation: [ref.current.rotation.x,ref.current.rotation.y,ref.current.rotation.z], scale: ref.current.scale.toArray() as [number,number,number] }) }} />}
+    {selected && tool !== 'select' && !meshEdit && <TransformControls object={ref as unknown as MutableRefObject<THREE.Object3D>} mode={tool} onMouseUp={() => { if (!ref.current) return; onTransformEnd({ position: ref.current.position.toArray() as [number,number,number], rotation: [ref.current.rotation.x,ref.current.rotation.y,ref.current.rotation.z], scale: ref.current.scale.toArray() as [number,number,number] }) }} />}
   </>
 }
 function Scene({ items, selected, setSelected, tool, onTransformEnd, meshEdit, selectedFace, setSelectedFace }: { items:Item[]; selected:string|null; setSelected:(id:string|null)=>void; tool:ToolMode; onTransformEnd:(id:string, transform:Pick<Item,'position'|'rotation'|'scale'>)=>void; meshEdit:boolean; selectedFace:number|null; setSelectedFace:(face:number|null)=>void }) {
