@@ -39,54 +39,80 @@ export function rebuildEdges(faces: MeshFace[]): Edge[] {
 /** Validate topology and face-corner UV alignment before geometry evaluation. */
 export function validateMeshData(mesh: MeshData): MeshValidation {
   const errors: string[] = []
-  if (!mesh.name.trim()) errors.push('Mesh name is empty')
+  const candidate = mesh as unknown as Record<string, unknown> | null
+  if (!candidate || typeof candidate !== 'object') {
+    return { valid: false, errors: ['Mesh data must be an object'] }
+  }
+  if (typeof candidate.name !== 'string' || !candidate.name.trim()) errors.push('Mesh name is empty')
+  if (!Array.isArray(candidate.vertices)) errors.push('Mesh vertices must be an array')
+  if (!Array.isArray(candidate.edges)) errors.push('Mesh edges must be an array')
+  if (!Array.isArray(candidate.faces)) errors.push('Mesh faces must be an array')
+  if (errors.length) return { valid: false, errors }
 
-  mesh.vertices.forEach((vertex, index) => {
-    if (vertex.length !== 3 || vertex.some(value => !Number.isFinite(value))) {
+  const vertices = candidate.vertices as unknown[]
+  const edges = candidate.edges as unknown[]
+  const faces = candidate.faces as unknown[]
+  vertices.forEach((raw, index) => {
+    if (!Array.isArray(raw) || raw.length !== 3 || raw.some(value => typeof value !== 'number' || !Number.isFinite(value))) {
       errors.push(`Vertex ${index} contains invalid coordinates`)
     }
   })
 
   const edgeKeys = new Set<string>()
-  mesh.edges.forEach(([a, b], index) => {
-    if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0 || a >= mesh.vertices.length || b >= mesh.vertices.length || a === b) {
+  edges.forEach((raw, index) => {
+    if (!Array.isArray(raw) || raw.length !== 2) {
+      errors.push(`Edge ${index} must contain two vertex indices`)
+      return
+    }
+    const [a, b] = raw
+    if (!Number.isInteger(a) || !Number.isInteger(b) || (a as number) < 0 || (b as number) < 0 || (a as number) >= vertices.length || (b as number) >= vertices.length || a === b) {
       errors.push(`Edge ${index} has invalid vertex indices`)
       return
     }
-    const key = edgeKey(a, b)
+    const key = edgeKey(a as number, b as number)
     if (edgeKeys.has(key)) errors.push(`Edge ${index} duplicates an existing edge`)
     edgeKeys.add(key)
   })
 
-  mesh.faces.forEach((face, faceIndex) => {
-    if (face.vertices.length < 3) {
+  const expectedEdges = new Set<string>()
+  faces.forEach((raw, faceIndex) => {
+    if (!raw || typeof raw !== 'object') {
+      errors.push(`Face ${faceIndex} must be an object`)
+      return
+    }
+    const face = raw as Record<string, unknown>
+    if (!Array.isArray(face.vertices) || face.vertices.length < 3) {
       errors.push(`Face ${faceIndex} has fewer than three corners`)
       return
     }
-    if (face.uvs.length !== face.vertices.length) errors.push(`Face ${faceIndex} UV count does not match its corners`)
-    if (!Number.isInteger(face.materialIndex) || face.materialIndex < 0) errors.push(`Face ${faceIndex} has an invalid material index`)
-    if (new Set(face.vertices).size !== face.vertices.length) errors.push(`Face ${faceIndex} repeats a vertex`)
-    face.vertices.forEach((vertexIndex, cornerIndex) => {
-      if (!Number.isInteger(vertexIndex) || vertexIndex < 0 || vertexIndex >= mesh.vertices.length) {
+    const corners = face.vertices as unknown[]
+    const uvs = Array.isArray(face.uvs) ? face.uvs as unknown[] : []
+    if (uvs.length !== corners.length) errors.push(`Face ${faceIndex} UV count does not match its corners`)
+    if (!Number.isInteger(face.materialIndex) || (face.materialIndex as number) < 0) errors.push(`Face ${faceIndex} has an invalid material index`)
+    if (new Set(corners).size !== corners.length) errors.push(`Face ${faceIndex} repeats a vertex`)
+    corners.forEach((vertexIndex, cornerIndex) => {
+      if (!Number.isInteger(vertexIndex) || (vertexIndex as number) < 0 || (vertexIndex as number) >= vertices.length) {
         errors.push(`Face ${faceIndex} corner ${cornerIndex} references a missing vertex`)
       }
-      const uv = face.uvs[cornerIndex]
-      if (!uv || uv.length !== 2 || uv.some(value => !Number.isFinite(value))) {
+      const uv = uvs[cornerIndex]
+      if (!Array.isArray(uv) || uv.length !== 2 || uv.some(value => typeof value !== 'number' || !Number.isFinite(value))) {
         errors.push(`Face ${faceIndex} corner ${cornerIndex} has invalid UV coordinates`)
       }
     })
-    for (let i = 0; i < face.vertices.length; i += 1) {
-      const a = face.vertices[i]
-      const b = face.vertices[(i + 1) % face.vertices.length]
-      if (a >= 0 && b >= 0 && a < mesh.vertices.length && b < mesh.vertices.length && !edgeKeys.has(edgeKey(a, b))) {
-        errors.push(`Face ${faceIndex} uses an edge missing from the edge list`)
+    for (let i = 0; i < corners.length; i += 1) {
+      const a = corners[i]
+      const b = corners[(i + 1) % corners.length]
+      if (Number.isInteger(a) && Number.isInteger(b) && (a as number) >= 0 && (b as number) >= 0 && (a as number) < vertices.length && (b as number) < vertices.length && a !== b) {
+        expectedEdges.add(edgeKey(a as number, b as number))
+        if (!edgeKeys.has(edgeKey(a as number, b as number))) errors.push(`Face ${faceIndex} uses an edge missing from the edge list`)
       }
     }
   })
-
+  for (const key of edgeKeys) {
+    if (!expectedEdges.has(key)) errors.push(`Edge ${key} is not used by any face`)
+  }
   return { valid: errors.length === 0, errors }
 }
-
 const squareUVs = (): Vec2[] => [[0, 0], [1, 0], [1, 1], [0, 1]]
 
 /** Create a closed six-sided box in editable face-loop topology. */
