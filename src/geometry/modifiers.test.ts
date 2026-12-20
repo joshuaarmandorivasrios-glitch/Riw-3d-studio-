@@ -25,6 +25,7 @@ describe('non-destructive modifier evaluation', () => {
   it('rejects unsafe counts, offsets and excessive evaluated instances', () => {
     expect(() => evaluateModifierOffsets([array({ count: 0 })])).toThrow('integer from 1 to 100')
     expect(() => evaluateModifierOffsets([array({ offset: Number.NaN })])).toThrow('finite')
+    expect(() => evaluateModifierOffsets([array({ enabled: false, count: 0 })])).toThrow('integer from 1 to 100')
     expect(() => evaluateModifierOffsets([array({ count: 100 }), array({ id: 'second', count: 100 })])).toThrow('2000')
   })
 })
