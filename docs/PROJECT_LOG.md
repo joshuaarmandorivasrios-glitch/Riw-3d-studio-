@@ -65,3 +65,9 @@
 - Corrected the mapping between Three.js raycast triangle indices and RIW polygon face IDs. The viewport uses non-indexed geometry, so a triangle index must resolve through the first vertex entry for that triangle rather than directly indexing the per-vertex face-ID array.
 - Added a small geometry helper and regression tests for first/second triangle mapping plus invalid indices.
 - GitHub Actions runs were triggered for these commits; recent runs were still queued at the time of this log update. Build, typecheck, tests and Android touch behavior remain unverified until a successful run and device test are observed.
+
+
+## 2026-12-20 — Mesh validation hardening
+- Hardened the editable mesh validator so malformed project data is rejected as a validation result rather than causing unsafe property access.
+- Validation now checks required arrays, non-empty mesh structure, vertex coordinates, edge indices/duplicates, face loops, UVs, material indices, missing face edges and unused/stale edges.
+- Added regression tests for malformed and empty mesh documents and stale edges. Automated CI and Android testing are still pending; this work is not marked as fully validated.
