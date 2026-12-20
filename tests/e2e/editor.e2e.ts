@@ -203,9 +203,9 @@ test('adds a Mirror modifier from mobile mesh tools and exports the evaluated me
   await page.getByRole('button', { name: 'Tools' }).tap()
   await page.getByRole('button', { name: 'Edit mesh' }).tap()
   await page.getByRole('button', { name: 'Add Mirror' }).tap()
-  await expect(page.getByText('MIRROR', { exact: true })).toBeVisible()
+  await expect(page.getByText('MIRROR', { exact: true }).last()).toBeVisible()
   await page.getByLabel('Mirror axis').last().selectOption('z')
-  await expect(page.getByLabel('Merge seam')).toBeChecked()
+  await expect(page.getByLabel('Merge seam').last()).toBeChecked()
   const downloadPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Exportar GLB' }).last().click()
   const download = await downloadPromise
