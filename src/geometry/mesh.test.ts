@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bevelFace, createBoxMesh, extrudeFace, faceIdForTriangle, insetFace, loopCutEdge, moveVertices, rebuildEdges, splitEdge, triangulateMesh, validateMeshData } from './mesh'
+import { bevelFace, bevelFaces, createBoxMesh, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, rebuildEdges, splitEdge, triangulateMesh, validateMeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
   it('creates a valid closed box with eight vertices, twelve edges and six faces', () => {
@@ -93,6 +93,34 @@ describe('RIW editable mesh kernel', () => {
     expect(result.vertices[8]).toEqual([-0.25, -0.5, 0.5])
     expect(() => loopCutEdge(createBoxMesh(), 0, 0)).toThrow('Loop cut factor')
     expect(() => loopCutEdge(createBoxMesh(), 99)).toThrow('Edge index is out of range')
+  })
+
+
+  it('batch-extrudes two opposite faces without changing the source mesh', () => {
+    const source = createBoxMesh()
+    const result = extrudeFaces(source, [0, 1], 0.5)
+    expect(source.vertices).toHaveLength(8)
+    expect(result.vertices).toHaveLength(16)
+    expect(result.faces).toHaveLength(14)
+    expect(validateMeshData(result).valid).toBe(true)
+  })
+
+  it('batch-insets and batch-bevels independent opposite faces', () => {
+    const source = createBoxMesh()
+    const inset = insetFaces(source, [0, 1], 0.2)
+    const bevel = bevelFaces(source, [0, 1], 0.15, 0.08)
+    expect(inset.vertices).toHaveLength(16)
+    expect(bevel.vertices).toHaveLength(16)
+    expect(validateMeshData(inset).valid).toBe(true)
+    expect(validateMeshData(bevel).valid).toBe(true)
+  })
+
+  it('rejects empty, duplicate, out-of-range and adjacent multi-face selections', () => {
+    const mesh = createBoxMesh()
+    expect(() => extrudeFaces(mesh, [], 0.5)).toThrow('Face selection is empty')
+    expect(() => extrudeFaces(mesh, [0, 0], 0.5)).toThrow('duplicate')
+    expect(() => insetFaces(mesh, [0, 99], 0.2)).toThrow('out-of-range')
+    expect(() => bevelFaces(mesh, [0, 2], 0.15, 0.08)).toThrow('share an edge')
   })
 
   it('maps raycast triangle indices to polygon face IDs in non-indexed geometry', () => {
