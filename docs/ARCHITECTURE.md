@@ -41,3 +41,9 @@ Keep the editor usable on mid-range Android: cap device pixel ratio, use instanc
 - Multi-face extrude, inset and bevel are composed from pure single-face operations in descending source-face index order.
 - These batch operations currently accept only non-adjacent faces. Shared-edge selections are rejected explicitly to avoid overlapping generated side geometry until a topology-aware connected-region implementation is added.
 - Face highlighting is derived from the selected polygon loops and is not stored in the project document; selection state remains editor-only.
+
+
+## Multi-edge editing
+- Batch edge subdivision stores selected edges as stable endpoint pairs before applying operations. It resolves each pair against the updated edge list after each split because edge indices are not stable across topology rebuilds.
+- Adjacent selected edges are supported; every affected face loop receives midpoint vertices and interpolated corner UV coordinates.
+- Loop Cut is restricted to a single selected edge until multi-path loop-cut conflict handling is implemented.
