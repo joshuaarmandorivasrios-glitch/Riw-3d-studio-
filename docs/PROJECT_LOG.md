@@ -77,3 +77,10 @@
 - Inspected the latest GitHub Actions workflow-run and job records after repeated failures. The failed jobs report an empty `steps` array, `runner_id: 0`, and no runner name; the job log download endpoint returns a missing-blob response and no diagnostic artifact is published.
 - This indicates the current runs are failing before a usable runner/step log is available, so the failure cannot be attributed to TypeScript, Vitest or Vite from the available evidence.
 - Do not treat the project as validated. Keep local/device checks pending until GitHub provisions a runner and exposes step results, or the project can be tested from the user's Termux checkout at the agreed phase boundary.
+
+
+## 2026-12-20 — Vertex and edge kernel operations
+- Added immutable `moveVertices` for validated multi-vertex translation.
+- Added `splitEdge`, which inserts a shared midpoint into every incident face loop and interpolates face-corner UVs before rebuilding the unique edge set.
+- Added tests for non-mutation, shared-face propagation, UV-safe topology validation and invalid selections.
+- The current editor UI still exposes face-level editing only; vertex/edge selection and direct manipulation controls remain to be wired into the viewport.
