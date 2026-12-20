@@ -301,7 +301,51 @@ export default function App() {
     }
     reader.readAsText(file)
   }
-  const exportGLB=async()=>{try{const scene=new THREE.Scene();for(const item of items){const referenceMap=item.kind==='reference'&&item.imageData?await new THREE.TextureLoader().loadAsync(item.imageData):null;if(referenceMap)referenceMap.colorSpace=THREE.SRGBColorSpace;const aspect=referenceMap?.image?.width&&referenceMap?.image?.height?referenceMap.image.width/referenceMap.image.height:4/3;const geo=(()=>{if(item.meshData){const buffers=triangulateMesh(item.meshData);const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(buffers.positions,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(buffers.uvs,2));geometry.computeVertexNormals();return geometry}return item.kind==='reference'?new THREE.PlaneGeometry(2,2/aspect):item.kind==='sphere'?new THREE.SphereGeometry(.65,32,24):item.kind==='cylinder'?new THREE.CylinderGeometry(.55,.55,1.2,32):item.kind==='cone'?new THREE.ConeGeometry(.65,1.3,32):item.kind==='torus'?new THREE.TorusGeometry(.55,.18,16,48):new THREE.BoxGeometry(item.kind==='plane'?2:1,item.kind==='plane'?.04:1,item.kind==='plane'?2:1)})();const material=referenceMap?new THREE.MeshBasicMaterial({map:referenceMap,side:THREE.DoubleSide}):new THREE.MeshStandardMaterial({color:item.color,roughness:item.roughness??.62,metalness:item.metalness??.12});const mesh=new THREE.Mesh(geo,material);mesh.name=item.name;mesh.position.set(...item.position);mesh.rotation.set(...item.rotation);mesh.scale.set(...item.scale);mesh.visible=item.visible;scene.add(mesh)}const data=await new GLTFExporter().parseAsync(scene,{binary:true});const blob=new Blob([data as ArrayBuffer],{type:'model/gltf-binary'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='riw-model.glb';a.click();URL.revokeObjectURL(a.href);notify('Modelo GLB exportado')}catch{notify('No se pudo exportar el modelo')}}
+  const exportGLB=async()=>{
+    try{
+      const scene=new THREE.Scene()
+      for(const item of items){
+        const referenceMap=item.kind==='reference'&&item.imageData?await new THREE.TextureLoader().loadAsync(item.imageData):null
+        if(referenceMap)referenceMap.colorSpace=THREE.SRGBColorSpace
+        const aspect=referenceMap?.image?.width&&referenceMap?.image?.height?referenceMap.image.width/referenceMap.image.height:4/3
+        const geometry=(()=>{
+          if(item.meshData){
+            const buffers=triangulateMesh(item.meshData)
+            const result=new THREE.BufferGeometry()
+            result.setAttribute('position',new THREE.Float32BufferAttribute(buffers.positions,3))
+            result.setAttribute('uv',new THREE.Float32BufferAttribute(buffers.uvs,2))
+            result.computeVertexNormals()
+            return result
+          }
+          return item.kind==='reference'?new THREE.PlaneGeometry(2,2/aspect):item.kind==='sphere'?new THREE.SphereGeometry(.65,32,24):item.kind==='cylinder'?new THREE.CylinderGeometry(.55,.55,1.2,32):item.kind==='cone'?new THREE.ConeGeometry(.65,1.3,32):item.kind==='torus'?new THREE.TorusGeometry(.55,.18,16,48):new THREE.BoxGeometry(item.kind==='plane'?2:1,item.kind==='plane'?.04:1,item.kind==='plane'?2:1)
+        })()
+        const material=referenceMap?new THREE.MeshBasicMaterial({map:referenceMap,side:THREE.DoubleSide}):new THREE.MeshStandardMaterial({color:item.color,roughness:item.roughness??.62,metalness:item.metalness??.12})
+        const group=new THREE.Group()
+        group.name=item.name
+        group.position.set(...item.position)
+        group.rotation.set(...item.rotation)
+        group.scale.set(...item.scale)
+        group.visible=item.visible
+        const offsets=item.kind==='reference'?[[0,0,0] as [number,number,number]]:evaluateModifierOffsets(item.modifiers??[])
+        offsets.forEach((offset,index)=>{
+          const mesh=new THREE.Mesh(geometry.clone(),material.clone())
+          mesh.name=index===0?item.name:item.name+' '+(index+1)
+          mesh.position.set(...offset)
+          group.add(mesh)
+        })
+        scene.add(group)
+      }
+      const data=await new GLTFExporter().parseAsync(scene,{binary:true})
+      const blob=new Blob([data as ArrayBuffer],{type:'model/gltf-binary'})
+      const url=URL.createObjectURL(blob)
+      const a=document.createElement('a')
+      a.href=url
+      a.download='riw-model.glb'
+      a.click()
+      URL.revokeObjectURL(url)
+      notify('Modelo GLB exportado')
+    }catch{notify('No se pudo exportar el modelo')}
+  }
   return <main className="app-shell">
     <header className="topbar"><div className="brand"><div className="brand-mark">R</div><div><b>RIW <span>3D</span></b><small>STUDIO / PREVIEW</small></div></div><div className="project-name"><span className="status-dot"/>{renaming?<input className="project-name-input" value={projectName} autoFocus onChange={e=>setProjectName(e.target.value)} onBlur={()=>setRenaming(false)} onKeyDown={e=>{if(e.key==='Enter')setRenaming(false)}}/>:<button className="project-title-button" onClick={()=>setRenaming(true)}>{projectName}<Pencil size={12}/></button>}<ChevronDown size={14}/></div><div className="top-actions"><button className="icon-btn history-btn" onClick={undo} disabled={historyIndex===0} aria-label="Deshacer"><Undo2 size={17}/></button><button className="icon-btn history-btn" onClick={redo} disabled={historyIndex>=history.length-1} aria-label="Rehacer"><Redo2 size={17}/></button><button className="icon-btn" onClick={()=>fileInput.current?.click()} aria-label="Abrir proyecto"><FolderOpen size={17}/></button><button className="icon-btn" onClick={save} aria-label="Guardar"><Save size={17}/></button><button className="icon-btn" onClick={exportGLB} aria-label="Exportar GLB"><Download size={17}/></button><button className="profile">J</button></div><input ref={fileInput} type="file" accept=".json,.riw3d.json,application/json" hidden onChange={e=>{importProject(e.target.files?.[0]);e.currentTarget.value=''}}/><input ref={referenceInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={e=>{addReference(e.target.files?.[0]);e.currentTarget.value=''}}/><input ref={modelInput} type="file" accept=".glb,model/gltf-binary" hidden onChange={e=>{void importGLB(e.target.files?.[0]);e.currentTarget.value=''}}/></header>
     <section className="workspace">
