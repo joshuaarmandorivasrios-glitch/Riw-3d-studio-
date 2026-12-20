@@ -37,7 +37,7 @@ export function evaluateModifierOffsets(modifiers: readonly ObjectModifier[] = [
         const offset: Vec3 = [...current]
         offset[axis] += index * modifier.offset
         next.push(offset)
-        if (next.length > 10000) throw new Error('Modifier stack exceeds 10000 instances')
+        if (next.length > 2000) throw new Error('Modifier stack exceeds 2000 instances')
       }
     }
     offsets = next
