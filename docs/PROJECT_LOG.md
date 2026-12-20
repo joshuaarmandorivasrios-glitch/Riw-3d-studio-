@@ -84,3 +84,10 @@
 - Added `splitEdge`, which inserts a shared midpoint into every incident face loop and interpolates face-corner UVs before rebuilding the unique edge set.
 - Added tests for non-mutation, shared-face propagation, UV-safe topology validation and invalid selections.
 - The current editor UI still exposes face-level editing only; vertex/edge selection and direct manipulation controls remain to be wired into the viewport.
+
+
+## 2026-12-20 — Viewport vertex and edge editing controls
+- Added vertex, edge and face selection modes to the mesh-edit panel.
+- Vertex mode renders selectable point handles; selected vertices can be translated along +Y and the operation is recorded in scene history.
+- Edge mode renders selectable topology edges; the selected edge can be subdivided, with the geometry kernel updating both incident face loops.
+- Added responsive styling for the three selection modes. Full transform gizmos, multi-select and touch ergonomics remain unverified pending a successful build and Android test.
