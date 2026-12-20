@@ -3,6 +3,7 @@
 ## Milestone 1 — Editor Foundation
 - [x] Mobile-first dark interface
 - [x] Interactive 3D viewport
+- [x] Perspective, front, side and top camera presets with focus-selected-object control
 - [x] Create primitive objects
 - [x] Select objects and inspect scene
 - [x] Edit transforms and base color
