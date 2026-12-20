@@ -27,7 +27,8 @@
 - [x] Custom editable mesh rendering, topology validation on project import and GLB export
 - [x] Vertex/edge/face selection modes with touch-friendly multi-vertex selection, axis translation and edge subdivision
 - [x] Quad edge-loop cut through connected faces with UV interpolation and undo history
-- [ ] Multi-face operations and non-destructive modifier stack
+- [x] Multi-face selection with batch extrude, inset and bevel for non-adjacent faces
+- [ ] Non-destructive modifier stack
 - [x] Base PBR controls for roughness and metalness, plus Matte/Metal/Plastic/Rubber presets
 - [ ] Reusable material library, texture slots, UV editing and texture painting
 - [ ] Import GLB/glTF
