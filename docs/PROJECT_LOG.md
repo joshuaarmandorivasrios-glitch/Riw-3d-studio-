@@ -71,3 +71,9 @@
 - Hardened the editable mesh validator so malformed project data is rejected as a validation result rather than causing unsafe property access.
 - Validation now checks required arrays, non-empty mesh structure, vertex coordinates, edge indices/duplicates, face loops, UVs, material indices, missing face edges and unused/stale edges.
 - Added regression tests for malformed and empty mesh documents and stale edges. Automated CI and Android testing are still pending; this work is not marked as fully validated.
+
+
+## 2026-12-20 — CI runner investigation
+- Inspected the latest GitHub Actions workflow-run and job records after repeated failures. The failed jobs report an empty `steps` array, `runner_id: 0`, and no runner name; the job log download endpoint returns a missing-blob response and no diagnostic artifact is published.
+- This indicates the current runs are failing before a usable runner/step log is available, so the failure cannot be attributed to TypeScript, Vitest or Vite from the available evidence.
+- Do not treat the project as validated. Keep local/device checks pending until GitHub provisions a runner and exposes step results, or the project can be tested from the user's Termux checkout at the agreed phase boundary.
