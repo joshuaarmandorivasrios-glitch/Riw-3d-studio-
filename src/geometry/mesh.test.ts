@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest'
+import { createBoxMesh, extrudeFace, insetFace, rebuildEdges, triangulateMesh, validateMeshData } from './mesh'
+
+describe('RIW editable mesh kernel', () => {
+  it('creates a valid closed box with eight vertices, twelve edges and six faces', () => {
+    const mesh = createBoxMesh()
+    expect(mesh.vertices).toHaveLength(8)
+    expect(mesh.edges).toHaveLength(12)
+    expect(mesh.faces).toHaveLength(6)
+    expect(validateMeshData(mesh)).toEqual({ valid: true, errors: [] })
+  })
+
+  it('extrudes a face into a cap and four side quads without mutating the source', () => {
+    const source = createBoxMesh()
+    const result = extrudeFace(source, 0, 0.75)
+    expect(source.vertices).toHaveLength(8)
+    expect(source.faces).toHaveLength(6)
+    expect(result.vertices).toHaveLength(12)
+    expect(result.faces).toHaveLength(9)
+    expect(result.edges).toEqual(rebuildEdges(result.faces))
+    expect(validateMeshData(result).valid).toBe(true)
+  })
+
+  it('insets a face and preserves valid manifold-style face loops', () => {
+    const result = insetFace(createBoxMesh(), 2, 0.2)
+    expect(result.vertices).toHaveLength(12)
+    expect(result.faces).toHaveLength(9)
+    expect(validateMeshData(result).valid).toBe(true)
+  })
+
+  it('rejects invalid face indices and unsafe operation parameters', () => {
+    const mesh = createBoxMesh()
+    expect(() => extrudeFace(mesh, 99, 1)).toThrow('Face index is out of range')
+    expect(() => extrudeFace(mesh, 0, 0)).toThrow('Extrusion distance')
+    expect(() => insetFace(mesh, 0, 0.5)).toThrow('Inset amount')
+  })
+
+  it('triangulates polygon faces and retains one UV pair per output vertex', () => {
+    const result = triangulateMesh(createBoxMesh())
+    expect(result.positions).toHaveLength(36 * 3)
+    expect(result.uvs).toHaveLength(36 * 2)
+    expect(result.faceIds).toHaveLength(36)
+  })
+
+  it('reports invalid topology instead of silently accepting missing vertices', () => {
+    const mesh = createBoxMesh()
+    mesh.faces[0].vertices[0] = 999
+    expect(validateMeshData(mesh).valid).toBe(false)
+  })
+})
