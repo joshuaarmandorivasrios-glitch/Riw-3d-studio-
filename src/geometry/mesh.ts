@@ -184,3 +184,66 @@ export function extrudeFace(mesh: MeshData, faceIndex: number, distance: number)
   if (!validation.valid) throw new Error(`Extrusion produced invalid topology: ${validation.errors.join('; ')}`)
   return result
 }
+
+/**
+ * Inset one polygon face. A new inner loop is created and connected to the
+ * original boundary with quads. The source mesh remains unchanged.
+ */
+export function insetFace(mesh: MeshData, faceIndex: number, amount: number): MeshData {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot inset invalid mesh: ${validation.errors.join('; ')}`)
+  if (!Number.isInteger(faceIndex) || faceIndex < 0 || faceIndex >= mesh.faces.length) throw new Error('Face index is out of range')
+  if (!Number.isFinite(amount) || amount <= 0 || amount >= 0.49) throw new Error('Inset amount must be greater than zero and less than 0.49')
+  const source = mesh.faces[faceIndex]
+  const points = source.vertices.map(index => mesh.vertices[index])
+  const center: Vec3 = [0, 0, 0]
+  for (const point of points) {
+    center[0] += point[0] / points.length
+    center[1] += point[1] / points.length
+    center[2] += point[2] / points.length
+  }
+  const vertices = mesh.vertices.map(point => [...point] as Vec3)
+  const innerIndices = points.map(point => {
+    vertices.push([
+      point[0] + (center[0] - point[0]) * amount,
+      point[1] + (center[1] - point[1]) * amount,
+      point[2] + (center[2] - point[2]) * amount,
+    ])
+    return vertices.length - 1
+  })
+  const faces = mesh.faces.filter((_, index) => index !== faceIndex).map(face => ({
+    vertices: [...face.vertices], uvs: face.uvs.map(uv => [...uv] as Vec2), materialIndex: face.materialIndex,
+  }))
+  faces.push({ vertices: innerIndices, uvs: source.uvs.map(uv => [...uv] as Vec2), materialIndex: source.materialIndex })
+  for (let i = 0; i < source.vertices.length; i += 1) {
+    const next = (i + 1) % source.vertices.length
+    faces.push({
+      vertices: [source.vertices[i], source.vertices[next], innerIndices[next], innerIndices[i]],
+      uvs: [[0, 0], [1, 0], [1, 1], [0, 1]],
+      materialIndex: source.materialIndex,
+    })
+  }
+  const result: MeshData = { name: mesh.name, vertices, edges: rebuildEdges(faces), faces }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) throw new Error(`Inset produced invalid topology: ${resultValidation.errors.join('; ')}`)
+  return result
+}
+
+/** Convert editable polygon loops into a non-indexed Three.js-friendly buffer payload. */
+export function triangulateMesh(mesh: MeshData): { positions: number[]; uvs: number[]; faceIds: number[] } {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot triangulate invalid mesh: ${validation.errors.join('; ')}`)
+  const positions: number[] = []
+  const uvs: number[] = []
+  const faceIds: number[] = []
+  mesh.faces.forEach((face, faceIndex) => {
+    for (let corner = 1; corner < face.vertices.length - 1; corner += 1) {
+      for (const index of [0, corner, corner + 1]) {
+        positions.push(...mesh.vertices[face.vertices[index]])
+        uvs.push(...face.uvs[index])
+        faceIds.push(faceIndex)
+      }
+    }
+  })
+  return { positions, uvs, faceIds }
+}
