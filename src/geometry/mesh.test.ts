@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bevelFace, bevelFaces, createBoxMesh, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, rebuildEdges, splitEdge, triangulateMesh, validateMeshData } from './mesh'
+import { bevelFace, bevelFaces, createBoxMesh, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, rebuildEdges, splitEdge, splitEdges, triangulateMesh, validateMeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
   it('creates a valid closed box with eight vertices, twelve edges and six faces', () => {
@@ -75,6 +75,23 @@ describe('RIW editable mesh kernel', () => {
     expect(() => splitEdge(mesh, 99)).toThrow('Edge index is out of range')
   })
 
+
+
+  it('subdivides multiple original edges by stable endpoint identity', () => {
+    const source = createBoxMesh()
+    const result = splitEdges(source, [0, 1])
+    expect(source.vertices).toHaveLength(8)
+    expect(result.vertices).toHaveLength(10)
+    expect(result.edges).toEqual(rebuildEdges(result.faces))
+    expect(validateMeshData(result).valid).toBe(true)
+  })
+
+  it('rejects empty, duplicate and invalid multi-edge selections', () => {
+    const mesh = createBoxMesh()
+    expect(() => splitEdges(mesh, [])).toThrow('Edge selection is empty')
+    expect(() => splitEdges(mesh, [0, 0])).toThrow('duplicate')
+    expect(() => splitEdges(mesh, [0, 99])).toThrow('out-of-range')
+  })
 
   it('cuts a closed quad edge loop into four validated faces without mutating the source', () => {
     const source = createBoxMesh()
