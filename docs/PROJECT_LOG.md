@@ -254,3 +254,10 @@
 - Added Android-sized browser coverage for direct primitive conversion, Mirror axis selection and seam merge toggling.
 - Successful validation run: `50694517179` on commit `a9f3fdd19d4a3b4325c6914d9e0de70fc7773890`; TypeScript validation, geometry tests, production build and all Android-sized browser tests passed.
 - This closes the implementation slice; the next slice can focus on modifier workflow polish and stack behavior before the dedicated validation pass.
+
+
+## 2026-12-20 — Modifier stack workflow (implementation part 2)
+- Added explicit up/down controls to reorder modifiers in the active object's non-destructive stack; boundary controls are disabled and moves preserve the source stack until committed through scene history.
+- Added a pure immutable stack-reorder helper with unit coverage for order changes, boundaries, missing IDs and source immutability.
+- Hardened both mesh and instance evaluators against duplicate modifier IDs before evaluating untrusted project data.
+- Existing Array, Mirror and Bevel evaluation and GLB export paths remain in place; dedicated end-to-end validation and real Android checks are still required in part 3.
