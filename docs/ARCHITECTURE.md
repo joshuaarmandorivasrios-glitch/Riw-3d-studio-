@@ -87,3 +87,11 @@ Keep the editor usable on mid-range Android: cap device pixel ratio, use instanc
 - The Outliner groups items by collection and allows moving the active object to a newly named collection; the inspector can assign an existing collection.
 - Collection names and memberships are part of the RIW project JSON and are checked during import.
 - Current implementation is flat; nested collection trees and batch operations are deferred.
+
+
+## Non-destructive modifier evaluation
+- Object modifiers are stored separately from source mesh topology and evaluated deterministically at render/export time.
+- The initial `Array` modifier expands local-space offsets along X, Y or Z, with bounded count and offset values.
+- Multiple Array operations compose in stack order; the evaluator caps output at 2,000 instances to protect mobile performance.
+- Viewport copies remain part of the same scene object. GLB export bakes the evaluated instances into separate mesh nodes.
+- The modifier stack currently contains Array only; additional geometric modifiers will be introduced with dedicated kernel tests.
