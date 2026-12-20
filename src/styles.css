@@ -36,3 +36,6 @@
 @media(max-width:700px){.material-controls{padding:10px}.material-presets button{padding:9px 2px}}
 
 .vertex-move-controls{display:flex;gap:4px;flex-wrap:wrap;width:100%}.vertex-move-controls button{flex:1;min-width:36px}
+
+.view-presets{display:flex;gap:3px;align-items:center}.view-presets button{border:1px solid #303a33;background:#1a211c;color:#9aa69c;border-radius:6px;padding:5px 7px;font:9px 'DM Mono'}.view-presets button.active{background:#2e3d2d;border-color:#9cc86e;color:#d7f3b5}.focus-view-btn{width:auto;padding:0 8px;font-size:9px}
+@media(max-width:700px){.viewport-tools{gap:4px}.view-presets button{padding:5px 5px;font-size:8px}.live-pill{display:none}.focus-view-btn{width:auto;height:28px}}
