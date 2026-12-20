@@ -23,3 +23,8 @@ Sculta is evaluated as an optional geometry/export engine adapter, not assumed t
 
 ## Performance
 Keep the editor usable on mid-range Android: cap device pixel ratio, use instancing and LOD for large scenes, lazy-load heavy panels, and provide a WebGL fallback where WebGPU is unavailable.
+## Blender-inspired engineering references
+- Study Blender's `Mesh` and `BMesh` separation: compact array-oriented mesh storage for evaluation/rendering, plus a topology-editing representation for local vertex/edge/face operations.
+- Keep RIW's editor tools separate from the geometry kernel. UI actions should call typed, reversible geometry commands rather than mutate renderer objects as the source of truth.
+- Study Blender's dependency graph as a model for invalidation and ordered evaluation of modifiers, constraints and generated assets.
+- Treat Blender source as GPL-licensed reference material. Prefer independently implemented behavior and compatible third-party libraries unless a deliberate GPL distribution strategy is approved. Track provenance and licenses for any copied code.
