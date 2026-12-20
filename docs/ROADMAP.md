@@ -26,7 +26,8 @@
 - [x] Add pure geometry-kernel operations for moving vertex selections and subdividing shared edges with UV interpolation
 - [x] Custom editable mesh rendering, topology validation on project import and GLB export
 - [x] Vertex/edge/face selection modes with basic vertex translation and edge subdivision
-- [ ] Loop cut, multi-face operations and non-destructive modifier stack
+- [x] Quad edge-loop cut through connected faces with UV interpolation and undo history
+- [ ] Multi-face operations and non-destructive modifier stack
 - [x] Base PBR controls for roughness and metalness, plus Matte/Metal/Plastic/Rubber presets
 - [ ] Reusable material library, texture slots, UV editing and texture painting
 - [ ] Import GLB/glTF
@@ -61,7 +62,7 @@
 - [x] Connect custom mesh data to the viewport, project format, undo stack and GLB export
 - [x] Add face picking, extrusion, inset and bevel controls to the editor UI
 - [x] Add inset and bevel commands
-- [ ] Add loop cut command
+- [x] Add loop cut command
 - [ ] Add modifier stack with deterministic evaluation and non-destructive source mesh
 - [ ] Study dependency-graph invalidation for efficient modifier updates
 
