@@ -1,27 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import { createBoxMesh } from './mesh'
-import { evaluateMeshModifiers, evaluateModifierOffsets, mirrorMesh, type ArrayModifier, type MirrorModifier } from './modifiers'
+import {
+  evaluateMeshModifiers,
+  evaluateModifierOffsets,
+  mirrorMesh,
+  type ArrayModifier,
+  type MirrorModifier,
+} from './modifiers'
 
 const array = (overrides: Partial<ArrayModifier> = {}): ArrayModifier => ({
   id: 'array-1', type: 'array', enabled: true, count: 3, axis: 'x', offset: 2, ...overrides,
-  it('mirrors editable topology without mutating the source mesh', () => {
-    const source = createBoxMesh(1, 1, 1, 'Half mesh')
-    const mirrored = mirrorMesh(source, mirror())
-    expect(source.vertices).toHaveLength(8)
-    expect(mirrored.vertices).toHaveLength(16)
-    expect(mirrored.faces).toHaveLength(12)
-    expect(() => evaluateMeshModifiers(source, [mirror()])).not.toThrow()
-    expect(evaluateMeshModifiers(source, [mirror()]).faces).toHaveLength(12)
-  })
-
-  it('keeps disabled Mirror modifiers non-destructive and validates merge settings', () => {
-    const source = createBoxMesh()
-    expect(evaluateMeshModifiers(source, [mirror({ enabled: false })])).toBe(source)
-    expect(() => mirrorMesh(source, mirror({ mergeDistance: 2 }))).toThrow('between 0 and 1')
-  })
 })
 
-const mirror = (overrides: Partial<MirrorModifier> = {}): MirrorModifier => ({ id: 'mirror-1', type: 'mirror', enabled: true, axis: 'x', merge: true, mergeDistance: .001, ...overrides })
+const mirror = (overrides: Partial<MirrorModifier> = {}): MirrorModifier => ({
+  id: 'mirror-1', type: 'mirror', enabled: true, axis: 'x', merge: true, mergeDistance: .001, ...overrides,
+})
 
 describe('non-destructive modifier evaluation', () => {
   it('creates the requested array instances along the chosen local axis', () => {
@@ -45,5 +38,21 @@ describe('non-destructive modifier evaluation', () => {
     expect(() => evaluateModifierOffsets([array({ offset: Number.NaN })])).toThrow('finite')
     expect(() => evaluateModifierOffsets([array({ enabled: false, count: 0 })])).toThrow('integer from 1 to 100')
     expect(() => evaluateModifierOffsets([array({ count: 100 }), array({ id: 'second', count: 100 })])).toThrow('2000')
+  })
+
+  it('mirrors editable topology without mutating the source mesh', () => {
+    const source = createBoxMesh(1, 1, 1, 'Half mesh')
+    const mirrored = mirrorMesh(source, mirror())
+    expect(source.vertices).toHaveLength(8)
+    expect(mirrored.vertices).toHaveLength(16)
+    expect(mirrored.faces).toHaveLength(12)
+    expect(() => evaluateMeshModifiers(source, [mirror()])).not.toThrow()
+    expect(evaluateMeshModifiers(source, [mirror()]).faces).toHaveLength(12)
+  })
+
+  it('keeps disabled Mirror modifiers non-destructive and validates merge settings', () => {
+    const source = createBoxMesh()
+    expect(evaluateMeshModifiers(source, [mirror({ enabled: false })])).toBe(source)
+    expect(() => mirrorMesh(source, mirror({ mergeDistance: 2 }))).toThrow('between 0 and 1')
   })
 })
