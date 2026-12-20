@@ -261,3 +261,10 @@
 - Added a pure immutable stack-reorder helper with unit coverage for order changes, boundaries, missing IDs and source immutability.
 - Hardened both mesh and instance evaluators against duplicate modifier IDs before evaluating untrusted project data.
 - Existing Array, Mirror and Bevel evaluation and GLB export paths remain in place; dedicated end-to-end validation and real Android checks are still required in part 3.
+
+
+## 2026-12-20 — Modifier validation pass (implementation part 3)
+- Reviewed the first pull-request CI run: TypeScript, all 35 unit tests and the production build passed; one browser test failed because its locator selected the hidden desktop modifier panel instead of the visible Android panel.
+- Corrected the browser test to scope assertions to the visible mobile panel and expanded it to verify modifier reordering plus Undo/Redo restoration.
+- Added an Android-sized GLB export/import round-trip test for evaluated Mirror geometry.
+- The corrected full CI run is pending. Physical Android device checks remain separate from browser emulation and must be performed before declaring the entire phase fully verified.
