@@ -1,0 +1,20 @@
+name: RIW runner availability probe
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  runner-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Confirm hosted runner startup
+        run: |
+          echo "Hosted runner started successfully."
+          echo "Runner OS: $RUNNER_OS"
+          echo "Node: $(node --version)"
