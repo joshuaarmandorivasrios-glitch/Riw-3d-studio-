@@ -28,3 +28,11 @@
 - Added mobile-accessible gizmo mode controls.
 - Removed an accidental duplicate Duplicate Object button found during source inspection.
 - Not yet build-tested. Drei TransformControls behavior and mobile touch interaction still require device verification.
+
+
+## 2026-12-20 — Image reference foundation
+- Added image-reference planes to the scene from local PNG, JPEG, WEBP and GIF files (2 MB per image guard for browser storage safety).
+- Reference planes preserve the source image aspect ratio, can be selected and transformed with the existing gizmo, and are included in versioned RIW project JSON and GLB export.
+- Added import validation for embedded reference image data and a mobile-friendly Create-sheet entry point.
+- This is the first reference-image layer only; multi-view boards, reference alignment tools, model-image matching and AI-assisted reconstruction remain planned.
+- Build/typecheck and Android runtime checks are still pending; this feature is not marked tested.
