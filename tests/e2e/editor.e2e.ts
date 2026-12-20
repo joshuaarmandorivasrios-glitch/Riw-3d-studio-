@@ -30,6 +30,11 @@ test('mesh editing controls remain reachable in the Android-sized layout', async
   await expect(page.getByRole('button', { name: 'Z+' })).toBeVisible()
   await page.getByRole('button', { name: 'Edge' }).click()
   await expect(page.getByText('Tap an edge to select it').last()).toBeVisible()
+  await page.getByRole('button', { name: 'Face' }).click()
+  await expect(page.getByText('Tap faces to select · Tap again to remove').last()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Extrude' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Inset' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Bevel' })).toBeVisible()
 })
 
 test('exports a binary GLB model from the Android-sized editor', async ({ page }) => {
