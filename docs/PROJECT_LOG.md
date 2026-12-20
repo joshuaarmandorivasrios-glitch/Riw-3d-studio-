@@ -140,4 +140,4 @@
 - Added a shared selection-state helper with unit tests for replace, add, remove and invalid indices.
 - Replaced the single-vertex +Y-only action with six axis movement controls (±X, ±Y, ±Z), moving all selected vertices by 0.25 local units per action.
 - All edits continue through immutable mesh operations and the scene undo history.
-- Successful validation run: `50674344006` passed TypeScript, geometry/editor unit tests, production build and all 3 Android-sized browser tests after the multi-selection changes. Axis movement controls are included in the next validation run.
+- Successful validation run: `50674344006` passed TypeScript, geometry/editor unit tests, production build and all 3 Android-sized browser tests after the multi-selection changes. Successful validation run: `50674527655` passed TypeScript, all 18 unit tests, production build and all 3 Android-sized browser smoke tests, including visibility of the six axis movement controls.
