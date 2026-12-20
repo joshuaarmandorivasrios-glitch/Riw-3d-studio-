@@ -133,3 +133,11 @@
 - Added a viewport canvas visibility and size assertion.
 - Successful validation run: `50673987453` passed TypeScript, all 15 geometry tests, production build and all 3 Android-sized touch/browser tests.
 - This remains browser-level touch emulation; final physical-device checks are still pending.
+
+
+## 2026-12-20 — Multi-vertex selection and axis movement
+- Added additive vertex selection: tap additional vertices to add them, tap a selected vertex again to remove it; Shift+tap also toggles selection on desktop.
+- Added a shared selection-state helper with unit tests for replace, add, remove and invalid indices.
+- Replaced the single-vertex +Y-only action with six axis movement controls (±X, ±Y, ±Z), moving all selected vertices by 0.25 local units per action.
+- All edits continue through immutable mesh operations and the scene undo history.
+- Successful validation run: `50674344006` passed TypeScript, geometry/editor unit tests, production build and all 3 Android-sized browser tests after the multi-selection changes. Axis movement controls are included in the next validation run.
