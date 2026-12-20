@@ -157,3 +157,10 @@
 - Adjacent selected edges can be subdivided together; each shared face loop receives all relevant midpoint vertices and interpolated UVs.
 - Loop Cut remains available only when exactly one edge is selected, preventing ambiguous overlapping loop paths.
 - Geometry tests cover batch subdivision, stable endpoint resolution, source immutability and invalid selections. Browser tests cover the mobile multi-edge controls.
+
+
+## 2026-12-20 — Multi-edge editing validation
+- Completed touch/Shift-toggle multi-edge selection, batch subdivision by stable endpoint identity and wider viewport line targets.
+- Loop Cut remains intentionally limited to one selected edge; multi-edge subdivision supports adjacent selected edges.
+- Successful validation run: `50675321075` passed TypeScript, all 23 unit tests, production build and all 3 Android-sized browser smoke tests.
+- The browser suite verifies that multi-edge selection controls are reachable in the Android-sized layout. Actual phone touch feel and camera/gizmo behavior still require hands-on device testing.
