@@ -21,6 +21,7 @@
 - [x] Face extrusion, inset and bevel operations connected to the editor and undo history
 - [x] Correct raycast triangle-to-polygon mapping for face selection in non-indexed viewport geometry
 - [x] Harden imported mesh validation against malformed structures, empty meshes, stale/unused edges and invalid UV/index data
+- [x] Add pure geometry-kernel operations for moving vertex selections and subdividing shared edges with UV interpolation
 - [x] Custom editable mesh rendering, topology validation on project import and GLB export
 - [ ] Loop cut, edge/vertex selection, multi-face operations and non-destructive modifier stack
 - [x] Base PBR controls for roughness and metalness, plus Matte/Metal/Plastic/Rubber presets
