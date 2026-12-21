@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getBoundaryEdgeSelection, getEdgeLoopSelection, getEdgeRingSelection, getFaceNeighbors, getNonManifoldEdgeSelection, growFaceSelection, selectConnectedFaces, shrinkFaceSelection, toggleIndexSelection } from './selection'
+import { getBoundaryEdgeSelection, getEdgeLoopSelection, getEdgeRingSelection, getFaceNeighbors, getNonManifoldEdgeSelection, getSharpEdgeSelection, growFaceSelection, selectConnectedFaces, shrinkFaceSelection, toggleIndexSelection } from './selection'
 import type { MeshData } from '../geometry/mesh'
 
 describe('mesh selection state', () => {
@@ -146,4 +146,13 @@ describe('topology edge filters', () => {
     expect(getNonManifoldEdgeSelection(quadStripMesh)).toEqual([])
     expect(getBoundaryEdgeSelection({ ...quadStripMesh, faces: [] })).toEqual([])
   })
+})
+
+
+describe('sharp edge selection by dihedral angle', () => {
+ const folded: MeshData = { name:'folded', vertices:[[0,0,0],[1,0,0],[0,1,0],[0,0,1]], edges:[[0,1],[1,2],[2,0],[0,3],[3,1]], faces:[{vertices:[0,1,2],uvs:[[0,0],[1,0],[0,1]],materialIndex:0},{vertices:[1,0,3],uvs:[[0,0],[1,0],[0,1]],materialIndex:0}] }
+ it('selects a folded shared edge above the angle threshold',()=>{expect(getSharpEdgeSelection(folded,30)).toEqual([0]);expect(getSharpEdgeSelection(folded,100)).toEqual([])})
+ it('does not select coplanar edges or boundary edges',()=>{expect(getSharpEdgeSelection(quadStripMesh,1)).toEqual([]);expect(getSharpEdgeSelection(folded,0)).toEqual([0])})
+ it('rejects thresholds outside 0–180 degrees',()=>{expect(()=>getSharpEdgeSelection(folded,-1)).toThrow('between 0 and 180');expect(()=>getSharpEdgeSelection(folded,181)).toThrow('between 0 and 180');expect(()=>getSharpEdgeSelection(folded,Number.NaN)).toThrow('between 0 and 180')})
+ it('excludes non-manifold edges',()=>{const mesh:MeshData={name:'three-face',vertices:[[0,0,0],[1,0,0],[0,1,0],[0,-1,0],[0,0,1]],edges:[[0,1],[1,2],[2,0],[0,3],[3,1],[1,4],[4,0]],faces:[{vertices:[0,1,2],uvs:[[0,0],[1,0],[0,1]],materialIndex:0},{vertices:[1,0,3],uvs:[[0,0],[1,0],[0,1]],materialIndex:0},{vertices:[0,1,4],uvs:[[0,0],[1,0],[0,1]],materialIndex:0}]};expect(getSharpEdgeSelection(mesh,1)).not.toContain(0)})
 })
