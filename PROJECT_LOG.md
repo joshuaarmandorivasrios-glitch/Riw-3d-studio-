@@ -582,3 +582,13 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Added geometry tests for trailing and leading loose vertices, remapping, UV/material preservation, no-op copies, invalid input and topology validation; added Android-layout E2E coverage for the control.
 - Fixed the mobile E2E selector to match the **Face** mode button exactly, avoiding a substring collision with **Triangulate selected faces**.
 - Awaiting GitHub Actions validation on the final branch head; no physical-device test is claimed.
+
+
+## Work session — 2026-12-21 · Concave polygon ear-clipping triangulation
+
+- Replaced fan-only polygon triangulation with dominant-plane projection and ear clipping, preserving source corner order and therefore face winding.
+- Both the selected-face edit operation and the viewport's non-indexed geometry builder now use the same triangulation kernel, so concave faces render and edit consistently.
+- Face-corner UVs and material assignments are copied from the exact source corners used by each generated triangle.
+- Degenerate and polygons that cannot be safely ear-clipped (including self-intersecting outlines) are rejected rather than silently producing overlapping triangles.
+- Added a concave pentagon regression test checking triangle count, signed covered area, UV corner counts, material preservation, viewport face IDs, topology and source immutability.
+- GitHub Actions validation is pending for the latest branch head; no physical-device test is claimed.
