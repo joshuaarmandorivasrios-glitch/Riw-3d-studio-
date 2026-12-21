@@ -408,3 +408,45 @@ export function getSharpEdgeSelection(mesh: MeshData, angleDegrees = 30): number
     return dot<threshold-1e-10?[index]:[]
   })
 }
+
+
+/** Select the complete edge-connected vertex component reachable from seed vertices. */
+export function getConnectedVertexSelection(mesh: MeshData, seedVertexIndices: readonly number[]): number[] {
+  const seeds=[...new Set(seedVertexIndices.filter(index=>Number.isInteger(index)&&index>=0&&index<mesh.vertices.length))]
+  if(!seeds.length)return []
+  const neighbors=mesh.vertices.map(()=>new Set<number>())
+  for(const [a,b] of mesh.edges){
+    if(!Number.isInteger(a)||!Number.isInteger(b)||a<0||b<0||a>=neighbors.length||b>=neighbors.length||a===b)continue
+    neighbors[a].add(b);neighbors[b].add(a)
+  }
+  const visited=new Set(seeds),queue=[...seeds]
+  for(let cursor=0;cursor<queue.length;cursor+=1){
+    for(const neighbor of neighbors[queue[cursor]]){
+      if(visited.has(neighbor))continue
+      visited.add(neighbor);queue.push(neighbor)
+    }
+  }
+  return [...visited].sort((a,b)=>a-b)
+}
+
+/** Select the complete edge component reachable through shared endpoints. */
+export function getConnectedEdgeSelection(mesh: MeshData, seedEdgeIndices: readonly number[]): number[] {
+  const seeds=[...new Set(seedEdgeIndices.filter(index=>Number.isInteger(index)&&index>=0&&index<mesh.edges.length))]
+  if(!seeds.length)return []
+  const incident=mesh.vertices.map(()=>new Set<number>())
+  mesh.edges.forEach(([a,b],index)=>{
+    if(!Number.isInteger(a)||!Number.isInteger(b)||a<0||b<0||a>=incident.length||b>=incident.length||a===b)return
+    incident[a].add(index);incident[b].add(index)
+  })
+  const visited=new Set(seeds),queue=[...seeds]
+  for(let cursor=0;cursor<queue.length;cursor+=1){
+    const [a,b]=mesh.edges[queue[cursor]]
+    for(const vertex of [a,b]){
+      for(const neighbor of incident[vertex]??[]){
+        if(visited.has(neighbor))continue
+        visited.add(neighbor);queue.push(neighbor)
+      }
+    }
+  }
+  return [...visited].sort((a,b)=>a-b)
+}
