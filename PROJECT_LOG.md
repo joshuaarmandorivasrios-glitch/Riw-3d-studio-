@@ -743,3 +743,15 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Renamed the AO removal assertion to reflect the actual channel and retained the check that the normal map remains while AO data is removed.
 - Fix commit: `f1d5615c78fcd3697b66561f5d60e58ee489cd46`.
 - A fresh Actions run for the latest branch head is pending. AO/UV2 is not yet marked fully validated.
+
+
+## 2026-12-21 — GLB AO test correction and UV seam foundation
+
+- GitHub Actions run `50880386149` passed TypeScript validation, all 124 unit tests and the production build; 25/26 Android-sized browser tests passed.
+- The single E2E failure was in the new GLB assertion: the test imported AO into Material 2 but never assigned that slot to any face. The exporter correctly omitted the unused material slot. Updated the scenario to export AO from Material 1, which is used by the cube's face groups; this tests real exported content rather than expecting unused materials to be serialized.
+- Added optional `MeshData.seams` metadata for undirected UV seam edges, with validation that seam pairs reference real mesh edges and do not duplicate.
+- Added immutable `setEdgeSeams` and `preserveEdgeSeams` geometry helpers. The scene mutation pipeline keeps seam flags when edges survive topology edits and drops flags for edges that no longer exist. Explicit empty seam arrays allow users to clear markings.
+- Added mobile Edge-mode **Mark seam** and **Clear seam** controls, a seam count, and amber viewport highlighting. Seam metadata is stored with the native RIW project; GLB does not have a standard editable seam attribute, so seam markings are not claimed to round-trip through GLB.
+- Added geometry tests for marking, clearing, validation, immutability and preservation of surviving seams, plus Android UI visibility/disabled-state coverage.
+- Commits: `8c42d6953d84c9b5d6ef3d522cc0020e1493e0ad` (GLB E2E slot correction), `eab89741e4f62c8021dd7a321617539a4e2ef41c`, `cf5935de5dc318d0ce5e869c71c586f046f07613`, `cfee095561029c4f2f1b4e41ca71663a7246130d`, `91e71b59f9e0faf73410539b7d9d2e173d3dd7fa`, `b1f5527e6297de26809365fa471d347f29f3af01`, `d4300820681e998dce3f1585d0081e7cc2f42097`.
+- The current branch head requires a fresh complete Actions run before UV seams and the corrected AO/UV2 export assertion are marked validated. No physical Android-device test is claimed.
