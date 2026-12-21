@@ -357,6 +357,12 @@ export function getBoundaryEdgeSelection(mesh: MeshData): number[] {
   return mesh.edges.flatMap(([a, b], index) => faceUseCount.get(edgeKey(a, b)) === 1 ? [index] : [])
 }
 
+/** Select mesh edges currently marked as UV seams. */
+export function getSeamEdgeSelection(mesh: MeshData): number[] {
+  const seams = new Set((mesh.seams ?? []).map(([a, b]) => edgeKey(a, b)))
+  return mesh.edges.flatMap(([a, b], index) => seams.has(edgeKey(a, b)) ? [index] : [])
+}
+
 /** Select edges shared by more than two faces (non-manifold topology). */
 export function getNonManifoldEdgeSelection(mesh: MeshData): number[] {
   const faceUseCount = new Map<string, number>()
