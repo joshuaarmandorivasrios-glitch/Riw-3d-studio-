@@ -367,3 +367,13 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Validation is pending for the final feature-branch head; no CI pass or physical Android test is claimed.
 - Next: connect the weld operation to the edit-mode controls with undo/history, then add dissolve/fill/bridge operations and topology diagnostics.
 - ChatGPT MCP connection remains deferred while the editor's modeling capabilities are expanded.
+
+ 
+## Work session — 2026-12-21 · Catmull–Clark Subdivision Surface
+- Continued on `feat/riw-ai-agent-foundation`; `main` and PR #15 remain untouched.
+- Added Catmull–Clark subdivision evaluation with shared edge/face points, smooth interior vertex rules and boundary crease preservation.
+- UVs remain face-corner data and interpolate per face to preserve seams.
+- Added non-destructive Subdivision modifier with levels 1–3, a 100,000-face safety ceiling and editor controls.
+- Added tests for cube topology counts, multi-level evaluation, UV data, non-destructive source preservation and unsafe levels.
+- Validation is pending on the resulting commit; no passing CI or Android test is claimed yet.
+- Next: edge loop/ring selection, Dissolve, Fill and Bridge, followed by Boolean and sculpt foundations.
