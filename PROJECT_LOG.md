@@ -822,3 +822,13 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Updated the UV packing test to compare the full UV coordinate; shelf packing can legitimately place separate islands on different rows while sharing the same U coordinate.
 - Increased the sculpt stroke test brush radius so the stroke actually reaches vertices on the box fixture; the earlier radius was smaller than the nearest vertex distance and correctly produced no geometry change.
 - Both failures were test expectation/fixture issues; geometry implementation was not changed by this correction. Awaiting fresh GitHub Actions validation.
+
+
+## 2026-12-21 — Separate selected faces into independent objects
+
+- Added a validated immutable geometry operation that splits a selected polygon region into two compact meshes: the original remainder and a new separated part.
+- Both outputs rebuild edge topology and compact vertex indices, preserving face winding, per-corner UVs, material-slot indices and only the UV seam metadata that remains valid in each partition.
+- Added the mobile Face-mode **Separate selected faces** action. It creates a new scene object with the original transform and material slots, keeps the unselected geometry in the source object, and selects the new part.
+- The operation refuses empty, duplicate, out-of-range and whole-mesh selections so it cannot silently delete the source object. Both output meshes are validated before the scene is changed; the scene update is one undoable history step.
+- Added geometry regression coverage for compact topology, UV/material preservation, seam remapping, immutability and invalid selections, plus Android-sized browser coverage for the visible/disabled action state.
+- GitHub Actions validation is required for this batch before calling the feature complete. No physical Android-device test is claimed.
