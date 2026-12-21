@@ -100,11 +100,18 @@ describe('RIW editable mesh kernel', () => {
     const replacement: [number,number][] = [[0.1,0.2],[0.9,0.2],[0.9,0.8],[0.1,0.8]]
     const edited = setFaceUVs(source, 0, replacement)
     const buffers = triangulateMesh(edited)
-    expect(buffers.positions).toHaveLength(18)
-    expect(buffers.uvs).toEqual([
+    const expectedUvs = edited.faces.flatMap(face => {
+      const values: number[] = []
+      for (let corner = 1; corner < face.vertices.length - 1; corner += 1) {
+        for (const index of [0, corner, corner + 1]) values.push(...face.uvs[index])
+      }
+      return values
+    })
+    expect(buffers.positions).toHaveLength(108)
+    expect(buffers.uvs).toEqual(expectedUvs)
+    expect(buffers.uvs.slice(0, 12)).toEqual([
       ...replacement[0], ...replacement[1], ...replacement[2],
       ...replacement[0], ...replacement[2], ...replacement[3],
-      ...edited.faces.slice(1).flatMap(face => face.uvs.flatMap(uv => uv)),
     ])
     expect(buffers.faceIds.slice(0, 6)).toEqual([0,0,0,0,0,0])
   })
