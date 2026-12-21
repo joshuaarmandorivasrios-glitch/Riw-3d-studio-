@@ -37,13 +37,15 @@ The first milestone is intentionally read-only. It does not create, modify, dele
 
 ## Connecting a remote MCP client
 
-The MCP endpoint is local-only by default. To connect a remote client such as ChatGPT, expose port 8787 through a trusted HTTPS tunnel from the same Android device, then configure the remote MCP URL as:
+The MCP endpoint is local-only by default. To connect a remote client such as ChatGPT, expose the service through a trusted HTTPS tunnel from the same Android device, then configure the remote MCP URL as:
 
 ```
 https://YOUR-TUNNEL-HOST/mcp
 ```
 
 Configure Bearer authentication with the exact value of `RIW_MCP_TOKEN`. Never commit the token, paste it into repository files, or expose the endpoint without authentication. Do not change `RIW_MCP_HOST` to `0.0.0.0` for public access.
+
+**Critical tunnel rule:** route only the exact `/mcp` path (and only the HTTP methods required by the MCP Streamable HTTP transport) to port 8787. Reject every other path at the tunnel/proxy layer. In particular, never publish `/bridge` (the editor WebSocket) or `/health`; those are local-device endpoints. Do not use a generic `cloudflared tunnel --url http://localhost:8787` public route unless a front proxy restricts paths first. The editor-to-server WebSocket must remain on `127.0.0.1` on the Android device.
 
 A tunnel and ChatGPT connector still need to be configured separately; adding this server does not automatically attach it to a ChatGPT conversation.
 
