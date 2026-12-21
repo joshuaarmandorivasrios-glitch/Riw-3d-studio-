@@ -115,6 +115,12 @@ describe('RIW 3D Studio MCP HTTP service', () => {
     expect(result.tools?.map(tool => tool.name)).toEqual([
       'riw3d_connection_status',
       'riw3d_scene_inspect',
+      'riw3d_object_create',
+      'riw3d_object_rename',
+      'riw3d_object_transform',
+      'riw3d_object_visibility',
+      'riw3d_object_duplicate',
+      'riw3d_object_delete',
     ])
   })
 
@@ -147,6 +153,52 @@ describe('RIW 3D Studio MCP HTTP service', () => {
       expect(result.isError).not.toBe(true)
       expect(result.content?.[0]?.text).toContain('"app":"RIW 3D Studio"')
       expect(result.content?.[0]?.text).toContain('"objects":2')
+    } finally {
+      socket.close()
+    }
+  })
+
+  it('requires explicit confirmation before exposing object deletion', async () => {
+    const response = await postMcp(baseUrl, {
+      jsonrpc: '2.0',
+      id: 4,
+      method: 'tools/call',
+      params: { name: 'riw3d_object_delete', arguments: { objectId: 'cube-1' } },
+    })
+    expect(response.status).toBe(200)
+    const payload = parseRpcResponse(await response.text())
+    const result = payload.result as { isError?: boolean }
+    expect(result.isError).toBe(true)
+  })
+
+  it('forwards validated object creation to the editor bridge', async () => {
+    const socket = new WebSocket('ws://127.0.0.1:' + port + '/bridge')
+    await new Promise<void>((resolve, reject) => {
+      socket.once('open', resolve)
+      socket.once('error', reject)
+    })
+    socket.on('message', raw => {
+      const message = JSON.parse(raw.toString()) as { type?: string; id?: string; method?: string; params?: { kind?: string } }
+      if (message.type === 'request' && message.method === 'scene.create' && message.id) {
+        socket.send(JSON.stringify({
+          type: 'response',
+          id: message.id,
+          result: { success: true, object: { id: 'sphere-1', kind: message.params?.kind } },
+        }))
+      }
+    })
+    try {
+      const response = await postMcp(baseUrl, {
+        jsonrpc: '2.0',
+        id: 5,
+        method: 'tools/call',
+        params: { name: 'riw3d_object_create', arguments: { kind: 'sphere' } },
+      })
+      expect(response.status).toBe(200)
+      const payload = parseRpcResponse(await response.text())
+      const result = payload.result as { content?: Array<{ text?: string }>; isError?: boolean }
+      expect(result.isError).not.toBe(true)
+      expect(result.content?.[0]?.text).toContain('"kind":"sphere"')
     } finally {
       socket.close()
     }
