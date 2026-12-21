@@ -434,3 +434,14 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Added separate **Select edge loop** and **Select edge ring** controls in edge edit mode.
 - Validation pending on this consolidated commit; no CI pass or physical Android test is claimed.
 - Next: implement safe Dissolve operations, followed by Fill and Bridge topology tools.
+
+
+## Work session — 2026-12-21 · Selected boundary-loop Fill
+
+- Added a topology-safe **Fill boundary loop** operation for Edge edit mode.
+- The operation accepts only one explicitly selected, closed loop of boundary edges; it rejects interior edges, open/multiple/intersecting loops, duplicate selections and mixed materials.
+- The new polygon follows the boundary's opposite winding, receives planar projected UVs, preserves the original mesh data and is revalidated before use.
+- Added geometry tests using an annular quad mesh to verify a hole fill, UV generation, source immutability and invalid-selection rejection.
+- Integrated the operation into the edge-selection panel. The button is disabled until at least three edges are selected; failures are shown without applying geometry.
+- Validation is pending for the consolidated feature branch head. No CI or physical Android result is claimed yet.
+- Next: implement a separate Bridge operation for two compatible boundary loops, then investigate Dissolve with strict UV/material/topology preservation.
