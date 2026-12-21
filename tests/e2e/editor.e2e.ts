@@ -175,7 +175,7 @@ test('mesh editing controls remain reachable in the Android-sized layout', async
   expect(normalRemoved).toBe(true)
   await expect(page.getByRole('slider', { name: 'UV island margin' })).toBeVisible()
   await page.getByRole('slider', { name: 'UV island margin' }).press('ArrowRight')
-  await expect(page.locator('.uv-margin-control').getByText('3.0%')).toBeVisible()
+  await expect(page.locator('.uv-margin-control').getByText('3.0%').first()).toBeVisible()
   await expect(page.getByText('Select one or more faces to edit their UV islands').last()).toBeVisible()
 })
 
