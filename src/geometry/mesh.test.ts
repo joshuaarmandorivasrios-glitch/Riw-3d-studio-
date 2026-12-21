@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, mergeVertices, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, rebuildEdges, splitEdge, splitEdges, setFaceUVs, triangulateMesh, validateMeshData, type MeshData } from './mesh'
+import { bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, mergeVertices, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, rebuildEdges, splitEdge, splitEdges, setFaceUVs, triangulateMesh, validateMeshData, type MeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
   it('creates a valid closed box with eight vertices, twelve edges and six faces', () => {
@@ -496,5 +496,63 @@ describe('recalculate closed mesh normals outward', () => {
     const flat = createBoxMesh()
     flat.vertices.forEach(vertex => { vertex[2] = 0 })
     expect(() => recalculateClosedMeshNormals(flat)).toThrow('zero-volume')
+  })
+})
+
+
+describe('mesh topology diagnostics', () => {
+  it('reports a clean closed box without mutating it', () => {
+    const mesh = createBoxMesh()
+    const original = structuredClone(mesh)
+    expect(inspectMeshDiagnostics(mesh)).toEqual({
+      boundaryEdges: 0,
+      nonManifoldEdges: 0,
+      looseVertices: 0,
+      degenerateFaces: 0,
+    })
+    expect(mesh).toEqual(original)
+  })
+
+  it('counts boundary edges and loose vertices on an open mesh', () => {
+    const mesh: MeshData = {
+      name: 'Open quad with loose vertex',
+      vertices: [[0,0,0],[1,0,0],[1,1,0],[0,1,0],[2,2,2]],
+      edges: [],
+      faces: [{ vertices: [0,1,2,3], uvs: [[0,0],[1,0],[1,1],[0,1]], materialIndex: 0 }],
+    }
+    mesh.edges = rebuildEdges(mesh.faces)
+    expect(inspectMeshDiagnostics(mesh)).toEqual({
+      boundaryEdges: 4,
+      nonManifoldEdges: 0,
+      looseVertices: 1,
+      degenerateFaces: 0,
+    })
+  })
+
+  it('reports non-manifold edges and zero-area faces', () => {
+    const mesh: MeshData = {
+      name: 'Non-manifold and flat faces',
+      vertices: [[0,0,0],[1,0,0],[0,1,0],[0,-1,0],[0,0,0]],
+      edges: [],
+      faces: [
+        { vertices: [0,1,2], uvs: [[0,0],[1,0],[0,1]], materialIndex: 0 },
+        { vertices: [1,0,3], uvs: [[0,0],[1,0],[0,1]], materialIndex: 0 },
+        { vertices: [0,1,4], uvs: [[0,0],[1,0],[0,1]], materialIndex: 0 },
+        { vertices: [0,1,0], uvs: [[0,0],[1,0],[0,1]], materialIndex: 0 },
+      ],
+    }
+    mesh.edges = rebuildEdges(mesh.faces)
+    expect(inspectMeshDiagnostics(mesh)).toEqual({
+      boundaryEdges: 6,
+      nonManifoldEdges: 1,
+      looseVertices: 0,
+      degenerateFaces: 1,
+    })
+  })
+
+  it('rejects invalid mesh data rather than hiding validation failures', () => {
+    const mesh = createBoxMesh()
+    mesh.faces[0].uvs.pop()
+    expect(() => inspectMeshDiagnostics(mesh)).toThrow('invalid mesh')
   })
 })
