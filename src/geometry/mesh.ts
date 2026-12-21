@@ -2085,7 +2085,7 @@ export function packUvIslands(mesh: MeshData, faceIndices: number[] = mesh.faces
     const place=placements.get(island.index)!
     for(const faceIndex of island.faces)faces[faceIndex].uvs=mesh.faces[faceIndex].uvs.map(([u,v])=>{
       const x=u-island.minU,y=v-island.minV
-      return place.rotated?[place.x+y*low,1-(place.y+(island.maxU-u)*low)]:[place.x+x*low,1-(place.y+y*low)]
+      return (place.rotated?[place.x+y*low,1-(place.y+(island.maxU-u)*low)]:[place.x+x*low,1-(place.y+y*low)]) as Vec2
     })
   })
   const result={...mesh,faces}
