@@ -220,6 +220,21 @@ export function getEdgeLoopSelection(mesh: MeshData, seedEdgeIndices: readonly n
 }
 
 
+/** Select vertices by the number of unique incident mesh edges (topological valence). */
+export function getVertexValenceSelection(mesh: MeshData, minimum: number, maximum = minimum): number[] {
+  if (!Number.isInteger(minimum) || !Number.isInteger(maximum) || minimum < 0 || maximum < minimum) {
+    throw new RangeError('Vertex valence range must be non-negative integers with maximum >= minimum')
+  }
+  const neighbors = mesh.vertices.map(() => new Set<number>())
+  mesh.edges.forEach(([a, b]) => {
+    if (Number.isInteger(a) && Number.isInteger(b) && a >= 0 && b >= 0 && a < neighbors.length && b < neighbors.length && a !== b) {
+      neighbors[a].add(b)
+      neighbors[b].add(a)
+    }
+  })
+  return neighbors.flatMap((adjacent, index) => adjacent.size >= minimum && adjacent.size <= maximum ? [index] : [])
+}
+
 /** Select vertices that are not referenced by any face (including wire-only vertices). */
 export function getLooseVertexSelection(mesh: MeshData): number[] {
   const usedByFace = new Set<number>()
