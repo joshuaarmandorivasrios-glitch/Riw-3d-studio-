@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, setEdgeSeams, preserveEdgeSeams, unwrapSeamIslands, getUvIslandFaceGroups, inspectUvOverlaps, packUvIslands, projectCurvedUVs, sculptMesh, validateMeshData, type MeshData } from './mesh'
+import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, setEdgeSeams, preserveEdgeSeams, unwrapSeamIslands, getUvIslandFaceGroups, inspectUvOverlaps, packUvIslands, projectCurvedUVs, sculptMesh, sculptMeshStroke, validateMeshData, type MeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
   it('creates separate packed UV islands at marked seams and shares UVs across uncut edges', () => {
@@ -973,6 +973,20 @@ describe('sculpt brush kernel', () => {
     expect(JSON.stringify(mesh.vertices)).toBe(before)
     expect(sculpted.vertices.some((point,index)=>point.some((value,axis)=>Math.abs(value-mesh.vertices[index][axis])>1e-8))).toBe(true)
     expect(validateMeshData(sculpted).valid).toBe(true)
+  })
+  it('interpolates a continuous stroke and keeps the source immutable', () => {
+    const mesh=createBoxMesh(2,2,2,'stroke')
+    const before=JSON.stringify(mesh.vertices)
+    const result=sculptMeshStroke(mesh,[[-0.5,0,0],[0.5,0,0]],0.9,0.45,'draw')
+    expect(JSON.stringify(mesh.vertices)).toBe(before)
+    expect(result.vertices).not.toEqual(mesh.vertices)
+    expect(validateMeshData(result).valid).toBe(true)
+  })
+  it('rejects empty, excessive and over-sampled stroke input', () => {
+    const mesh=createBoxMesh(1,1,1,'stroke safety')
+    expect(()=>sculptMeshStroke(mesh,[],1,0.5)).toThrow('1–128')
+    expect(()=>sculptMeshStroke(mesh,Array.from({length:129},()=>[0,0,0] as [number,number,number]),1,0.5)).toThrow('1–128')
+    expect(()=>sculptMeshStroke(mesh,[[0,0,0],[1000,0,0]],0.1,0.5)).toThrow('512-sample')
   })
   it('supports inflate and smooth brushes and rejects unsafe parameters', () => {
     const mesh=createBoxMesh('sculpt')
