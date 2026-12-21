@@ -183,6 +183,14 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Added an explicit tunnel security requirement: only route `/mcp` through HTTPS; block `/bridge` and `/health` at the tunnel/proxy layer. The browser bridge must remain loopback-only on the Android device.
 - This is a documentation/security guard, not proof that a tunnel has been configured. Remote connection remains pending.
 
+## Work session — 2026-12-21 · Vertex and edge selection grow/shrink
+
+- Added one-ring Grow and boundary-ring Shrink operations for vertex and edge selections in `src/editor/selection.ts`.
+- Vertex traversal uses valid mesh edges; edge traversal expands through shared endpoints. Shrink retains only elements whose full local adjacency is selected, while isolated vertices are preserved.
+- Invalid seeds and malformed edge references are ignored safely. Added geometry tests for regular grids, isolated vertices, mixed selections and malformed topology.
+- Added touch-friendly Grow/Shrink actions to Vertex and Edge edit modes. These actions only update selection; they do not mutate geometry or create unnecessary undo states.
+- Validation: awaiting GitHub Actions on the updated branch head. No physical Android test is claimed.
+
 ## Work session — 2026-12-21 · CI and MCP verification
 
 - Reviewed the latest GitHub Actions failure on run #50727538135. TypeScript validation, all 41 geometry unit tests and the production build passed; 21 of 22 Android-sized Playwright tests passed.
