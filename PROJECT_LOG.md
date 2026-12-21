@@ -632,3 +632,12 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Added geometry tests for multi-face translation, rotation, scaling, preservation of unselected faces, immutability and invalid input rejection.
 - This is a first interactive transform panel: pointer-drag island selection, packing optimization, seam-aware island grouping and freeform gizmo transforms remain future work.
 - GitHub Actions validation is pending for the consolidated branch head; no physical Android-device test is claimed.
+
+
+## Work session — 2026-12-21 · Direct UV island selection and touch dragging
+
+- Reworked the UV preview to display all mesh face islands, with selected islands highlighted and individually keyboard-focusable.
+- Added tap selection, Shift+tap multi-selection, and pointer/touch dragging to translate selected UV islands directly in the preview. Drag offsets are converted from the responsive SVG viewport into UV-space units.
+- UV changes still pass through `transformFaceUVs` and the existing `applyScene` history pipeline; unselected faces remain untouched and undo/redo stays available.
+- Kept the existing precise nudge, rotate and scale controls as accessible alternatives. Added touch-action handling to avoid browser scrolling while manipulating islands.
+- GitHub Actions validation is pending for this branch head. This is direct selection and translation; rectangle/lasso selection, live drag preview and island packing optimization remain future work. No physical Android-device test is claimed.
