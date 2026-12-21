@@ -2,6 +2,24 @@ import { describe, expect, it } from 'vitest'
 import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, validateMeshData, type MeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
+  it('generates a separate bounded UV2 atlas tile for every triangle for AO maps', () => {
+    const buffers = triangulateMesh(createBoxMesh())
+    expect(buffers.uv2s).toHaveLength(buffers.positions.length / 3 * 2)
+    expect(buffers.uv2s.every(value => value >= 0 && value <= 1)).toBe(true)
+    const grid = Math.ceil(Math.sqrt(buffers.faceIds.length / 3))
+    const tiles = new Set<string>()
+    for (let triangle = 0; triangle < buffers.faceIds.length / 3; triangle++) {
+      const values = [0, 1, 2].map(corner => [buffers.uv2s[(triangle * 3 + corner) * 2], buffers.uv2s[(triangle * 3 + corner) * 2 + 1]])
+      const columns = values.map(([u]) => Math.min(grid - 1, Math.floor(u * grid)))
+      const rows = values.map(([, v]) => Math.min(grid - 1, Math.floor(v * grid)))
+      expect(new Set(columns).size).toBe(1)
+      expect(new Set(rows).size).toBe(1)
+      const tile = columns[0] + ':' + rows[0]
+      expect(tiles.has(tile)).toBe(false)
+      tiles.add(tile)
+    }
+    expect(tiles.size).toBe(buffers.faceIds.length / 3)
+  })
   it('assigns a material slot to selected faces while preserving other face data', () => {
     const source = createBoxMesh()
     const original = structuredClone(source)
