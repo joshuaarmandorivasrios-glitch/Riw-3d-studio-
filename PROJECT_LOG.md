@@ -305,3 +305,11 @@ A roadmap item is complete only when its implementation exists, automated checks
 - This proves the server-to-browser round trip in GitHub's automated browser environment. It does not prove operation on the user's physical Android/Termux device or remote ChatGPT access over HTTPS.
 - PR #15 remains draft and unmerged; `main` is unchanged.
 - Next phase: verify Termux-compatible startup instructions, token generation, local bind and browser/editor URL; then perform the live Android test with the user. Only after local validation, configure a secure HTTPS tunnel that exposes `/mcp` only, and establish the ChatGPT MCP connector.
+
+
+### Termux local validation preparation
+
+- Added README instructions for starting the MCP server and browser editor in two Termux sessions, generating a 256-bit random token with Node's crypto API, and opening the editor locally on loopback.
+- The instructions explicitly keep the MCP service on 127.0.0.1, warn against sharing the bearer token, and prohibit exposing /bridge or /health through a future tunnel.
+- The documented commands are preparation only; they have not been executed on the user's physical Android device. The exact local repository path is intentionally left as a placeholder for the user's checkout.
+- Next: wait for CI on the documentation update, then guide the user through the two-session Termux launch and verify AI LINKED. Remote HTTPS access and ChatGPT connector handshake remain pending.
