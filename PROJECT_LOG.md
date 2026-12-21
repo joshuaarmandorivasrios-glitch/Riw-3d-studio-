@@ -182,3 +182,13 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Reviewed the full MCP server and local browser bridge after CI surfaced the missing WebSocket types.
 - Added an explicit tunnel security requirement: only route `/mcp` through HTTPS; block `/bridge` and `/health` at the tunnel/proxy layer. The browser bridge must remain loopback-only on the Android device.
 - This is a documentation/security guard, not proof that a tunnel has been configured. Remote connection remains pending.
+
+## Work session — 2026-12-21 · CI and MCP verification
+
+- Reviewed the latest GitHub Actions failure on run #50727538135. TypeScript validation, all 41 geometry unit tests and the production build passed; 21 of 22 Android-sized Playwright tests passed.
+- Corrected the curved-sphere optimization E2E expectation. The safe optimizer can merge coplanar triangle pairs into polygon faces while preserving the triangulated triangle count; the previous test incorrectly expected no optimization. The updated test checks that polygon-face count decreases and triangle count stays unchanged.
+- Added `server/mcp-server.test.ts` with integration coverage for Bearer-token rejection, malformed JSON handling, MCP initialization/tool discovery, and editor WebSocket connect/disconnect status.
+- Added the MCP integration test to `tsconfig.node.json` so server-side tests are typechecked with the server.
+- Current validation must confirm the revised sphere test and MCP integration suite before this milestone is considered stable.
+- Branch remains `feat/mcp-connection-foundation`; draft PR #15 remains unmerged. `main` has not been modified.
+- No live Android/Termux run, remote tunnel, or ChatGPT MCP connector handshake has been performed yet. Those steps still require the local server to be started on the user's device and a secure HTTPS route to be configured.
