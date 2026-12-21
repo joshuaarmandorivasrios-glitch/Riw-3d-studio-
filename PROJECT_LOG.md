@@ -241,3 +241,14 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Added MCP schema tests for invalid roughness and incomplete UV corner data.
 - These additions are awaiting a dedicated CI run; no pass is claimed yet.
 - Next: validate this slice, then expand material slots/texture assets only after inspecting the current material data model and persistence/export behavior.
+
+
+### CI milestone — material and UV editing passed
+
+- GitHub Actions run #50733573008 completed with conclusion **success** for the material + UV correction at the feature-branch head.
+- All relevant steps passed: dependency installation, Chromium setup, TypeScript validation, geometry tests, production build and Android-sized browser smoke tests.
+- The initial failure was a stale MCP tool-inventory expectation in the test suite; the expected inventory was updated to include `riw3d_material_set` and `riw3d_mesh_set_face_uvs`. The rerun passed.
+- Material controls set base color, roughness and metalness; UV commands set per-corner coordinates on a polygon. Both use the editor's scene update/history path.
+- CI verifies typechecking, tests, build and browser smoke behavior. It does not yet prove texture sampling from edited UVs in the live viewport, physical Android performance, Termux startup, remote tunneling or a ChatGPT MCP handshake.
+- Draft PR #15 remains open and unmerged; `main` remains untouched.
+- Next slice: inspect the existing project persistence/export and history APIs, then expose safe MCP save/export and undo/redo operations with tests. Verify UV-to-renderer behavior separately before claiming end-to-end UV texturing.
