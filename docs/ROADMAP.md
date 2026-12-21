@@ -73,7 +73,8 @@
 - [x] Add loop cut command
 - [x] Add deterministic non-destructive Array modifier with local-axis offsets, enable/disable, count and offset controls
 - [x] Add non-destructive Mirror modifier with X/Y/Z reflection, optional seam merge and merge-distance controls
-- [ ] Expand the modifier stack with Bevel and subdivision while preserving source mesh
+- [x] Non-destructive Bevel and Catmull–Clark Subdivision modifiers with bounded levels, editable source mesh, viewport/GLB evaluation, and per-corner UV interpolation
+- [x] Preserve marked UV seam metadata through Mirror and multi-level Catmull–Clark Subdivision
 - [ ] Study dependency-graph invalidation for efficient modifier updates
 
 
