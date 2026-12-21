@@ -572,3 +572,13 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Added tests for mixed selected/unselected faces, UV/material preservation, triangle no-op, invalid/duplicate/empty selections and topology validation.
 - Added **Triangulate selected faces** to Face edit mode.
 - Uses the editor's existing fan triangulation convention; concave polygon triangulation will need a dedicated robust ear-clipping implementation before claiming general concave support.
+
+
+## Work session — 2026-12-21 · Safe loose-vertex cleanup
+
+- Added `removeLooseVertices` to the geometry kernel. It removes only vertices unused by face loops, remaps all surviving face indices, rebuilds edges and validates the result.
+- Preserves face-corner UVs, material assignments, face order and source immutability. Returns the removed source indices and safely returns a copy when there is nothing to remove.
+- Added **Remove loose vertices** to Vertex edit mode. The operation uses the normal scene-apply/history path and clears stale element selections after the topology changes.
+- Added geometry tests for trailing and leading loose vertices, remapping, UV/material preservation, no-op copies, invalid input and topology validation; added Android-layout E2E coverage for the control.
+- Fixed the mobile E2E selector to match the **Face** mode button exactly, avoiding a substring collision with **Triangulate selected faces**.
+- Awaiting GitHub Actions validation on the final branch head; no physical-device test is claimed.
