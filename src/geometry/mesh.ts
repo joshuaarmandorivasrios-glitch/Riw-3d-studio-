@@ -514,6 +514,13 @@ export function slideEdgeLoop(mesh: MeshData, edgeIndices: number[], amount: num
       if (edgeIndex >= 0) incidentFaces[edgeIndex].push(faceIndex)
     }
   })
+  for (const face of mesh.faces) {
+    const selectedOnFace = face.vertices.reduce((count, vertex, corner) => {
+      const next = face.vertices[(corner + 1) % face.vertices.length]
+      return count + (mesh.edges.some(([a, b], index) => selected.has(index) && ((a === vertex && b === next) || (a === next && b === vertex))) ? 1 : 0)
+    }, 0)
+    if (selectedOnFace > 1) throw new Error('Edge slide chain must cross each quad strip face through a single selected edge')
+  }
   const proposals = new Map<number, Vec3[]>()
   for (const item of ordered) {
     const faces = incidentFaces[item.edge]
@@ -528,8 +535,8 @@ export function slideEdgeLoop(mesh: MeshData, edgeIndices: number[], amount: num
     const corner = chosenFace.vertices.findIndex((vertex, index) => vertex === item.from && chosenFace.vertices[(index + 1) % 4] === item.to)
     const reverseCorner = chosenFace.vertices.findIndex((vertex, index) => vertex === item.to && chosenFace.vertices[(index + 1) % 4] === item.from)
     const face = chosenFace
-    const fromTarget = amount > 0 ? face.vertices[(corner + 3) % 4] : face.vertices[(reverseCorner + 2) % 4]
-    const toTarget = amount > 0 ? face.vertices[(corner + 2) % 4] : face.vertices[(reverseCorner + 3) % 4]
+    const fromTarget = amount > 0 ? face.vertices[(corner + 3) % 4] : face.vertices[(reverseCorner + 3) % 4]
+    const toTarget = amount > 0 ? face.vertices[(corner + 2) % 4] : face.vertices[(reverseCorner + 2) % 4]
     if (fromTarget === undefined || toTarget === undefined) throw new Error('Edge slide encountered an ambiguous quad correspondence')
     proposals.set(item.from, [...(proposals.get(item.from) ?? []), mesh.vertices[fromTarget]])
     proposals.set(item.to, [...(proposals.get(item.to) ?? []), mesh.vertices[toTarget]])
