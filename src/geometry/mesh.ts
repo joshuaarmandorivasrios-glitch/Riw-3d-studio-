@@ -21,6 +21,27 @@ export type MeshValidation = {
   errors: string[]
 }
 
+/** Assign one existing material slot to selected faces without mutating the source mesh. */
+export function assignFaceMaterial(mesh: MeshData, faceIndices: number[], materialIndex: number): MeshData {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot assign materials on invalid mesh: ${validation.errors.join('; ')}`)
+  if (!Array.isArray(faceIndices) || faceIndices.length === 0) throw new Error('Select at least one face to assign a material')
+  if (new Set(faceIndices).size !== faceIndices.length || faceIndices.some(index => !Number.isInteger(index) || index < 0 || index >= mesh.faces.length)) {
+    throw new Error('Face selection contains duplicate or out-of-range indices')
+  }
+  if (!Number.isInteger(materialIndex) || materialIndex < 0 || materialIndex > 31) throw new Error('Material slot index must be between 0 and 31')
+  const faces = mesh.faces.map((face, index) => ({
+    ...face,
+    vertices: [...face.vertices],
+    uvs: face.uvs.map(([u, v]) => [u, v] as Vec2),
+    materialIndex: faceIndices.includes(index) ? materialIndex : face.materialIndex,
+  }))
+  const result = { ...mesh, faces }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) throw new Error(`Material assignment produced invalid mesh data: ${resultValidation.errors.join('; ')}`)
+  return result
+}
+
 const edgeKey = (a: number, b: number) => a < b ? `${a}:${b}` : `${b}:${a}`
 
 /** Rebuild unique undirected edges from the face loops. */
