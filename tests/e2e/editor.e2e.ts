@@ -359,7 +359,7 @@ test('shows a non-destructive optimization plan for a selected heavy object', as
 })
 
 
-test('safe optimization leaves a curved sphere unchanged when no compatible planar reduction exists', async ({ page }) => {
+test('safe optimization preserves curved sphere triangle count while reducing compatible polygon faces', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Create' }).tap()
   await page.getByRole('button', { name: /Sphere/ }).click()
@@ -367,8 +367,16 @@ test('safe optimization leaves a curved sphere unchanged when no compatible plan
   const panel = page.locator('.performance-panel')
   await panel.locator('.complexity-row').first().tap()
   await panel.locator('.optimization-apply').tap()
-  await expect(page.getByText('No safe geometry reduction found')).toBeVisible()
-  await expect(panel.getByText('OPTIMIZATION PLAN · PREVIEW')).toBeVisible()
+  const report = page.locator('.optimization-report')
+  await expect(report.getByText('LAST OPTIMIZATION REPORT')).toBeVisible()
+  const faceCounts = await report.locator('span').filter({ hasText: /^Polygon faces/ }).innerText()
+  const triangleCounts = await report.locator('span').filter({ hasText: /^Triangulated triangles/ }).innerText()
+  const parseCounts = (value: string) => (value.match(/\\d[\\d,]*/g) ?? []).map(count => Number(count.replace(/,/g, '')))
+  const [facesBefore, facesAfter] = parseCounts(faceCounts)
+  const [trianglesBefore, trianglesAfter] = parseCounts(triangleCounts)
+  expect(facesAfter).toBeLessThan(facesBefore)
+  expect(trianglesAfter).toBe(trianglesBefore)
+  await expect(report.locator('span').filter({ hasText: /^Triangle reduction/ })).toContainText('0%')
 })
 
 
