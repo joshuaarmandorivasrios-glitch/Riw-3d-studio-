@@ -140,3 +140,81 @@ export function getEdgeRingSelection(mesh: MeshData, seedEdgeIndices: readonly n
 
   return [...selected].sort((a, b) => a - b)
 }
+
+
+/**
+ * Select a connected edge loop through regular quad vertices.
+ * At each vertex, the face fan must form an unambiguous four-edge cycle;
+ * poles, boundaries, non-quad faces and non-manifold fans stop traversal.
+ */
+export function getEdgeLoopSelection(mesh: MeshData, seedEdgeIndices: readonly number[]): number[] {
+  const edgeIndexByKey = new Map<string, number>()
+  const incidentEdges = mesh.vertices.map(() => new Set<number>())
+  mesh.edges.forEach(([a, b], index) => {
+    edgeIndexByKey.set(edgeKey(a, b), index)
+    incidentEdges[a]?.add(index)
+    incidentEdges[b]?.add(index)
+  })
+
+  const faceFanLinks = mesh.vertices.map(() => new Map<number, Set<number>>())
+  const invalidFans = new Set<number>()
+  mesh.faces.forEach(face => {
+    if (face.vertices.length !== 4) {
+      face.vertices.forEach(vertex => invalidFans.add(vertex))
+      return
+    }
+    face.vertices.forEach((vertex, corner) => {
+      const previous = face.vertices[(corner + 3) % 4]
+      const next = face.vertices[(corner + 1) % 4]
+      const links = faceFanLinks[vertex]
+      if (!links) return
+      const previousLinks = links.get(previous) ?? new Set<number>()
+      previousLinks.add(next)
+      links.set(previous, previousLinks)
+      const nextLinks = links.get(next) ?? new Set<number>()
+      nextLinks.add(previous)
+      links.set(next, nextLinks)
+    })
+  })
+
+  const oppositeEdgeAtVertex = (vertex: number, incoming: number): number | undefined => {
+    if (invalidFans.has(vertex) || incidentEdges[vertex]?.size !== 4) return undefined
+    const links = faceFanLinks[vertex]
+    if (!links || links.size !== 4 || [...links.values()].some(neighbors => neighbors.size !== 2)) return undefined
+    const ordered = [...links.keys()]
+    const start = ordered[0]
+    const cycle = [start]
+    let previous = -1
+    let current = start
+    while (cycle.length <= 4) {
+      const next = [...(links.get(current) ?? [])].find(candidate => candidate !== previous)
+      if (next === undefined) return undefined
+      if (next === start) break
+      if (cycle.includes(next)) return undefined
+      cycle.push(next)
+      previous = current
+      current = next
+    }
+    if (cycle.length !== 4) return undefined
+    const incomingIndex = cycle.indexOf(incoming)
+    if (incomingIndex < 0) return undefined
+    const opposite = cycle[(incomingIndex + 2) % 4]
+    return edgeIndexByKey.get(edgeKey(vertex, opposite))
+  }
+
+  const validSeeds = [...new Set(seedEdgeIndices.filter(index =>
+    Number.isInteger(index) && index >= 0 && index < mesh.edges.length,
+  ))]
+  const selected = new Set<number>(validSeeds)
+  const queue = [...validSeeds]
+  for (let cursor = 0; cursor < queue.length; cursor += 1) {
+    const [a, b] = mesh.edges[queue[cursor]]
+    for (const [vertex, incoming] of [[a, b], [b, a]] as const) {
+      const nextEdge = oppositeEdgeAtVertex(vertex, incoming)
+      if (nextEdge === undefined || selected.has(nextEdge)) continue
+      selected.add(nextEdge)
+      queue.push(nextEdge)
+    }
+  }
+  return [...selected].sort((a, b) => a - b)
+}
