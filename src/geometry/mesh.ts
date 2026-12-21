@@ -2147,6 +2147,26 @@ export function sculptMesh(mesh: MeshData, center: Vec3, radius: number, strengt
   return result
 }
 
+
+/** Apply one continuous sculpt stroke, interpolating samples to avoid gaps. */
+export function sculptMeshStroke(mesh: MeshData, centers: Vec3[], radius: number, strength: number, brush: SculptBrush='draw'): MeshData {
+  if(!Array.isArray(centers)||centers.length===0||centers.length>128||centers.some(point=>!Array.isArray(point)||point.length!==3||!point.every(Number.isFinite)))throw new Error('Sculpt stroke must contain 1–128 finite local-space points')
+  if(!Number.isFinite(radius)||radius<=0||!Number.isFinite(strength)||strength<0||strength>1)throw new Error('Sculpt stroke radius and strength are outside safe limits')
+  const spacing=Math.max(radius*0.35,1e-4)
+  const samples:Vec3[]=[centers[0]]
+  for(let index=1;index<centers.length;index++){
+    const from=centers[index-1],to=centers[index]
+    const distance=Math.hypot(to[0]-from[0],to[1]-from[1],to[2]-from[2])
+    const steps=Math.max(1,Math.ceil(distance/spacing))
+    if(samples.length+steps>512)throw new Error('Sculpt stroke exceeds the 512-sample safety limit')
+    for(let step=1;step<=steps;step++){
+      const t=step/steps
+      samples.push([from[0]+(to[0]-from[0])*t,from[1]+(to[1]-from[1])*t,from[2]+(to[2]-from[2])*t])
+    }
+  }
+  return samples.reduce((current,point)=>sculptMesh(current,point,radius,strength,brush),mesh)
+}
+
 export function transformFaceUVs(mesh: MeshData, faceIndices: number[], transform: UVTransform): MeshData {
   const validation = validateMeshData(mesh)
   if (!validation.valid) throw new Error(`Cannot transform UVs on invalid mesh: ${validation.errors.join('; ')}`)
