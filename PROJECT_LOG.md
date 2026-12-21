@@ -857,3 +857,13 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Added regression tests for nearby-vertex welding, UV/material retention, seam remapping, immutability, no-op behavior, invalid meshes and threshold safety.
 - Scope note: distance is measured in mesh-local units; the current UI uses a conservative fixed 0.001-unit threshold. A user-adjustable tolerance control and broader cleanup tools remain future work.
 - GitHub Actions validation is required for this latest head before the operation is marked fully verified. No physical Android-device test is claimed.
+
+
+## 2026-12-21 — Linked vertex and edge component selection
+
+- Added graph traversal for selecting all vertices reachable from selected vertex seeds through mesh edges. Wire-only components and isolated vertices are supported.
+- Added edge-component traversal through shared endpoints, allowing a selected edge to expand to the entire connected edge network.
+- Exposed **Select linked vertices** in Vertex mode and **Select linked edges** in Edge mode. Both require an existing seed selection and replace the current selection with the full reachable component.
+- Added tests for separate mesh components, multi-seed selection, isolated vertices, wire geometry, invalid seeds and malformed edge references.
+- These commands change selection only; they do not modify geometry and therefore do not create undo-history entries.
+- GitHub Actions validation is pending for this commit. No physical Android-device test is claimed.
