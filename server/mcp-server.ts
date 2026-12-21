@@ -122,6 +122,10 @@ function createMcpServer() {
     description: 'Move selected mesh vertices by a bounded XYZ delta.',
     inputSchema: z.object({ objectId, vertexIndices: indices, delta: vector }),
   }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('mesh.moveVertices', args)) }] }))
+  server.registerTool('riw3d_mesh_merge_by_distance', {
+    description: 'Weld mesh vertices within a bounded local-space distance using spatial hashing. Returns the number of vertices merged and validates the resulting topology.',
+    inputSchema: z.object({ objectId, distance: z.number().finite().positive().max(1).default(0.001) }),
+  }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('mesh.mergeByDistance', args)) }] }))
   server.registerTool('riw3d_mesh_subdivide_edges', {
     description: 'Subdivide selected mesh edges by inserting midpoints.',
     inputSchema: z.object({ objectId, edgeIndices: indices }),
