@@ -1,6 +1,6 @@
 # RIW 3D Studio · ChatGPT MCP bridge
 
-This branch introduces the first, read-only connection milestone between the editor and an MCP client.
+This branch introduces an authenticated MCP connection with scene inspection and a first controlled set of scene-editing commands.
 
 ## Architecture
 
@@ -28,12 +28,18 @@ npm run dev -- --host 0.0.0.0
 
 Open the editor in the browser on the same Android device. The header should show **AI LINKED** once the local WebSocket connects. If the MCP server is not running, the editor remains usable and shows **AI OFFLINE**.
 
-## Initial MCP tools
+## MCP tools
 
 - `riw3d_connection_status`: reports whether the editor's local bridge is connected.
 - `riw3d_scene_inspect`: reads object names, IDs, visibility, transforms, material base colors, topology counts, modifier summaries, selection and viewport counters.
+- `riw3d_object_create`: creates a supported primitive (`box`, `sphere`, `cylinder`, `cone`, `torus`, `plane`).
+- `riw3d_object_rename`: renames an existing object.
+- `riw3d_object_transform`: sets position, rotation and/or scale using finite, bounded 3D vectors.
+- `riw3d_object_visibility`: sets object visibility.
+- `riw3d_object_duplicate`: duplicates an existing object.
+- `riw3d_object_delete`: deletes an object only when the caller explicitly supplies `confirm=true`.
 
-The first milestone is intentionally read-only. It does not create, modify, delete, export or save scene objects.
+Scene changes are applied by the editor through its normal scene-history path, so they participate in undo/redo. The editor validates object IDs and parameters again rather than trusting the MCP client. Mesh-editing commands, export/save, and undo/redo MCP tools are not included yet.
 
 ## Connecting a remote MCP client
 
@@ -55,5 +61,5 @@ A tunnel and ChatGPT connector still need to be configured separately; adding th
 - Only one editor socket is active at a time; a newer connection replaces the previous one.
 - Inspection excludes embedded image data and other large binary resources.
 - Tool calls time out after eight seconds.
-- This milestone is read-only. Write tools must be added separately with explicit validation, undo/history integration and user-visible confirmation.
+- Write operations are limited to the six scene commands listed above. Delete requires explicit `confirm=true`; all operations are validated in both the MCP schema and editor command handler.
 - Keep the MCP server and editor open on the same device for the local bridge to work.
