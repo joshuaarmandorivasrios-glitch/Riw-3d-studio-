@@ -540,3 +540,6 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Added **Flip face normals** to Face edit mode; it uses the normal scene-apply/history path and retains the current face selection.
 - Added geometry tests for selected/unselected faces, UV correspondence, immutability, validation and invalid selections.
 - CI validation is pending; this operation flips selected faces only and does not attempt automatic whole-mesh outward-normal repair.
+
+
+- Android E2E locator repair: renamed the action to **Flip selected normals** so its accessible name does not collide with the separate **Face** mode button under Playwright's substring matching. Geometry tests, TypeScript and production build passed on the previous head; the mobile E2E suite is rerunning against this label correction.
