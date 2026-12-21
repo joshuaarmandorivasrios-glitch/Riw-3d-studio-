@@ -669,3 +669,11 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Added material slots to scene objects with mobile controls to create/select slots, edit slot color, and assign the active slot to selected faces.
 - Added per-face material groups to viewport geometry and GLB export so face assignments render and export as distinct PBR materials.
 - Added geometry tests for safe face assignment and Android-sized E2E coverage for creating/selecting material slots. Validation for the latest branch head is pending; texture image maps and node-based materials remain future work.
+
+
+## Work session — 2026-12-21 · Material-slot JSX repair
+
+- Corrected the missing JSX expression boundary around the selected material color control that blocked TypeScript validation.
+- Standardized the second mesh-rendering path to use Three.js `attachArray="material"`, matching the primary renderer and GLB material-group flow.
+- Reset the active material slot to slot 0 when switching scene objects, preventing a stale slot index from carrying across objects.
+- Commit: `56c7fc60214283d70c70c00b6d2738bc43af8f41`. GitHub Actions validation is running for this exact head; no physical Android-device validation is claimed.
