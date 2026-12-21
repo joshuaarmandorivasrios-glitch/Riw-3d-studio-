@@ -1,4 +1,15 @@
-# RIW 3D Studio — Project Log & Master Roadmap
+# RIW 3D Studio — Project Log
+
+## 2026-12-21 — Topology-aware Vertex Slide
+
+- Added an immutable `slideVertices(mesh, vertexIndices, amount)` geometry operation for selected valence-two vertices.
+- The slide direction is derived from the normalized incoming/outgoing edge-chain tangent. Signed movement is bounded to a fraction of the shorter incident edge length.
+- Ambiguous vertices (valence other than two, zero-length edges or opposing tangent directions), invalid selections and unsafe amounts are rejected instead of guessing a direction.
+- The operation changes only selected vertex coordinates; face loops, edge topology, face-corner UVs, material assignments and UV seam metadata are retained.
+- Added two touch-friendly Vertex-mode actions: **Vertex slide +0.1** and **Vertex slide −0.1**. Both commit through the existing scene history path, so undo/redo applies normally.
+- Added regression tests for forward/reverse/zero slide, immutable source data, topology and UV/material/seam preservation, invalid selections, ambiguous valence and unsafe parameters.
+- Scope note: this is a constrained edge-chain tangent slide foundation, not yet Blender's full interactive slide modal or edge-slide tool. Edge Slide and continuous numeric preview remain future work.
+- Latest source commit sequence: geometry `41381d0`, tests `d65ebc0` / `273cd5e`, editor UI `2db7791`. A fresh complete GitHub Actions run is required before marking this feature validated. No physical Android-device test is claimed.
 
 > This is the source of truth for project decisions, implementation progress, validation and pending work. Read this file and inspect the GitHub repository before starting each new work session.
 
