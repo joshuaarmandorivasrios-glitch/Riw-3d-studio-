@@ -264,3 +264,14 @@ A roadmap item is complete only when its implementation exists, automated checks
 - GitHub Actions run #50734587989 completed successfully on commit `49b3577141ae710122ab4e2284041739d6895567`: TypeScript validation, geometry tests, production build and Android-sized browser smoke tests all passed.
 - The CI run validates compilation, current test suites and a browser smoke path; it does not yet provide dedicated browser E2E coverage of MCP-triggered save/download/undo/redo. Local Android/Termux and remote ChatGPT connection remain unverified.
 - Next: add focused browser E2E coverage for MCP command dispatch and the save/export/history actions, then validate GLB UV preservation.
+
+
+### MCP browser E2E coverage added — awaiting CI
+
+- Added Playwright coverage that dispatches the same editor command event used by the local MCP WebSocket bridge.
+- New E2E verifies `project.save` writes the current two-object scene to `localStorage` and returns a save receipt.
+- New E2E verifies `project.export` triggers a real browser download with the returned native project filename.
+- New E2E verifies `history.undo` and `history.redo` change the live editor object count and return matching direction receipts.
+- These tests exercise the editor-side command handler and browser effects, but do not yet start the Node MCP server and WebSocket bridge together in a browser test.
+- GitHub Actions run #50737739314 was queued for commit `2e22efce81bb33ff65b6e495930696129571850e`; no result is claimed yet.
+- Next: fix any CI failure, then add an end-to-end test that boots the MCP server and connects the browser bridge, followed by local Termux validation.
