@@ -73,3 +73,10 @@
 .performance-panel strong{color:#e0eadf;font-variant-numeric:tabular-nums;text-align:right}
 .performance-panel small{grid-column:1/-1;margin-top:2px;color:#778579;font-size:8px}
 @media(max-width:700px){.performance-panel{left:10px;top:42px;min-width:180px;padding:10px;gap:7px 14px}}
+
+/* Mobile-friendly viewport quality presets */
+.quality-heading{grid-column:1/-1;margin-top:5px;padding-top:8px;border-top:1px solid #344037;color:#aab8ac;letter-spacing:.1em}
+.quality-options{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.quality-options button{min-width:0;padding:7px 5px;border:1px solid #39463c;border-radius:6px;background:#1b241d;color:#9aa99c;font:9px 'DM Mono';touch-action:manipulation}
+.quality-options button.active{border-color:#a8d77a;background:#293a27;color:#d5f5b1}
+.quality-options button:focus-visible{outline:2px solid #b9f36c;outline-offset:2px}
