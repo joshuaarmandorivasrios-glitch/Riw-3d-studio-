@@ -377,3 +377,12 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Added tests for cube topology counts, multi-level evaluation, UV data, non-destructive source preservation and unsafe levels.
 - GitHub Actions runs triggered by the per-file commits were cancelled by subsequent pushes. A final validation run is being triggered after the implementation batch; no passing CI or Android test is claimed until that run completes.
 - Next: edge loop/ring selection, Dissolve, Fill and Bridge, followed by Boolean and sculpt foundations.
+
+## Work session — 2026-12-21 · Guided Blender-style interface
+
+- Added a collapsible **Start modeling** guide to the desktop properties panel and Android tools panel.
+- The guide provides four actionable steps: create a primitive, enter mesh edit mode, switch to face selection and extrude a selected face. Actions are wired to the existing editor operations; unavailable steps remain disabled until their prerequisites exist.
+- Added concise viewport navigation tips and clearer workflow hierarchy, with larger touch targets and a two-column modifier launcher layout.
+- Preserved the existing dark workspace, viewport and mobile bottom navigation; this is an incremental UX pass rather than a full visual redesign.
+- Validation note: the prior Subdivision CI run #50812389081 was cancelled during dependency installation after later commits superseded it. A fresh CI run is required for the combined Subdivision + UX branch head. No passing test or Android-device result is claimed.
+- Next: continue the Blender-like modeling track with topology selection/operations, then improve the workspace with dedicated tool categories, clearer property sections and keyboard/touch shortcuts.
