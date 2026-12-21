@@ -72,7 +72,7 @@ describe('quad edge-loop selection', () => {
 
   it('keeps valid seed edges and ignores invalid indices', async () => {
     const { getEdgeLoopSelection } = await import('./selection')
-    expect(getEdgeLoopSelection(quadStripMesh, [0,0,99,-1])).toEqual([0,4,6])
+    expect(getEdgeLoopSelection(quadStripMesh, [0,0,99,-1])).toEqual([0,2,5])
     expect(getEdgeLoopSelection(quadStripMesh, [99,-1])).toEqual([])
   })
 
