@@ -658,3 +658,5 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Preserved per-face corner mapping, mesh topology, materials, unselected UVs, and source immutability. The operation validates the final mesh before returning it.
 - Expanded geometry tests to assert non-overlapping atlas bounds, UV range, gutter separation, immutability and valid topology for a six-face cube.
 - This is deterministic rectangle/shelf packing, not a global optimal MaxRects solver or seam-aware smart unwrap. GitHub Actions validation is pending for the latest branch head; no physical Android-device test is claimed.
+
+- Added a mobile-friendly UV island margin slider to the Face edit tools. The selected value is passed into the atlas packer, and an Android-sized E2E check verifies that the control is reachable and adjustable.
