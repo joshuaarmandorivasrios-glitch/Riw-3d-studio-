@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getBoundaryEdgeSelection, getBoundaryVertexSelection, getEdgeLoopSelection, getEdgeRingSelection, getFaceNeighbors, getLooseVertexSelection, getNonManifoldEdgeSelection, getNonManifoldVertexSelection, getSharpEdgeSelection, getSimilarFaceAreaSelection, getVertexValenceSelection, growFaceSelection, selectConnectedFaces, shrinkFaceSelection, toggleIndexSelection } from './selection'
+import { getBoundaryEdgeSelection, getBoundaryVertexSelection, getEdgeLoopSelection, getEdgeRingSelection, getFaceNeighbors, getLooseVertexSelection, getNonManifoldEdgeSelection, getNonManifoldVertexSelection, getSharpEdgeSelection, getSimilarFaceAreaSelection, getSimilarFaceMaterialSelection, getSimilarFaceNormalSelection, getVertexValenceSelection, growFaceSelection, selectConnectedFaces, shrinkFaceSelection, toggleIndexSelection } from './selection'
 import type { MeshData } from '../geometry/mesh'
 
 describe('mesh selection state', () => {
@@ -230,5 +230,35 @@ describe('similar face-area selection', () => {
     expect(getSimilarFaceAreaSelection(connectedMesh, [99, -1])).toEqual([])
     expect(() => getSimilarFaceAreaSelection(connectedMesh, [0], -0.1)).toThrow('between 0 (inclusive) and 1')
     expect(() => getSimilarFaceAreaSelection(connectedMesh, [0], 1)).toThrow('between 0 (inclusive) and 1')
+  })
+})
+
+
+describe('similar face normal and material selection', () => {
+  const angled: MeshData = {
+    name:'angled-faces', vertices:[[0,0,0],[1,0,0],[0,1,0],[0,0,1],[1,1,0]],
+    edges:[[0,1],[1,2],[2,0],[1,0],[0,3],[3,1],[1,4],[4,2]],
+    faces:[
+      {vertices:[0,1,2],uvs:[[0,0],[1,0],[0,1]],materialIndex:0},
+      {vertices:[1,0,3],uvs:[[0,0],[1,0],[0,1]],materialIndex:1},
+      {vertices:[0,1,4],uvs:[[0,0],[1,0],[1,1]],materialIndex:0},
+    ],
+  }
+  it('selects faces with aligned normals and respects the angular threshold',()=>{
+    expect(getSimilarFaceNormalSelection(angled,[0],5)).toEqual([0,2])
+    expect(getSimilarFaceNormalSelection(angled,[0],90)).toEqual([0,2])
+    expect(getSimilarFaceNormalSelection(angled,[1],5)).toEqual([1])
+  })
+  it('matches normal direction, not opposite winding, and ignores invalid seeds',()=>{
+    const reversed: MeshData={...angled,faces:[...angled.faces,{vertices:[2,1,0],uvs:[[0,1],[1,0],[0,0]],materialIndex:0}]}
+    expect(getSimilarFaceNormalSelection(reversed,[0],0)).toEqual([0,2])
+    expect(getSimilarFaceNormalSelection(angled,[99,-1])).toEqual([])
+    expect(()=>getSimilarFaceNormalSelection(angled,[0],181)).toThrow('between 0 and 180')
+  })
+  it('selects all faces sharing one or more seed material indices',()=>{
+    expect(getSimilarFaceMaterialSelection(angled,[0])).toEqual([0,2])
+    expect(getSimilarFaceMaterialSelection(angled,[1])).toEqual([1])
+    expect(getSimilarFaceMaterialSelection(angled,[0,1])).toEqual([0,1,2])
+    expect(getSimilarFaceMaterialSelection(angled,[99])).toEqual([])
   })
 })
