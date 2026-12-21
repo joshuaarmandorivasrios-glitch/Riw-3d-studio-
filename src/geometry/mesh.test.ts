@@ -739,3 +739,34 @@ describe('remove loose vertices', () => {
     expect(() => removeLooseVertices(invalid)).toThrow('invalid mesh')
   })
 })
+
+
+describe('selected UV island transforms', () => {
+  it('moves, rotates and scales selected face UVs around their combined center', async () => {
+    const { transformFaceUVs } = await import('./mesh')
+    const source = createBoxMesh()
+    const original = structuredClone(source)
+    const moved = transformFaceUVs(source, [0, 1], { offset: [0.25, -0.1] })
+    expect(moved.faces[0].uvs[0]).toEqual([0.25, -0.1])
+    expect(moved.faces[1].uvs[0]).toEqual([0.25, -0.1])
+    expect(moved.faces[2].uvs).toEqual(source.faces[2].uvs)
+    expect(source).toEqual(original)
+
+    const rotated = transformFaceUVs(source, [0], { rotation: Math.PI / 2 })
+    expect(rotated.faces[0].uvs[0][0]).toBeCloseTo(1)
+    expect(rotated.faces[0].uvs[0][1]).toBeCloseTo(0)
+    const scaled = transformFaceUVs(source, [0], { scale: 2 })
+    expect(scaled.faces[0].uvs[0]).toEqual([-0.5, -0.5])
+    expect(validateMeshData(moved).valid).toBe(true)
+  })
+
+  it('rejects invalid selections and unsafe transform values', async () => {
+    const { transformFaceUVs } = await import('./mesh')
+    const mesh = createBoxMesh()
+    expect(() => transformFaceUVs(mesh, [], {})).toThrow('Select at least one')
+    expect(() => transformFaceUVs(mesh, [0, 0], {})).toThrow('duplicate')
+    expect(() => transformFaceUVs(mesh, [99], {})).toThrow('out-of-range')
+    expect(() => transformFaceUVs(mesh, [0], { scale: 0 })).toThrow('positive')
+    expect(() => transformFaceUVs(mesh, [0], { rotation: Number.NaN })).toThrow('finite')
+  })
+})
