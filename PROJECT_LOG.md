@@ -475,3 +475,11 @@ A roadmap item is complete only when its implementation exists, automated checks
 - GitHub Actions for the preceding Bridge correction were superseded by these commits. Validate the final branch head after this complete slice; do not call Bridge or Dissolve green until the latest run succeeds.
 
 - Follow-up validation repair: the Bridge open-loop regression test now supplies six selected edges (enough to pass the operation's minimum-input guard) while deliberately leaving one cycle incomplete, so it reaches and verifies the intended simple-cycle rejection.
+
+
+## Work session — 2026-12-21 · Boundary and non-manifold edge selection
+
+- Added topology filters for boundary edges (used by exactly one face) and non-manifold edges (used by more than two faces).
+- Added **Select boundary** and **Select non-manifold** actions to Edge edit mode. These are selection-only operations; they do not modify geometry and can be followed by existing modeling operations where valid.
+- Added tests for open quad-strip boundaries, a deliberately three-face non-manifold edge, and empty-result cases.
+- GitHub Actions run #50827376742 passed on the preceding branch head, including the Bridge and Dissolve validation. This new selection slice requires its own CI validation.
