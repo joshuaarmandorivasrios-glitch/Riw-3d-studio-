@@ -250,6 +250,47 @@ export function getSimilarFaceAreaSelection(mesh: MeshData, seedFaceIndices: rea
   })
 }
 
+/** Select faces whose normals are within an angular tolerance of any seed face normal. */
+export function getSimilarFaceNormalSelection(mesh: MeshData, seedFaceIndices: readonly number[], angleDegrees = 5): number[] {
+  if (!Number.isFinite(angleDegrees) || angleDegrees < 0 || angleDegrees > 180) {
+    throw new RangeError('Face-normal angle must be between 0 and 180 degrees')
+  }
+  const normalOf = (faceIndex: number): [number, number, number] | null => {
+    const face = mesh.faces[faceIndex]
+    if (!face || face.vertices.length < 3) return null
+    const origin = mesh.vertices[face.vertices[0]]
+    if (!origin) return null
+    let nx=0, ny=0, nz=0
+    for (let i=1;i<face.vertices.length-1;i+=1) {
+      const p=mesh.vertices[face.vertices[i]], q=mesh.vertices[face.vertices[i+1]]
+      if (!p || !q) return null
+      const ax=p[0]-origin[0], ay=p[1]-origin[1], az=p[2]-origin[2]
+      const bx=q[0]-origin[0], by=q[1]-origin[1], bz=q[2]-origin[2]
+      nx+=ay*bz-az*by; ny+=az*bx-ax*bz; nz+=ax*by-ay*bx
+    }
+    const length=Math.hypot(nx,ny,nz)
+    return length>1e-12 ? [nx/length,ny/length,nz/length] : null
+  }
+  const seeds=[...new Set(seedFaceIndices.filter(index=>Number.isInteger(index)&&index>=0&&index<mesh.faces.length))]
+    .map(normalOf).filter((normal): normal is [number,number,number]=>normal!==null)
+  if(!seeds.length)return []
+  const threshold=Math.cos(angleDegrees*Math.PI/180)
+  return mesh.faces.flatMap((_,index)=>{
+    const normal=normalOf(index)
+    if(!normal)return []
+    const matches=seeds.some(seed=>seed[0]*normal[0]+seed[1]*normal[1]+seed[2]*normal[2]>=threshold-1e-10)
+    return matches?[index]:[]
+  })
+}
+
+/** Select every face that shares a material index with any valid seed face. */
+export function getSimilarFaceMaterialSelection(mesh: MeshData, seedFaceIndices: readonly number[]): number[] {
+  const materials=new Set(seedFaceIndices.filter(index=>Number.isInteger(index)&&index>=0&&index<mesh.faces.length)
+    .map(index=>mesh.faces[index].materialIndex))
+  if(!materials.size)return []
+  return mesh.faces.flatMap((face,index)=>materials.has(face.materialIndex)?[index]:[])
+}
+
 /** Select vertices by the number of unique incident mesh edges (topological valence). */
 export function getVertexValenceSelection(mesh: MeshData, minimum: number, maximum = minimum): number[] {
   if (!Number.isInteger(minimum) || !Number.isInteger(maximum) || minimum < 0 || maximum < minimum) {
