@@ -14,6 +14,47 @@ export type MeshData = {
   vertices: Vec3[]
   edges: Edge[]
   faces: MeshFace[]
+  /** Undirected edge pairs marked as UV seams. New topology starts unmarked. */
+  seams?: Edge[]
+}
+
+/** Mark or clear selected mesh edges as UV seams without mutating the source mesh. */
+export function setEdgeSeams(mesh: MeshData, edgeIndices: number[], marked: boolean): MeshData {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot edit UV seams on invalid mesh: ${validation.errors.join('; ')}`)
+  if (!Array.isArray(edgeIndices) || edgeIndices.length === 0) throw new Error('Select at least one edge to edit UV seams')
+  if (new Set(edgeIndices).size !== edgeIndices.length || edgeIndices.some(index => !Number.isInteger(index) || index < 0 || index >= mesh.edges.length)) {
+    throw new Error('Edge selection contains duplicate or out-of-range indices')
+  }
+  const seams = new Map((mesh.seams ?? []).map(([a, b]) => [edgeKey(a, b), a < b ? [a, b] as Edge : [b, a] as Edge]))
+  for (const index of edgeIndices) {
+    const [a, b] = mesh.edges[index]
+    const key = edgeKey(a, b)
+    if (marked) seams.set(key, a < b ? [a, b] : [b, a])
+    else seams.delete(key)
+  }
+  const result: MeshData = {
+    ...mesh,
+    vertices: mesh.vertices.map(vertex => [...vertex] as Vec3),
+    edges: mesh.edges.map(edge => [...edge] as Edge),
+    faces: mesh.faces.map(face => ({ ...face, vertices: [...face.vertices], uvs: face.uvs.map(([u, v]) => [u, v] as Vec2) })),
+    seams: [...seams.values()],
+  }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) throw new Error(`UV seam edit produced invalid mesh data: ${resultValidation.errors.join('; ')}`)
+  return result
+}
+
+/** Keep only seam pairs that still exist after a topology operation. */
+export function preserveEdgeSeams(previous: MeshData | undefined, next: MeshData): MeshData {
+  const candidates = next.seams ?? previous?.seams ?? []
+  const available = new Set(next.edges.map(([a, b]) => edgeKey(a, b)))
+  const unique = new Map<string, Edge>()
+  for (const [a, b] of candidates) {
+    const key = edgeKey(a, b)
+    if (available.has(key)) unique.set(key, a < b ? [a, b] : [b, a])
+  }
+  return { ...next, seams: [...unique.values()] }
 }
 
 export type MeshValidation = {
@@ -96,6 +137,26 @@ export function validateMeshData(mesh: MeshData): MeshValidation {
     if (edgeKeys.has(key)) errors.push(`Edge ${index} duplicates an existing edge`)
     edgeKeys.add(key)
   })
+
+  const seamKeys = new Set<string>()
+  if (candidate.seams !== undefined) {
+    if (!Array.isArray(candidate.seams)) errors.push('Mesh seams must be an array')
+    else (candidate.seams as unknown[]).forEach((raw, index) => {
+      if (!Array.isArray(raw) || raw.length !== 2) {
+        errors.push(`Seam ${index} must contain two vertex indices`)
+        return
+      }
+      const [a, b] = raw
+      if (!Number.isInteger(a) || !Number.isInteger(b) || (a as number) < 0 || (b as number) < 0 || (a as number) >= vertices.length || (b as number) >= vertices.length || a === b) {
+        errors.push(`Seam ${index} has invalid vertex indices`)
+        return
+      }
+      const key = edgeKey(a as number, b as number)
+      if (seamKeys.has(key)) errors.push(`Seam ${index} duplicates an existing seam`)
+      seamKeys.add(key)
+      if (!edgeKeys.has(key)) errors.push(`Seam ${index} does not reference an existing mesh edge`)
+    })
+  }
 
   const expectedEdges = new Set<string>()
   faces.forEach((raw, faceIndex) => {
