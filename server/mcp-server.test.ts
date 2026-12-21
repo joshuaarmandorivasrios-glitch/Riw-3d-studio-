@@ -87,7 +87,7 @@ describe('RIW 3D Studio MCP HTTP service', () => {
     expect(health.status).toBe(200)
   })
 
-  it('completes MCP initialization and advertises scene, mesh, material and UV tools', async () => {
+  it('completes MCP initialization and advertises scene, mesh, material, UV, project and history tools', async () => {
     const initialize = await postMcp(baseUrl, {
       jsonrpc: '2.0',
       id: 1,
@@ -115,6 +115,10 @@ describe('RIW 3D Studio MCP HTTP service', () => {
     expect(result.tools?.map(tool => tool.name)).toEqual([
       'riw3d_connection_status',
       'riw3d_scene_inspect',
+      'riw3d_project_save',
+      'riw3d_project_export',
+      'riw3d_history_undo',
+      'riw3d_history_redo',
       'riw3d_object_create',
       'riw3d_object_rename',
       'riw3d_object_transform',
@@ -275,6 +279,53 @@ describe('RIW 3D Studio MCP HTTP service', () => {
       id: 9,
       method: 'tools/call',
       params: { name: 'riw3d_mesh_set_face_uvs', arguments: { objectId: 'cube-1', faceIndex: 0, uvs: [[0, 0], [1, 0]] } },
+    })
+    expect(response.status).toBe(200)
+    const payload = parseRpcResponse(await response.text())
+    expect((payload.result as { isError?: boolean }).isError).toBe(true)
+  })
+
+  it('forwards project save and undo requests to the connected editor bridge', async () => {
+    const socket = new WebSocket('ws://127.0.0.1:' + port + '/bridge')
+    await new Promise<void>((resolve, reject) => {
+      socket.once('open', resolve)
+      socket.once('error', reject)
+    })
+    socket.on('message', raw => {
+      const message = JSON.parse(raw.toString()) as { type?: string; id?: string; method?: string }
+      if (message.type !== 'request' || !message.id) return
+      if (message.method === 'project.save') socket.send(JSON.stringify({ type: 'response', id: message.id, result: { success: true, storage: 'localStorage', objectCount: 3 } }))
+      if (message.method === 'history.undo') socket.send(JSON.stringify({ type: 'response', id: message.id, result: { success: true, direction: 'undo', canRedo: true } }))
+    })
+    try {
+      const saved = await postMcp(baseUrl, {
+        jsonrpc: '2.0', id: 10, method: 'tools/call',
+        params: { name: 'riw3d_project_save', arguments: {} },
+      })
+      expect(saved.status).toBe(200)
+      const savePayload = parseRpcResponse(await saved.text())
+      const saveResult = savePayload.result as { content?: Array<{ text?: string }>; isError?: boolean }
+      expect(saveResult.isError).not.toBe(true)
+      expect(saveResult.content?.[0]?.text).toContain('"storage":"localStorage"')
+
+      const undone = await postMcp(baseUrl, {
+        jsonrpc: '2.0', id: 11, method: 'tools/call',
+        params: { name: 'riw3d_history_undo', arguments: {} },
+      })
+      expect(undone.status).toBe(200)
+      const undoPayload = parseRpcResponse(await undone.text())
+      const undoResult = undoPayload.result as { content?: Array<{ text?: string }>; isError?: boolean }
+      expect(undoResult.isError).not.toBe(true)
+      expect(undoResult.content?.[0]?.text).toContain('"direction":"undo"')
+    } finally {
+      socket.close()
+    }
+  })
+
+  it('rejects unsupported project export formats at the MCP schema boundary', async () => {
+    const response = await postMcp(baseUrl, {
+      jsonrpc: '2.0', id: 12, method: 'tools/call',
+      params: { name: 'riw3d_project_export', arguments: { format: 'obj' } },
     })
     expect(response.status).toBe(200)
     const payload = parseRpcResponse(await response.text())
