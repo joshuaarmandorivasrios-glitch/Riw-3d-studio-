@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getBoundaryEdgeSelection, getBoundaryVertexSelection, getEdgeLoopSelection, getEdgeRingSelection, getFaceNeighbors, getLooseVertexSelection, getNonManifoldEdgeSelection, getNonManifoldVertexSelection, getSharpEdgeSelection, getSimilarFaceAreaSelection, getSimilarFaceMaterialSelection, getSimilarFaceNormalSelection, getVertexValenceSelection, growFaceSelection, selectConnectedFaces, shrinkFaceSelection, toggleIndexSelection } from './selection'
+import { getBoundaryEdgeSelection, getBoundaryVertexSelection, getEdgeLoopSelection, getEdgeRingSelection, getFaceNeighbors, getLooseVertexSelection, getNonManifoldEdgeSelection, getNonManifoldVertexSelection, getSharpEdgeSelection, getSimilarFaceAreaSelection, getSimilarFaceMaterialSelection, getSimilarFaceNormalSelection, getSeamEdgeSelection, getVertexValenceSelection, growFaceSelection, selectConnectedFaces, shrinkFaceSelection, toggleIndexSelection } from './selection'
 import type { MeshData } from '../geometry/mesh'
 
 describe('mesh selection state', () => {
@@ -145,6 +145,18 @@ describe('topology edge filters', () => {
   it('returns empty filters when the mesh has no matching edges', () => {
     expect(getNonManifoldEdgeSelection(quadStripMesh)).toEqual([])
     expect(getBoundaryEdgeSelection({ ...quadStripMesh, faces: [] })).toEqual([])
+  })
+})
+
+
+
+describe('UV seam edge selection', () => {
+  it('selects only marked seam edges using undirected edge identity', () => {
+    const seam = quadStripMesh.edges.findIndex(([a,b]) => (a===2&&b===3)||(a===3&&b===2))
+    const mesh: MeshData = { ...quadStripMesh, seams: [[3,2]] }
+    expect(getSeamEdgeSelection(mesh)).toEqual([seam])
+    expect(getSeamEdgeSelection({ ...quadStripMesh, seams: [] })).toEqual([])
+    expect(getSeamEdgeSelection(quadStripMesh)).toEqual([])
   })
 })
 
