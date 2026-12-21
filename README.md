@@ -74,3 +74,8 @@ This repository is currently public for development and CI validation. Do not co
 ### Phase 2 · Part 10 — optimization report
 - Report before/after vertex, polygon-face and triangulated-triangle counts, percentage reduction and local operation duration after a successful safe optimization.
 - The report describes mesh topology and CPU-side operation time; it is not a GPU or VRAM benchmark.
+
+
+### Phase 2 · Part 11 — topology safety guards
+- Safe geometry optimization validates the evaluated source mesh before processing and validates the optimized result before committing it. Invalid topology blocks the operation with a specific reason; no scene change is committed.
+- The existing mesh validator checks finite vertex coordinates, face corner indices, UV alignment, material indices, duplicate corners, and edge/face consistency.
