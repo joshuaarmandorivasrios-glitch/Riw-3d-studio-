@@ -948,22 +948,32 @@ export function triangulateSelectedFaces(
 }
 
 /** Convert editable polygon loops into a non-indexed Three.js-friendly buffer payload. */
-export function triangulateMesh(mesh: MeshData): { positions: number[]; uvs: number[]; faceIds: number[] } {
+export function triangulateMesh(mesh: MeshData): { positions: number[]; uvs: number[]; uv2s: number[]; faceIds: number[] } {
   const validation = validateMeshData(mesh)
   if (!validation.valid) throw new Error(`Cannot triangulate invalid mesh: ${validation.errors.join('; ')}`)
   const positions: number[] = []
   const uvs: number[] = []
+  const uv2s: number[] = []
   const faceIds: number[] = []
-  mesh.faces.forEach((face, faceIndex) => {
-    for (const triangle of triangulatePolygonCorners(mesh, face)) {
-      for (const corner of triangle) {
-        positions.push(...mesh.vertices[face.vertices[corner]])
-        uvs.push(...face.uvs[corner])
-        faceIds.push(faceIndex)
-      }
-    }
+  const triangles = mesh.faces.flatMap((face, faceIndex) => triangulatePolygonCorners(mesh, face).map(corners => ({ face, faceIndex, corners })))
+  const grid = Math.max(1, Math.ceil(Math.sqrt(triangles.length)))
+  const cell = 1 / grid
+  const padding = cell * 0.08
+  triangles.forEach(({ face, faceIndex, corners }, triangleIndex) => {
+    const column = triangleIndex % grid
+    const row = Math.floor(triangleIndex / grid)
+    const u = column * cell + padding
+    const v = row * cell + padding
+    const extent = cell - padding * 2
+    const atlasTriangle: [number, number][] = [[u, v], [u + extent, v], [u, v + extent]]
+    corners.forEach((corner, cornerIndex) => {
+      positions.push(...mesh.vertices[face.vertices[corner]])
+      uvs.push(...face.uvs[corner])
+      uv2s.push(...atlasTriangle[cornerIndex])
+      faceIds.push(faceIndex)
+    })
   })
-  return { positions, uvs, faceIds }
+  return { positions, uvs, uv2s, faceIds }
 }
 
 /** Create a shallow face bevel by insetting the polygon and offsetting its cap along the face normal. */
