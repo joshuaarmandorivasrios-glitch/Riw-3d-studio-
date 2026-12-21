@@ -811,3 +811,9 @@ A roadmap item is complete only when its implementation exists, automated checks
 - **Sculpt foundation:** added immutable, validated local-space Draw, Inflate and Smooth brush kernel with smoothstep falloff, bounded radius/strength and topology-neighbor smoothing. Vertex-mode controls expose brush, radius, strength and apply action. The single-dab UI applies a brush around the centroid of selected vertices (or mesh bounding-box center when none are selected); continuous touch strokes are now supported in the viewport, while dynamic topology and remeshing remain future work.
 - Added unit tests for connected/disconnected UV islands, positive-area overlaps vs shared borders, atlas packing, spherical projection, sculpt modes, immutability and invalid brush parameters. Added Android-sized browser assertions for the new UV and sculpt controls, including the Sculpt mode toggle. Unit coverage now exercises continuous stroke interpolation and its safety limits.
 - New isolated branch: `feat/uv-workflow-sculpt-batch`, based on `feat/riw-ai-agent-foundation`. No changes to `main`; previous PR #16 remains untouched. Fresh GitHub Actions validation is pending for the batch head.
+
+### CI correction — continuous sculpt stroke typing
+- Fixed the missing `Vec3` type import used by local-space sculpt stroke points.
+- Made pointer-capture invocation defensive against nullable/loosely typed event targets while retaining the browser gesture flow.
+- Corrected the sculpt brush test fixture to pass explicit box dimensions and a mesh name.
+- GitHub Actions must rerun against the updated branch head; the previous run stopped at TypeScript validation before geometry, build, or browser tests.
