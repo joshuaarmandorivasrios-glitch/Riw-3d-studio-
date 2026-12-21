@@ -52,6 +52,35 @@ async function dispatchMcpCommand(page: Page, method: string): Promise<unknown> 
   }), method)
 }
 
+
+const MCP_TEST_TOKEN = 'riw-playwright-integration-token-2026-12-20'
+
+async function callMcpTool(name: string, args: Record<string, unknown> = {}): Promise<unknown> {
+  const response = await fetch('http://127.0.0.1:8787/mcp', {
+    method: 'POST',
+    headers: {
+      authorization: 'Bearer ' + MCP_TEST_TOKEN,
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      'mcp-protocol-version': '2025-03-26',
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name, arguments: args },
+    }),
+  })
+  expect(response.status).toBe(200)
+  const raw = await response.text()
+  const data = raw.split('\\n').filter(line => line.startsWith('data:')).map(line => line.slice(5).trim()).join('\\n')
+  const rpc = JSON.parse(data || raw) as { result?: { content?: Array<{ text?: string }>; isError?: boolean } }
+  expect(rpc.result?.isError).not.toBe(true)
+  const text = rpc.result?.content?.[0]?.text
+  if (!text) throw new Error('MCP tool returned no text result')
+  return JSON.parse(text) as unknown
+}
+
 test('editor loads and creates a primitive from the create sheet', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByText('RIW', { exact: false }).first()).toBeVisible()
@@ -121,6 +150,32 @@ test('exports a binary GLB model from the Android-sized editor', async ({ page }
   await page.getByRole('button', { name: 'Exportar GLB' }).last().click()
   const download = await downloadPromise
   expect(download.suggestedFilename()).toBe('riw-model.glb')
+})
+
+
+test('real MCP HTTP tool call creates an object in the connected browser editor', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.mcp-link')).toHaveText('AI LINKED', { timeout: 10000 })
+
+  const created = await callMcpTool('riw3d_object_create', { kind: 'sphere' }) as {
+    success: boolean
+    object: { id: string; kind: string; name: string }
+  }
+  expect(created.success).toBe(true)
+  expect(created.object.kind).toBe('sphere')
+  expect(created.object.name).toBe('Sphere')
+  await expect(page.getByText('2 OBJECTS')).toBeVisible()
+
+  const inspected = await callMcpTool('riw3d_scene_inspect') as {
+    application: string
+    objectCount: number
+    objects: Array<{ id: string; name: string; kind: string }>
+  }
+  expect(inspected.application).toBe('RIW 3D Studio')
+  expect(inspected.objectCount).toBe(2)
+  expect(inspected.objects).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: created.object.id, name: 'Sphere', kind: 'sphere' }),
+  ]))
 })
 
 test('MCP project save persists the current scene and native export downloads a project file', async ({ page }) => {
