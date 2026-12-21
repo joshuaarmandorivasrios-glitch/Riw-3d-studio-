@@ -718,3 +718,17 @@ A roadmap item is complete only when its implementation exists, automated checks
 - The remaining E2E failure was another strict-mode duplicate filename locator (`roughness.png` appeared in the slot summary and map row). The same ambiguity could affect metalness and normal filenames.
 - Scoped all three PBR filename assertions to the **Face material slots** region in commit `9cf71f51e4d0a5ad57ab8ef7da3765f0c0cf6a1e`.
 - Awaiting a fresh CI run for the repaired branch head. No physical Android-device validation is claimed.
+
+
+## 2026-12-21 — Ambient Occlusion maps and dedicated UV2 atlas
+
+- Added an Ambient Occlusion texture channel per material slot, with independent import/remove controls and native project persistence.
+- AO map data is loaded as non-color texture data and passed to Three.js `MeshStandardMaterial.aoMap` in both primary and Array-instance rendering paths.
+- Extended native project import validation and the shared image budget to include AO map data and filenames.
+- Extended editable mesh triangulation to generate a deterministic, bounded, non-overlapping UV2 tile for every output triangle. This secondary atlas is independent of the artist-editable UV0 channel and is available in viewport geometry and GLB export.
+- GLB export now writes the UV2 attribute (TEXCOORD_1) alongside the existing UV0 channel and embeds AO maps.
+- Added a geometry regression test verifying UV2 bounds and unique triangle tiles, and Android-sized E2E coverage for AO import, persistence and removal.
+- The UV2 atlas is intentionally a generated per-triangle atlas, not an editable seam-based unwrap. AO textures should be authored or baked for this generated atlas layout; existing UV0 texture maps remain unchanged.
+- Fixed the earlier UV margin E2E strict-mode ambiguity by selecting the first matching displayed percentage in commit `5d5f7d3f79c3aae45a6290e21191beb313ef7df9`.
+- Current implementation commits include `1f4819a0f9a31f965754654208d05baa68c173e0`, `8947f065c233955c0b4f31e84d37a278fe279937`, `31956888a0d22953373b007a940bf088db0596f7`, `bcb1c5242dbef61787280ca9d9e384edb9ecf2e1` and `d8880e62133febd7e8263efc0d55a3534d747dcc`.
+- Validation is pending for the final branch head; do not mark complete until TypeScript, geometry tests, production build and Android-sized browser E2E all pass. No physical Android-device validation is claimed.
