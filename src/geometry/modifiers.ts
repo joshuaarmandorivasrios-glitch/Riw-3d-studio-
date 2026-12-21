@@ -119,11 +119,22 @@ export function mirrorMesh(mesh: MeshData, modifier: MirrorModifier): MeshData {
     const uvs = face.uvs.slice().reverse().map(([u, v]) => [1 - u, v] as [number, number])
     return [{ vertices: mirroredVertices, uvs, materialIndex: face.materialIndex }]
   })
+  const faces = [...mesh.faces.map(face => ({ ...face, vertices: [...face.vertices], uvs: face.uvs.map(([u, v]) => [u, v] as [number, number]) })), ...reflectedFaces]
+  const edges = rebuildEdges(faces)
+  const edgeSet = new Set(edges.map(([a,b]) => a < b ? `${a}:${b}` : `${b}:${a}`))
+  const seams = new Set<string>()
+  for (const [a,b] of mesh.seams ?? []) {
+    for (const [start,end] of [[a,b],[reflectedIndex[a],reflectedIndex[b]]] as const) {
+      const key = start < end ? `${start}:${end}` : `${end}:${start}`
+      if (edgeSet.has(key)) seams.add(key)
+    }
+  }
   const result: MeshData = {
     name: mesh.name,
     vertices,
-    edges: rebuildEdges([...mesh.faces, ...reflectedFaces]),
-    faces: [...mesh.faces.map(face => ({ ...face, vertices: [...face.vertices], uvs: face.uvs.map(([u, v]) => [u, v] as [number, number]) })), ...reflectedFaces],
+    edges,
+    faces,
+    seams: [...seams].map(key => key.split(':').map(Number) as [number,number]),
   }
   const resultValidation = validateMeshData(result)
   if (!resultValidation.valid) throw new Error('Mirror produced invalid mesh: ' + resultValidation.errors.join('; '))
@@ -195,7 +206,18 @@ export function subdivideCatmullClark(mesh: MeshData, levels = 1): MeshData {
         faces.push({vertices:[a,edgeIndices.get(key1)!,faceIndices[fi],edgeIndices.get(key2)!],uvs:[[...ua],[(ua[0]+ub[0])/2,(ua[1]+ub[1])/2],[...uvCenter],[(up[0]+ua[0])/2,(up[1]+ua[1])/2]],materialIndex:face.materialIndex})
       }
     })
-    const result: MeshData={name:current.name,vertices,edges:rebuildEdges(faces),faces}
+    const edges = rebuildEdges(faces)
+    const edgeSet = new Set(edges.map(([a,b]) => a < b ? `${a}:${b}` : `${b}:${a}`))
+    const seams = new Set<string>()
+    for (const [a,b] of current.seams ?? []) {
+      const midpoint = edgeIndices.get(a < b ? `${a}:${b}` : `${b}:${a}`)
+      if (midpoint === undefined) throw new Error('Subdivision could not resolve a marked seam edge')
+      for (const [start,end] of [[a,midpoint],[midpoint,b]]) {
+        const key = start < end ? `${start}:${end}` : `${end}:${start}`
+        if (edgeSet.has(key)) seams.add(key)
+      }
+    }
+    const result: MeshData={name:current.name,vertices,edges,faces,seams:[...seams].map(key=>key.split(':').map(Number) as [number,number])}
     const validation=validateMeshData(result)
     if(!validation.valid)throw new Error('Subdivision produced invalid topology: '+validation.errors.join('; '))
     current=result
