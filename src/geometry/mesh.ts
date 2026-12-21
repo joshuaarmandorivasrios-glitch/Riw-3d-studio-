@@ -535,6 +535,70 @@ export function faceIdForTriangle(faceIds: number[], triangleIndex: number): num
   return Number.isInteger(faceId) && faceId >= 0 ? faceId : null
 }
 
+export type MeshDiagnostics = {
+  boundaryEdges: number
+  nonManifoldEdges: number
+  looseVertices: number
+  degenerateFaces: number
+}
+
+/**
+ * Read-only topology and surface-integrity report for an editable mesh.
+ * Degenerate faces are detected from their 3D triangulated surface area.
+ */
+export function inspectMeshDiagnostics(mesh: MeshData): MeshDiagnostics {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot inspect invalid mesh: ${validation.errors.join('; ')}`)
+
+  const edgeUseCounts = new Map<string, number>()
+  const usedVertices = new Set<number>()
+  for (const face of mesh.faces) {
+    for (let corner = 0; corner < face.vertices.length; corner += 1) {
+      const a = face.vertices[corner]
+      const b = face.vertices[(corner + 1) % face.vertices.length]
+      const key = edgeKey(a, b)
+      edgeUseCounts.set(key, (edgeUseCounts.get(key) ?? 0) + 1)
+      usedVertices.add(a)
+    }
+  }
+
+  const boundaryEdges = [...edgeUseCounts.values()].filter(count => count === 1).length
+  const nonManifoldEdges = [...edgeUseCounts.values()].filter(count => count > 2).length
+  const looseVertices = mesh.vertices.length - usedVertices.size
+
+  const bounds = mesh.vertices.reduce((acc, vertex) => ({
+    min: acc.min.map((value, axis) => Math.min(value, vertex[axis])) as Vec3,
+    max: acc.max.map((value, axis) => Math.max(value, vertex[axis])) as Vec3,
+  }), { min: [...mesh.vertices[0]] as Vec3, max: [...mesh.vertices[0]] as Vec3 })
+  const diagonal = Math.hypot(
+    bounds.max[0] - bounds.min[0],
+    bounds.max[1] - bounds.min[1],
+    bounds.max[2] - bounds.min[2],
+  )
+  const areaEpsilon = Math.max(1e-24, diagonal * diagonal * 1e-12)
+  let degenerateFaces = 0
+
+  for (const face of mesh.faces) {
+    const origin = mesh.vertices[face.vertices[0]]
+    let doubledArea = 0
+    for (let corner = 1; corner < face.vertices.length - 1; corner += 1) {
+      const b = mesh.vertices[face.vertices[corner]]
+      const c = mesh.vertices[face.vertices[corner + 1]]
+      const ab: Vec3 = [b[0] - origin[0], b[1] - origin[1], b[2] - origin[2]]
+      const ac: Vec3 = [c[0] - origin[0], c[1] - origin[1], c[2] - origin[2]]
+      const cross: Vec3 = [
+        ab[1] * ac[2] - ab[2] * ac[1],
+        ab[2] * ac[0] - ab[0] * ac[2],
+        ab[0] * ac[1] - ab[1] * ac[0],
+      ]
+      doubledArea += Math.hypot(cross[0], cross[1], cross[2])
+    }
+    if (!Number.isFinite(doubledArea) || doubledArea <= areaEpsilon) degenerateFaces += 1
+  }
+
+  return { boundaryEdges, nonManifoldEdges, looseVertices, degenerateFaces }
+}
+
 /** Convert editable polygon loops into a non-indexed Three.js-friendly buffer payload. */
 export function triangulateMesh(mesh: MeshData): { positions: number[]; uvs: number[]; faceIds: number[] } {
   const validation = validateMeshData(mesh)
