@@ -689,3 +689,16 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Scope: this is the first base-color map pipeline only. Roughness, metallic, normal, AO, opacity and emissive maps, texture transforms, color-space controls, UV channel selection and image editing remain future work.
 - Validation status: pending latest GitHub Actions run; do not mark complete until typecheck, geometry tests, build and browser E2E pass.
 
+
+
+## Work session — 2026-12-21 · PBR texture channels and GLB integration
+
+- Expanded per-material-slot texture support to four channels: base color, roughness, metalness and tangent-space normal.
+- Added independent import/remove controls for each channel in the mobile Face material panel.
+- Preserved PNG/JPEG/WEBP validation, a 2 MB per-map limit, 2048 × 2048 maximum dimensions and the shared 3.5 MB project image budget.
+- Native project persistence and import validation now include all four map payloads and filenames.
+- Viewport and Array modifier instances load all four maps. Base-color textures use sRGB; roughness, metalness and normal maps use non-color texture space.
+- GLB export embeds all four PBR channels in exported materials.
+- Expanded Android-sized browser coverage to import each map, verify local persistence and remove the normal map. Replaced the malformed 1×1 PNG test fixture with a valid CRC-generated PNG.
+- AO remains deferred because Three.js requires a correctly populated secondary UV attribute. Opacity/emissive maps, texture transforms, channel packing, painting and node-based materials remain future work.
+- CI #569 confirmed TypeScript, 123 unit tests and production build, but the browser suite had 25/26 passing due to the malformed PNG fixture. The updated E2E test and full PBR changes are awaiting a fresh CI run. No physical Android-device test is claimed.
