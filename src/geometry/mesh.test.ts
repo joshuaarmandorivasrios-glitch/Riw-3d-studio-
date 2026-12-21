@@ -377,7 +377,7 @@ describe('bridge two selected boundary loops', () => {
       ],
     }
     interiorMesh.edges=rebuildEdges(interiorMesh.faces)
-    expect(()=>bridgeBoundaryLoops(interiorMesh,interiorMesh.edges)).toThrow('boundary edges')
+    expect(()=>bridgeBoundaryLoops(interiorMesh,interiorMesh.edges.map((_, index) => index))).toThrow('boundary edges')
     expect(()=>bridgeBoundaryLoops(twoOpenRings,[...selectedBoundaryEdges,selectedBoundaryEdges[0]])).toThrow('duplicate')
     const unequal = structuredClone(twoOpenRings)
     unequal.faces[1].vertices=[4,5,6]
