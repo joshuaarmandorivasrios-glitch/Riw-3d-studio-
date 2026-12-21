@@ -450,3 +450,67 @@ export function getConnectedEdgeSelection(mesh: MeshData, seedEdgeIndices: reado
   }
   return [...visited].sort((a,b)=>a-b)
 }
+
+
+/** Expand a vertex selection by one edge-connected vertex ring. */
+export function growVertexSelection(mesh: MeshData, selection: readonly number[]): number[] {
+  const selected = new Set(selection.filter(index => Number.isInteger(index) && index >= 0 && index < mesh.vertices.length))
+  if (!selected.size) return []
+  const neighbors = mesh.vertices.map(() => new Set<number>())
+  for (const [a, b] of mesh.edges) {
+    if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0 || a >= mesh.vertices.length || b >= mesh.vertices.length || a === b) continue
+    neighbors[a].add(b)
+    neighbors[b].add(a)
+  }
+  for (const vertex of [...selected]) for (const neighbor of neighbors[vertex]) selected.add(neighbor)
+  return [...selected].sort((a, b) => a - b)
+}
+
+/** Contract a vertex selection by removing its outer one-ring; isolated vertices remain selected. */
+export function shrinkVertexSelection(mesh: MeshData, selection: readonly number[]): number[] {
+  const selected = new Set(selection.filter(index => Number.isInteger(index) && index >= 0 && index < mesh.vertices.length))
+  if (!selected.size) return []
+  const neighbors = mesh.vertices.map(() => new Set<number>())
+  for (const [a, b] of mesh.edges) {
+    if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0 || a >= mesh.vertices.length || b >= mesh.vertices.length || a === b) continue
+    neighbors[a].add(b)
+    neighbors[b].add(a)
+  }
+  return [...selected].filter(vertex => neighbors[vertex].size === 0 || [...neighbors[vertex]].every(neighbor => selected.has(neighbor))).sort((a, b) => a - b)
+}
+
+/** Expand an edge selection by one edge-sharing ring. */
+export function growEdgeSelection(mesh: MeshData, selection: readonly number[]): number[] {
+  const selected = new Set(selection.filter(index => Number.isInteger(index) && index >= 0 && index < mesh.edges.length))
+  if (!selected.size) return []
+  const incident = mesh.vertices.map(() => new Set<number>())
+  mesh.edges.forEach(([a, b], index) => {
+    if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0 || a >= mesh.vertices.length || b >= mesh.vertices.length || a === b) return
+    incident[a].add(index)
+    incident[b].add(index)
+  })
+  for (const edgeIndex of [...selected]) {
+    const [a, b] = mesh.edges[edgeIndex]
+    for (const neighbor of incident[a] ?? []) selected.add(neighbor)
+    for (const neighbor of incident[b] ?? []) selected.add(neighbor)
+  }
+  return [...selected].sort((a, b) => a - b)
+}
+
+/** Contract an edge selection by removing its outer ring at either endpoint. */
+export function shrinkEdgeSelection(mesh: MeshData, selection: readonly number[]): number[] {
+  const selected = new Set(selection.filter(index => Number.isInteger(index) && index >= 0 && index < mesh.edges.length))
+  if (!selected.size) return []
+  const incident = mesh.vertices.map(() => new Set<number>())
+  mesh.edges.forEach(([a, b], index) => {
+    if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0 || a >= mesh.vertices.length || b >= mesh.vertices.length || a === b) return
+    incident[a].add(index)
+    incident[b].add(index)
+  })
+  return [...selected].filter(index => {
+    const [a, b] = mesh.edges[index]
+    const atA = incident[a] ?? new Set<number>()
+    const atB = incident[b] ?? new Set<number>()
+    return [...atA].every(edge => selected.has(edge)) && [...atB].every(edge => selected.has(edge))
+  }).sort((a, b) => a - b)
+}
