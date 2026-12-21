@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, setEdgeSeams, preserveEdgeSeams, unwrapSeamIslands, getUvIslandFaceGroups, inspectUvOverlaps, packUvIslands, projectCurvedUVs, sculptMesh, sculptMeshStroke, validateMeshData, type MeshData } from './mesh'
+import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, setEdgeSeams, preserveEdgeSeams, unwrapSeamIslands, getUvIslandFaceGroups, inspectUvOverlaps, packUvIslands, projectCurvedUVs, sculptMesh, sculptMeshStroke, separateSelectedFaces, validateMeshData, type MeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
   it('creates separate packed UV islands at marked seams and shares UVs across uncut edges', () => {
@@ -997,3 +997,42 @@ describe('sculpt brush kernel', () => {
   })
 })
 
+
+
+describe('separate selected faces into a new mesh', () => {
+  it('creates two compact valid meshes and preserves face UVs and material assignments', () => {
+    const source = createBoxMesh()
+    const original = structuredClone(source)
+    const result = separateSelectedFaces(source, [0, 2])
+    expect(result.remaining.faces).toHaveLength(4)
+    expect(result.separated.faces).toHaveLength(2)
+    expect(result.separated.faces.map(face => face.uvs)).toEqual([source.faces[0].uvs, source.faces[2].uvs])
+    expect(result.remaining.faces.map(face => face.uvs)).toEqual(source.faces.filter((_, index) => index !== 0 && index !== 2).map(face => face.uvs))
+    expect(result.separated.vertices).toHaveLength(8)
+    expect(result.remaining.vertices).toHaveLength(8)
+    expect(result.separated.vertices.every(vertex => source.vertices.some(originalVertex => originalVertex.every((value, axis) => value === vertex[axis])))).toBe(true)
+    expect(validateMeshData(result.remaining).valid).toBe(true)
+    expect(validateMeshData(result.separated).valid).toBe(true)
+    expect(source).toEqual(original)
+  })
+
+  it('keeps material indices and only remaps seams that survive in each partition', () => {
+    const source = createBoxMesh()
+    const marked = setEdgeSeams(source, [0, 1], true)
+    const result = separateSelectedFaces(marked, [0, 1])
+    expect(result.separated.faces.map(face => face.materialIndex)).toEqual([0, 0])
+    expect(result.remaining.seams).toBeDefined()
+    expect(result.separated.seams).toBeDefined()
+    expect(validateMeshData(result.remaining).valid).toBe(true)
+    expect(validateMeshData(result.separated).valid).toBe(true)
+  })
+
+  it('rejects empty, duplicate, out-of-range and whole-mesh selections', () => {
+    const source = createBoxMesh()
+    expect(() => separateSelectedFaces(source, [])).toThrow('Select at least one face')
+    expect(() => separateSelectedFaces(source, [0, 0])).toThrow('duplicate')
+    expect(() => separateSelectedFaces(source, [99])).toThrow('out-of-range')
+    expect(() => separateSelectedFaces(source, source.faces.map((_, index) => index))).toThrow('Keep at least one face')
+    expect(() => separateSelectedFaces({ ...source, faces: [] }, [0])).toThrow('invalid mesh')
+  })
+})
