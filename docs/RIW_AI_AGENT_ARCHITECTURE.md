@@ -66,3 +66,8 @@ Allow the user to describe a 3D task in natural language and have ChatGPT inspec
 ## Current status
 
 The local MCP/editor control foundation is implemented and its automated round-trip test is green. The remote ChatGPT connection is blocked by account-surface availability and the current static-token authentication design. No remote connection, OAuth flow, secure tunnel, or in-app ChatGPT agent has been implemented yet.
+
+
+## Verified comparison with the working Rustudio integration
+
+The active Rustudio connector in this ChatGPT session reports a hosted HTTPS MCP endpoint on `web.rustudio.org` and exposes dedicated read/edit/play/live tool groups. Its editor session is live on Android. RIW currently exposes only a loopback MCP service (`127.0.0.1:8787`) and a browser WebSocket bridge (`ws://127.0.0.1:8787/bridge`). This is why Rustudio tools are callable here while RIW tools are not: Rustudio already has a hosted, registered connector path; RIW does not. Do not attempt to reuse Rustudio's endpoint or credentials for RIW.
