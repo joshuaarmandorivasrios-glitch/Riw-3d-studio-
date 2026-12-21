@@ -366,7 +366,7 @@ describe('bridge two selected boundary loops', () => {
   })
 
   it('rejects open, interior, unequal, duplicate and disconnected selections', () => {
-    expect(()=>bridgeBoundaryLoops(twoOpenRings,selectedBoundaryEdges.slice(0,5))).toThrow('simple cycle')
+    expect(()=>bridgeBoundaryLoops(twoOpenRings,[...selectedBoundaryEdges.slice(0,3),...selectedBoundaryEdges.slice(4,7)])).toThrow('simple cycle')
     const interiorMesh: MeshData = {
       name:'Interior edge fixture',
       vertices:[[0,0,0],[1,0,0],[1,1,0],[0,1,0],[2,0,0],[2,1,0]],
