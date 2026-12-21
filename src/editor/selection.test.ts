@@ -64,20 +64,20 @@ const quadStripMesh: MeshData = {
   ],
 }
 
-describe('quad edge-loop selection', () => {
-  it('walks through opposite edges across connected quads', async () => {
-    const { getEdgeLoopSelection } = await import('./selection')
-    expect(getEdgeLoopSelection(quadStripMesh, [0])).toEqual([0,2,5])
+describe('quad edge-ring selection', () => {
+  it('walks across opposite edges through connected quad faces', async () => {
+    const { getEdgeRingSelection } = await import('./selection')
+    expect(getEdgeRingSelection(quadStripMesh, [0])).toEqual([0,2,5])
   })
 
   it('keeps valid seed edges and ignores invalid indices', async () => {
-    const { getEdgeLoopSelection } = await import('./selection')
-    expect(getEdgeLoopSelection(quadStripMesh, [0,0,99,-1])).toEqual([0,2,5])
-    expect(getEdgeLoopSelection(quadStripMesh, [99,-1])).toEqual([])
+    const { getEdgeRingSelection } = await import('./selection')
+    expect(getEdgeRingSelection(quadStripMesh, [0,0,99,-1])).toEqual([0,2,5])
+    expect(getEdgeRingSelection(quadStripMesh, [99,-1])).toEqual([])
   })
 
   it('stops when the opposite edge belongs to a non-quad face', async () => {
-    const { getEdgeLoopSelection } = await import('./selection')
+    const { getEdgeRingSelection } = await import('./selection')
     const mesh: MeshData = {
       ...quadStripMesh,
       faces: [
@@ -85,6 +85,6 @@ describe('quad edge-loop selection', () => {
         { vertices:[2,3,5], uvs:[[0,0],[1,0],[1,1]], materialIndex:0 },
       ],
     }
-    expect(getEdgeLoopSelection(mesh, [0])).toEqual([0,2])
+    expect(getEdgeRingSelection(mesh, [0])).toEqual([0,2])
   })
 })
