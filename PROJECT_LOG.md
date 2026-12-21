@@ -423,3 +423,14 @@ A roadmap item is complete only when its implementation exists, automated checks
 - This corrects the feature's terminology rather than claiming a separate Edge Loop implementation. True connected edge-loop traversal remains a distinct future task.
 - Reference: Blender Manual, Select Loops — Edge Rings: https://docs.blender.org/manual/en/5.2/modeling/meshes/selecting/loops.html
 - Next: implement true connected edge-loop traversal separately, then continue with topology operations (Dissolve, Fill and Bridge).
+
+
+## Work session — 2026-12-21 · Separate connected Edge Loop selection
+
+- Added a distinct connected Edge Loop traversal, separate from Edge Ring. The loop continues through regular four-valence quad vertices by following the opposite edge in the vertex face fan.
+- Ambiguous topology intentionally stops traversal: boundaries, poles/non-four-valence vertices, non-quad incident faces and incomplete/non-manifold face fans.
+- Kept Edge Ring as its own opposite-edge-through-quad-faces selection operation.
+- Added regular quad-grid tests proving connected loop behavior and boundary stopping; retained edge-ring tests.
+- Added separate **Select edge loop** and **Select edge ring** controls in edge edit mode.
+- Validation pending on this consolidated commit; no CI pass or physical Android test is claimed.
+- Next: implement safe Dissolve operations, followed by Fill and Bridge topology tools.
