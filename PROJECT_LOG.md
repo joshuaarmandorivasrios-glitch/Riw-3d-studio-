@@ -501,3 +501,12 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Added tests for loose/wire-only vertices, open quad-strip boundaries, non-manifold shared-edge endpoints, duplicate suppression and empty results.
 - The preceding sharp-edge selection slice passed GitHub Actions run #50829213391, including TypeScript validation, geometry tests, production build and Android-sized browser smoke tests.
 - This vertex-filter slice requires validation on its final branch head. It does not claim physical Android testing.
+
+
+## Work session — 2026-12-21 · Vertex valence selection
+
+- Added getVertexValenceSelection to select mesh vertices by unique incident-edge count, with validated inclusive ranges and duplicate-edge protection.
+- Exposed quick filters for valence 3, valence 4 and valence 5+ in Vertex edit mode. These actions only change selection and do not mutate mesh geometry.
+- Added tests for exact valence, inclusive ranges, duplicate edge entries and invalid ranges.
+- The previous vertex topology filters passed GitHub Actions run #50829907112 on commit 02a82afa5d9d0d21886dfbb920acd12f8119487b, including typecheck, geometry tests, production build and Android-sized browser smoke tests.
+- This valence-selection slice requires validation on its final branch head; no physical-device test is claimed.
