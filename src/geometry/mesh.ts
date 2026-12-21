@@ -275,6 +275,53 @@ export function moveVertices(mesh: MeshData, vertexIndices: number[], delta: Vec
   return result
 }
 
+/**
+ * Move selected vertices with a smooth distance-based falloff, like Blender's
+ * proportional editing. The radius is measured in mesh-local units.
+ */
+export function moveVerticesProportionally(
+  mesh: MeshData,
+  vertexIndices: number[],
+  delta: Vec3,
+  radius: number,
+): MeshData {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot proportionally move vertices on invalid mesh: ${validation.errors.join('; ')}`)
+  if (!delta.every(Number.isFinite)) throw new Error('Vertex movement delta must contain finite values')
+  if (!Number.isFinite(radius) || radius <= 0) throw new Error('Proportional editing radius must be greater than zero')
+  if (!Array.isArray(vertexIndices) || !vertexIndices.length ||
+      vertexIndices.some(index => !Number.isInteger(index) || index < 0 || index >= mesh.vertices.length)) {
+    throw new Error('Vertex selection is empty or contains an invalid index')
+  }
+  const selected = new Set(vertexIndices)
+  if (selected.size !== vertexIndices.length) throw new Error('Vertex selection contains duplicate indices')
+  const anchors = [...selected].map(index => mesh.vertices[index])
+  const vertices = mesh.vertices.map((point, index) => {
+    let weight = selected.has(index) ? 1 : 0
+    if (!selected.has(index)) {
+      let nearest = Number.POSITIVE_INFINITY
+      for (const anchor of anchors) {
+        nearest = Math.min(nearest, Math.hypot(
+          point[0] - anchor[0], point[1] - anchor[1], point[2] - anchor[2],
+        ))
+      }
+      if (nearest < radius) {
+        const t = 1 - nearest / radius
+        weight = t * t * (3 - 2 * t)
+      }
+    }
+    return [
+      point[0] + delta[0] * weight,
+      point[1] + delta[1] * weight,
+      point[2] + delta[2] * weight,
+    ] as Vec3
+  })
+  const result: MeshData = { ...mesh, vertices }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) throw new Error(`Proportional movement produced invalid topology: ${resultValidation.errors.join('; ')}`)
+  return result
+}
+
 /** Split an existing edge by inserting a midpoint into every incident face loop. */
 export function splitEdge(mesh: MeshData, edgeIndex: number): MeshData {
   const validation = validateMeshData(mesh)
