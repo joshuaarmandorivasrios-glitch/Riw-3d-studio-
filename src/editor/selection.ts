@@ -243,3 +243,37 @@ export function getNonManifoldEdgeSelection(mesh: MeshData): number[] {
   })
   return mesh.edges.flatMap(([a, b], index) => (faceUseCount.get(edgeKey(a, b)) ?? 0) > 2 ? [index] : [])
 }
+
+
+/** Select manifold edges whose adjacent face normals exceed the angle threshold. */
+export function getSharpEdgeSelection(mesh: MeshData, angleDegrees = 30): number[] {
+  if (!Number.isFinite(angleDegrees) || angleDegrees < 0 || angleDegrees > 180) throw new RangeError('Sharp-edge angle must be between 0 and 180 degrees')
+  const normals = mesh.faces.map(face => {
+    if (face.vertices.length < 3) return null
+    const origin = mesh.vertices[face.vertices[0]]
+    if (!origin) return null
+    let nx = 0, ny = 0, nz = 0
+    for (let i = 1; i < face.vertices.length - 1; i += 1) {
+      const p = mesh.vertices[face.vertices[i]], q = mesh.vertices[face.vertices[i + 1]]
+      if (!p || !q) return null
+      const ax=p[0]-origin[0], ay=p[1]-origin[1], az=p[2]-origin[2]
+      const bx=q[0]-origin[0], by=q[1]-origin[1], bz=q[2]-origin[2]
+      nx += ay*bz-az*by; ny += az*bx-ax*bz; nz += ax*by-ay*bx
+    }
+    const length=Math.hypot(nx,ny,nz)
+    return length>1e-12 ? [nx/length,ny/length,nz/length] as const : null
+  })
+  const edgeFaces = new Map<string, number[]>()
+  mesh.faces.forEach((face, faceIndex) => {
+    for(let i=0;i<face.vertices.length;i+=1){const key=edgeKey(face.vertices[i],face.vertices[(i+1)%face.vertices.length]);const list=edgeFaces.get(key)??[];list.push(faceIndex);edgeFaces.set(key,list)}
+  })
+  const threshold=Math.cos(angleDegrees*Math.PI/180)
+  return mesh.edges.flatMap(([a,b],index)=>{
+    const attached=edgeFaces.get(edgeKey(a,b))??[]
+    if(attached.length!==2)return []
+    const first=normals[attached[0]],second=normals[attached[1]]
+    if(!first||!second)return []
+    const dot=Math.max(-1,Math.min(1,first[0]*second[0]+first[1]*second[1]+first[2]*second[2]))
+    return dot<threshold-1e-10?[index]:[]
+  })
+}
