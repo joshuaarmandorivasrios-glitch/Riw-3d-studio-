@@ -1985,7 +1985,7 @@ export function getUvIslandFaceGroups(mesh: MeshData, faceIndices: number[] = me
       edgeUses.set(key, uses)
     }
   }
-  const adjacency = new Map(faceIndices.map(index => [index, new Set<number>()]))
+  const adjacency = new Map<number, Set<number>>(faceIndices.map(index => [index, new Set<number>()] as const))
   const same = (a: Vec2, b: Vec2) => Math.abs(a[0]-b[0]) <= epsilon && Math.abs(a[1]-b[1]) <= epsilon
   for (const uses of edgeUses.values()) {
     if (uses.length !== 2) continue
