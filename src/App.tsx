@@ -274,7 +274,7 @@ function Scene({ items, selected, setSelected, tool, snapEnabled, snapStep, onTr
     <hemisphereLight args={['#dce8dc','#39443b',0.55]}/>
     <Grid infiniteGrid cellSize={1} sectionSize={5} cellColor="#303a33" sectionColor="#536052" fadeDistance={35} position={[0,-.025,0]}/>
     {items.filter(item=>item.visible).map(item=><MeshObject key={item.id} item={item} selected={item.id===selected} onSelect={()=>setSelected(item.id)} tool={tool} snapEnabled={snapEnabled} snapStep={snapStep} onTransformEnd={transform=>onTransformEnd(item.id,transform)} meshEdit={meshEdit&&item.id===selected} selectedFaces={meshEdit&&item.id===selected?selectedFaces:[]} onSelectFace={setSelectedFace} meshSelection={meshSelection} selectedVertices={selectedVertices} selectedEdges={selectedEdges} onSelectVertex={setSelectedVertex} onSelectEdge={setSelectedEdge} sculptMode={sculptMode} sculptRadius={sculptRadius} onSculptStroke={centers=>onSculptStroke(item.id,centers)}/>)}
-    <OrbitControls makeDefault minDistance={2} maxDistance={35} enableDamping dampingFactor={.08}/><CameraRig view={cameraView} target={cameraTarget}/>
+    <OrbitControls makeDefault enabled={!sculptMode} minDistance={2} maxDistance={35} enableDamping dampingFactor={.08}/><CameraRig view={cameraView} target={cameraTarget}/>
   </Canvas>
 }
 export default function App() {
