@@ -577,6 +577,37 @@ describe('selected-face triangulation', () => {
     expect(validateMeshData(result.mesh)).toEqual({ valid: true, errors: [] })
   })
 
+  it('ear-clips a concave polygon without changing its covered area, winding or UV corners', () => {
+    const mesh: MeshData = {
+      name: 'Concave pentagon',
+      vertices: [[0,0,0],[2,0,0],[2,2,0],[1,1,0],[0,2,0]],
+      edges: [],
+      faces: [{
+        vertices: [0,1,2,3,4],
+        uvs: [[0,0],[1,0],[1,1],[0.5,0.5],[0,1]],
+        materialIndex: 2,
+      }],
+    }
+    mesh.edges = rebuildEdges(mesh.faces)
+    const original = structuredClone(mesh)
+    const result = triangulateSelectedFaces(mesh, [0])
+    expect(mesh).toEqual(original)
+    expect(result.mesh.faces).toHaveLength(3)
+    expect(result.selectedFaceIndices).toEqual([0,1,2])
+    expect(result.mesh.faces.every(face => face.vertices.length === 3 && face.materialIndex === 2)).toBe(true)
+    expect(result.mesh.faces.every(face => face.uvs.length === 3)).toBe(true)
+    const signedArea = result.mesh.faces.reduce((sum, face) => {
+      const [a,b,c] = face.vertices.map(index => result.mesh.vertices[index])
+      return sum + ((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])) / 2
+    }, 0)
+    expect(signedArea).toBeCloseTo(3, 10)
+    expect(result.mesh.edges).toEqual(rebuildEdges(result.mesh.faces))
+    expect(validateMeshData(result.mesh)).toEqual({ valid: true, errors: [] })
+    const viewport = triangulateMesh(mesh)
+    expect(viewport.positions).toHaveLength(27)
+    expect(viewport.faceIds).toEqual([0,0,0,0,0,0,0,0,0])
+  })
+
   it('keeps selected triangles selected without changing their topology', () => {
     const mesh = createBoxMesh()
     const triangle: MeshData = {
