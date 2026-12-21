@@ -184,3 +184,7 @@
 
 .uv-transform-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:8px 0}.uv-transform-actions button{min-width:0;padding:7px 3px;border:1px solid #354238;border-radius:6px;background:#202a22;color:#c5d4c7;font-size:9px}.uv-transform-actions button:active{background:#344a32;border-color:#a5d77b;color:#e4f5d7}.uv-editor-note{font-size:8px;line-height:1.5;color:#87968a;text-align:center;padding:3px 5px}
 @media(max-width:700px){.uv-transform-actions button{padding:9px 3px;font-size:10px}}
+
+
+/* Direct-manipulation UV island viewport */
+.uv-preview{width:100%;max-width:340px;touch-action:none;user-select:none;overflow:visible;cursor:grab}.uv-preview:active{cursor:grabbing}.uv-preview polygon{outline:none;cursor:grab;vector-effect:non-scaling-stroke}.uv-preview polygon:focus-visible{stroke:#fff;stroke-width:3}.uv-editor-note{font-size:11px;line-height:1.45;color:#aab8ad;margin:7px 0 10px}
