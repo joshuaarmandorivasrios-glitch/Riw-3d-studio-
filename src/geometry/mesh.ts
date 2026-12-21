@@ -2266,3 +2266,120 @@ export function separateSelectedFaces(mesh: MeshData, faceIndices: number[]): { 
     separated: compact(separatedFaces, mesh.name + ' Part'),
   }
 }
+
+
+/**
+ * Weld every vertex pair within a local-space distance threshold.
+ * Spatial hashing keeps neighbor discovery near-linear for evenly distributed
+ * meshes. Clusters are transitive; each cluster is replaced by its centroid.
+ * Face-corner UVs/materials survive where faces remain valid, and seam edges
+ * are remapped only when their endpoints remain distinct.
+ */
+export function mergeVerticesByDistance(mesh: MeshData, distance = 1e-4): { mesh: MeshData; mergedVertices: number } {
+  const sourceValidation = validateMeshData(mesh)
+  if (!sourceValidation.valid) throw new Error(`Cannot weld invalid mesh: ${sourceValidation.errors.join('; ')}`)
+  if (!Number.isFinite(distance) || distance <= 0 || distance > 1) {
+    throw new Error('Merge distance must be greater than zero and no more than 1 mesh unit')
+  }
+
+  const parent = mesh.vertices.map((_, index) => index)
+  const find = (value: number): number => {
+    let root = value
+    while (parent[root] !== root) root = parent[root]
+    while (parent[value] !== value) {
+      const next = parent[value]
+      parent[value] = root
+      value = next
+    }
+    return root
+  }
+  const unite = (a: number, b: number) => {
+    const rootA = find(a), rootB = find(b)
+    if (rootA !== rootB) parent[Math.max(rootA, rootB)] = Math.min(rootA, rootB)
+  }
+  const cell = (value: number) => Math.floor(value / distance)
+  const buckets = new Map<string, number[]>()
+  const bucketKey = (x: number, y: number, z: number) => `${x},${y},${z}`
+  for (let index = 0; index < mesh.vertices.length; index += 1) {
+    const point = mesh.vertices[index]
+    const cx = cell(point[0]), cy = cell(point[1]), cz = cell(point[2])
+    for (let dx = -1; dx <= 1; dx += 1) for (let dy = -1; dy <= 1; dy += 1) for (let dz = -1; dz <= 1; dz += 1) {
+      for (const candidate of buckets.get(bucketKey(cx + dx, cy + dy, cz + dz)) ?? []) {
+        const other = mesh.vertices[candidate]
+        if (Math.hypot(point[0] - other[0], point[1] - other[1], point[2] - other[2]) <= distance) unite(index, candidate)
+      }
+    }
+    const key = bucketKey(cx, cy, cz)
+    const bucket = buckets.get(key) ?? []
+    bucket.push(index)
+    buckets.set(key, bucket)
+  }
+
+  const clusters = new Map<number, number[]>()
+  parent.forEach((_, index) => {
+    const root = find(index)
+    const members = clusters.get(root) ?? []
+    members.push(index)
+    clusters.set(root, members)
+  })
+  const mergedVertices = [...clusters.values()].reduce((sum, members) => sum + members.length - 1, 0)
+  if (!mergedVertices) return { mesh, mergedVertices: 0 }
+
+  const remap = new Map<number, number>()
+  const vertices: Vec3[] = []
+  for (const [root, members] of [...clusters.entries()].sort((a, b) => a[0] - b[0])) {
+    const center: Vec3 = [0, 0, 0]
+    for (const index of members) {
+      const point = mesh.vertices[index]
+      center[0] += point[0] / members.length
+      center[1] += point[1] / members.length
+      center[2] += point[2] / members.length
+      remap.set(index, vertices.length)
+    }
+    vertices.push(center)
+  }
+
+  const faces: MeshFace[] = []
+  const seenFaces = new Set<string>()
+  for (const face of mesh.faces) {
+    const corners: Array<{ vertex: number; uv: Vec2 }> = []
+    face.vertices.forEach((oldIndex, cornerIndex) => {
+      const vertex = remap.get(oldIndex)!
+      if (corners[corners.length - 1]?.vertex !== vertex) corners.push({ vertex, uv: [...face.uvs[cornerIndex]] as Vec2 })
+    })
+    if (corners.length > 1 && corners[0].vertex === corners[corners.length - 1].vertex) corners.pop()
+    const unique = corners.filter((corner, index) => corners.findIndex(candidate => candidate.vertex === corner.vertex) === index)
+    if (unique.length < 3) continue
+    const indices = unique.map(corner => corner.vertex)
+    let nx = 0, ny = 0, nz = 0
+    for (let i = 0; i < indices.length; i += 1) {
+      const a = vertices[indices[i]], b = vertices[indices[(i + 1) % indices.length]]
+      nx += (a[1] - b[1]) * (a[2] + b[2])
+      ny += (a[2] - b[2]) * (a[0] + b[0])
+      nz += (a[0] - b[0]) * (a[1] + b[1])
+    }
+    if (Math.hypot(nx, ny, nz) <= 1e-10) continue
+    const key = [...indices].sort((a, b) => a - b).join(':')
+    if (seenFaces.has(key)) continue
+    seenFaces.add(key)
+    faces.push({ vertices: indices, uvs: unique.map(corner => corner.uv), materialIndex: face.materialIndex })
+  }
+  if (!faces.length) throw new Error('Merge by distance would remove every face')
+
+  const used = [...new Set(faces.flatMap(face => face.vertices))].sort((a, b) => a - b)
+  const compact = new Map(used.map((index, compactIndex) => [index, compactIndex]))
+  const compactFaces = faces.map(face => ({ ...face, vertices: face.vertices.map(index => compact.get(index)!) }))
+  const compactVertices = used.map(index => [...vertices[index]] as Vec3)
+  const edgeSet = new Set(rebuildEdges(compactFaces).map(([a, b]) => edgeKey(a, b)))
+  const seams = new Map<string, Edge>()
+  for (const [a, b] of mesh.seams ?? []) {
+    const nextA = compact.get(remap.get(a)!), nextB = compact.get(remap.get(b)!)
+    if (nextA === undefined || nextB === undefined || nextA === nextB) continue
+    const key = edgeKey(nextA, nextB)
+    if (edgeSet.has(key)) seams.set(key, nextA < nextB ? [nextA, nextB] : [nextB, nextA])
+  }
+  const result: MeshData = { name: mesh.name, vertices: compactVertices, edges: rebuildEdges(compactFaces), faces: compactFaces, seams: [...seams.values()] }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) throw new Error(`Merge by distance produced invalid topology: ${resultValidation.errors.join('; ')}`)
+  return { mesh: result, mergedVertices }
+}
