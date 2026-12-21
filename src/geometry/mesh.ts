@@ -1676,3 +1676,58 @@ export function recalculateClosedMeshNormals(mesh: MeshData): MeshData {
   if (!resultValidation.valid) throw new Error(`Normal recalculation produced invalid topology: ${resultValidation.errors.join('; ')}`)
   return result
 }
+
+
+export type UVTransform = {
+  offset?: Vec2
+  rotation?: number
+  scale?: number
+}
+
+/** Transform the UV coordinates of selected faces around their combined UV bounds center. */
+export function transformFaceUVs(mesh: MeshData, faceIndices: number[], transform: UVTransform): MeshData {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot transform UVs on invalid mesh: ${validation.errors.join('; ')}`)
+  if (!Array.isArray(faceIndices) || faceIndices.length === 0) throw new Error('Select at least one face for UV editing')
+  if (new Set(faceIndices).size !== faceIndices.length || faceIndices.some(index => !Number.isInteger(index) || index < 0 || index >= mesh.faces.length)) {
+    throw new Error('UV face selection contains duplicate or out-of-range indices')
+  }
+  const offset = transform.offset ?? [0, 0]
+  const rotation = transform.rotation ?? 0
+  const scale = transform.scale ?? 1
+  if (!Array.isArray(offset) || offset.length !== 2 || !offset.every(Number.isFinite) ||
+      !Number.isFinite(rotation) || !Number.isFinite(scale) || scale <= 0) {
+    throw new Error('UV transform values must be finite and scale must be positive')
+  }
+
+  const selected = new Set(faceIndices)
+  const points = faceIndices.flatMap(index => mesh.faces[index].uvs)
+  const minU = Math.min(...points.map(point => point[0]))
+  const maxU = Math.max(...points.map(point => point[0]))
+  const minV = Math.min(...points.map(point => point[1]))
+  const maxV = Math.max(...points.map(point => point[1]))
+  const centerU = (minU + maxU) / 2
+  const centerV = (minV + maxV) / 2
+  const cosine = Math.cos(rotation)
+  const sine = Math.sin(rotation)
+  const faces = mesh.faces.map((face, index) => selected.has(index) ? {
+    ...face,
+    vertices: [...face.vertices],
+    uvs: face.uvs.map(([u, v]) => {
+      const x = (u - centerU) * scale
+      const y = (v - centerV) * scale
+      return [
+        centerU + x * cosine - y * sine + offset[0],
+        centerV + x * sine + y * cosine + offset[1],
+      ] as Vec2
+    }),
+  } : {
+    ...face,
+    vertices: [...face.vertices],
+    uvs: face.uvs.map(([u, v]) => [u, v] as Vec2),
+  })
+  const result: MeshData = { ...mesh, vertices: mesh.vertices.map(point => [...point] as Vec3), edges: mesh.edges.map(edge => [...edge] as Edge), faces }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) throw new Error(`UV transform produced invalid mesh data: ${resultValidation.errors.join('; ')}`)
+  return result
+}
