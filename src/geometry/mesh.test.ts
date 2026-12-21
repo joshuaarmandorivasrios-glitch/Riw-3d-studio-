@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, mergeVertices, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, triangulateMesh, validateMeshData, type MeshData } from './mesh'
+import { bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, mergeVertices, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, triangulateMesh, validateMeshData, type MeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
   it('creates a valid closed box with eight vertices, twelve edges and six faces', () => {
@@ -597,5 +597,51 @@ describe('selected-face triangulation', () => {
     expect(() => triangulateSelectedFaces(mesh, [])).toThrow('Select at least one face')
     expect(() => triangulateSelectedFaces(mesh, [1, 1])).toThrow('duplicate')
     expect(() => triangulateSelectedFaces(mesh, [99])).toThrow('out of range')
+  })
+})
+
+
+describe('remove loose vertices', () => {
+  it('removes only unreferenced vertices and remaps topology without changing face data', () => {
+    const source = createBoxMesh()
+    source.vertices.push([9, 9, 9], [-4, 2, 7])
+    source.edges = rebuildEdges(source.faces)
+    const original = structuredClone(source)
+    const result = removeLooseVertices(source)
+    expect(source).toEqual(original)
+    expect(result.removed).toEqual([8, 9])
+    expect(result.mesh.vertices).toHaveLength(8)
+    expect(result.mesh.faces).toEqual(source.faces)
+    expect(result.mesh.edges).toEqual(rebuildEdges(result.mesh.faces))
+    expect(validateMeshData(result.mesh)).toEqual({ valid: true, errors: [] })
+  })
+
+  it('preserves face-corner UVs and material assignments after index remapping', () => {
+    const source: MeshData = {
+      name: 'Loose vertex before used vertices',
+      vertices: [[99,99,99],[0,0,0],[1,0,0],[1,1,0],[0,1,0]],
+      edges: [],
+      faces: [{ vertices: [1,2,3,4], uvs: [[0,0],[1,0],[1,1],[0,1]], materialIndex: 4 }],
+    }
+    source.edges = rebuildEdges(source.faces)
+    const result = removeLooseVertices(source)
+    expect(result.removed).toEqual([0])
+    expect(result.mesh.faces[0]).toEqual({
+      vertices: [0,1,2,3],
+      uvs: [[0,0],[1,0],[1,1],[0,1]],
+      materialIndex: 4,
+    })
+    expect(validateMeshData(result.mesh).valid).toBe(true)
+  })
+
+  it('returns a safe copy when no loose vertices exist and rejects invalid input', () => {
+    const mesh = createBoxMesh()
+    const result = removeLooseVertices(mesh)
+    expect(result.removed).toEqual([])
+    expect(result.mesh).not.toBe(mesh)
+    expect(result.mesh).toEqual(mesh)
+    const invalid = structuredClone(mesh)
+    invalid.faces[0].uvs.pop()
+    expect(() => removeLooseVertices(invalid)).toThrow('invalid mesh')
   })
 })
