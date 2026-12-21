@@ -26,7 +26,7 @@ export function setEdgeSeams(mesh: MeshData, edgeIndices: number[], marked: bool
   if (new Set(edgeIndices).size !== edgeIndices.length || edgeIndices.some(index => !Number.isInteger(index) || index < 0 || index >= mesh.edges.length)) {
     throw new Error('Edge selection contains duplicate or out-of-range indices')
   }
-  const seams = new Map((mesh.seams ?? []).map(([a, b]) => [edgeKey(a, b), a < b ? [a, b] as Edge : [b, a] as Edge]))
+  const seams = new Map<string, Edge>((mesh.seams ?? []).map(([a, b]): [string, Edge] => [edgeKey(a, b), a < b ? [a, b] : [b, a]]))
   for (const index of edgeIndices) {
     const [a, b] = mesh.edges[index]
     const key = edgeKey(a, b)
