@@ -1,3 +1,12 @@
+## 2026-12-21 — MCP edge loop and edge ring selection
+
+- Added authenticated MCP tools for selecting connected edge loops and opposite-edge rings from one or more seed edge indices.
+- The editor reuses the existing topology-aware selection algorithms; it does not invent paths through boundaries, irregular poles, non-quad faces or ambiguous topology.
+- The command switches the selected object into mesh Edit / Edge mode, clears incompatible component selections and highlights the resulting edges.
+- Primitive objects are converted to editable mesh data before the selection is displayed; selection itself does not alter polygon topology or UVs.
+- Added MCP tool-list, bridge forwarding and empty-seed schema tests. The editor still validates seed indices and rejects duplicates/out-of-range values.
+- Scope note: selection is a UI/editor state change, not a geometry edit, so it does not create an undo-history entry.
+
 
 ## 2026-12-21 — Quad Edge Slide foundation
 

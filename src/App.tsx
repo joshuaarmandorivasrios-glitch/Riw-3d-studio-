@@ -609,6 +609,19 @@ export default function App() {
             if(new Set(value).size!==value.length)throw new Error('Duplicate '+label+' indices are not allowed')
             return value as number[]
           }
+          if(detail.method==='mesh.selectEdgeLoop'||detail.method==='mesh.selectEdgeRing'){
+            const edgeIndices=indexList(params.edgeIndices,'edge',mesh.edges.length)
+            const selectedEdgeIndices=detail.method==='mesh.selectEdgeLoop'
+              ?getEdgeLoopSelection(mesh,edgeIndices)
+              :getEdgeRingSelection(mesh,edgeIndices)
+            if(!selectedEdgeIndices.length)throw new Error('No valid edge selection could be produced')
+            if(!object.meshData)applyScene(items.map(item=>item.id===object.id?{...item,meshData:mesh}:item))
+            setSelected(object.id);setMeshEdit(true);setMeshSelection('edge')
+            setSelectedFaces([]);setSelectedVertices([]);setSelectedEdges(selectedEdgeIndices);setMobileTab('settings')
+            notify((detail.method==='mesh.selectEdgeLoop'?'Edge loop':'Edge ring')+' selected · '+selectedEdgeIndices.length+' edges')
+            detail.respond({success:true,objectId:object.id,operation:detail.method,selectedEdgeIndices,selectedEdgeCount:selectedEdgeIndices.length})
+            return
+          }
           let meshData:MeshData
           if(detail.method==='mesh.extrudeFaces'){
             const faceIndices=indexList(params.faceIndices,'face',mesh.faces.length)

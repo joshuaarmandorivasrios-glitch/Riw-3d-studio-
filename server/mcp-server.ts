@@ -138,6 +138,14 @@ function createMcpServer() {
     description: 'Perform a topology-aware loop cut from a selected edge.',
     inputSchema: z.object({ objectId, edgeIndex: z.number().int().min(0).max(100000), factor: z.number().finite().min(0.002).max(0.998).default(0.5) }),
   }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('mesh.loopCut', args)) }] }))
+  server.registerTool('riw3d_mesh_select_edge_loop', {
+    description: 'Select the connected edge loop(s) reachable from one or more seed edges on a mesh. Traversal stops at irregular poles, boundaries and ambiguous topology.',
+    inputSchema: z.object({ objectId, edgeIndices: indices }),
+  }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('mesh.selectEdgeLoop', args)) }] }))
+  server.registerTool('riw3d_mesh_select_edge_ring', {
+    description: 'Select opposite edges across connected quad faces starting from one or more seed edges. Traversal stops at boundaries and non-quad or ambiguous topology.',
+    inputSchema: z.object({ objectId, edgeIndices: indices }),
+  }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('mesh.selectEdgeRing', args)) }] }))
   server.registerTool('riw3d_mesh_slide_edges', {
     description: 'Slide one connected selected edge chain or closed loop across manifold quad faces. The signed amount must be non-zero and between -1 and 1.',
     inputSchema: z.object({ objectId, edgeIndices: indices, amount: z.number().finite().min(-1).max(1).refine(value => Math.abs(value) >= 0.0000000001, 'Slide amount must be non-zero') }),

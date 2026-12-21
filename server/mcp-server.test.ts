@@ -133,6 +133,8 @@ describe('RIW 3D Studio MCP HTTP service', () => {
       'riw3d_mesh_subdivide_edges',
       'riw3d_mesh_set_face_uvs',
       'riw3d_mesh_loop_cut',
+      'riw3d_mesh_select_edge_loop',
+      'riw3d_mesh_select_edge_ring',
       'riw3d_mesh_slide_edges',
     ])
   })
@@ -281,6 +283,60 @@ describe('RIW 3D Studio MCP HTTP service', () => {
       expect(result.content?.[0]?.text).toContain('"edges":[1,4]')
     } finally {
       socket.close()
+    }
+  })
+
+  it('forwards edge-loop and edge-ring selection seeds to the editor bridge', async () => {
+    const socket = new WebSocket('ws://127.0.0.1:' + port + '/bridge')
+    await new Promise<void>((resolve, reject) => {
+      socket.once('open', resolve)
+      socket.once('error', reject)
+    })
+    socket.on('message', raw => {
+      const message = JSON.parse(raw.toString()) as { type?: string; id?: string; method?: string; params?: { edgeIndices?: number[] } }
+      if (message.type === 'request' && message.id && (message.method === 'mesh.selectEdgeLoop' || message.method === 'mesh.selectEdgeRing')) {
+        socket.send(JSON.stringify({
+          type: 'response',
+          id: message.id,
+          result: { success: true, operation: message.method, selectedEdgeIndices: message.params?.edgeIndices },
+        }))
+      }
+    })
+    try {
+      for (const [id, name, method] of [
+        [14, 'riw3d_mesh_select_edge_loop', 'mesh.selectEdgeLoop'],
+        [15, 'riw3d_mesh_select_edge_ring', 'mesh.selectEdgeRing'],
+      ] as const) {
+        const response = await postMcp(baseUrl, {
+          jsonrpc: '2.0',
+          id,
+          method: 'tools/call',
+          params: { name, arguments: { objectId: 'cube-1', edgeIndices: [1, 4] } },
+        })
+        expect(response.status).toBe(200)
+        const payload = parseRpcResponse(await response.text())
+        const result = payload.result as { content?: Array<{ text?: string }>; isError?: boolean }
+        expect(result.isError, result.content?.[0]?.text ?? 'MCP edge selection returned no diagnostic content').not.toBe(true)
+        expect(result.content?.[0]?.text).toContain('"operation":"' + method + '"')
+        expect(result.content?.[0]?.text).toContain('"selectedEdgeIndices":[1,4]')
+      }
+    } finally {
+      socket.close()
+    }
+  })
+
+  it('rejects empty edge-loop and edge-ring seed lists at the MCP schema boundary', async () => {
+    for (const name of ['riw3d_mesh_select_edge_loop', 'riw3d_mesh_select_edge_ring']) {
+      const response = await postMcp(baseUrl, {
+        jsonrpc: '2.0',
+        id: 16,
+        method: 'tools/call',
+        params: { name, arguments: { objectId: 'cube-1', edgeIndices: [] } },
+      })
+      expect(response.status).toBe(200)
+      const payload = parseRpcResponse(await response.text())
+      const result = payload.result as { isError?: boolean }
+      expect(result.isError).toBe(true)
     }
   })
 
