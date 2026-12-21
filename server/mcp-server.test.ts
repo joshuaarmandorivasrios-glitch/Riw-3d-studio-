@@ -87,7 +87,7 @@ describe('RIW 3D Studio MCP HTTP service', () => {
     expect(health.status).toBe(200)
   })
 
-  it('completes MCP initialization and advertises scene and mesh modeling tools', async () => {
+  it('completes MCP initialization and advertises scene, mesh, material and UV tools', async () => {
     const initialize = await postMcp(baseUrl, {
       jsonrpc: '2.0',
       id: 1,
@@ -121,11 +121,13 @@ describe('RIW 3D Studio MCP HTTP service', () => {
       'riw3d_object_visibility',
       'riw3d_object_duplicate',
       'riw3d_object_delete',
+      'riw3d_material_set',
       'riw3d_mesh_extrude_faces',
       'riw3d_mesh_inset_faces',
       'riw3d_mesh_bevel_faces',
       'riw3d_mesh_move_vertices',
       'riw3d_mesh_subdivide_edges',
+      'riw3d_mesh_set_face_uvs',
       'riw3d_mesh_loop_cut',
     ])
   })
