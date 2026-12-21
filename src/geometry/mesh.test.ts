@@ -23,10 +23,13 @@ describe('RIW editable mesh kernel', () => {
 
   it('preserves only UV seams whose edges survive topology changes', () => {
     const source = createBoxMesh()
-    const marked = setEdgeSeams(source, [0, 1], true)
-    const next = { ...source, edges: source.edges.filter((_, index) => index !== 0) }
+    const retainedIndex = source.edges.findIndex(([a, b]) => (a === 0 && b === 1) || (a === 1 && b === 0))
+    const removedIndex = source.edges.findIndex(([a, b]) => a > 2 || b > 2)
+    const marked = setEdgeSeams(source, [retainedIndex, removedIndex], true)
+    const faces = [{ vertices: [0, 1, 2], uvs: [[0, 0], [1, 0], [0, 1]] as [number, number][], materialIndex: 0 }]
+    const next: MeshData = { name: 'Triangle', vertices: [[0, 0, 0], [1, 0, 0], [0, 1, 0]], faces, edges: rebuildEdges(faces) }
     const preserved = preserveEdgeSeams(marked, next)
-    expect(preserved.seams).toEqual([source.edges[1]])
+    expect(preserved.seams).toEqual([[0, 1]])
     expect(validateMeshData(preserved).valid).toBe(true)
   })
 
