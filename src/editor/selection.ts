@@ -86,3 +86,57 @@ export function selectConnectedFaces(mesh: MeshData, seeds: readonly number[]): 
 
   return [...visited].sort((a, b) => a - b)
 }
+
+/**
+ * Walk an edge loop through opposite edges of adjacent quad faces.
+ * Stops at boundaries, non-quad faces and ambiguous/non-manifold topology.
+ */
+export function getEdgeLoopSelection(mesh: MeshData, seedEdgeIndices: readonly number[]): number[] {
+  const validSeeds = [...new Set(seedEdgeIndices.filter(index =>
+    Number.isInteger(index) && index >= 0 && index < mesh.edges.length,
+  ))]
+  if (!validSeeds.length) return []
+
+  const edgeIndexByKey = new Map<string, number>()
+  mesh.edges.forEach(([a, b], index) => edgeIndexByKey.set(edgeKey(a, b), index))
+
+  const edgeFaces = new Map<string, number[]>()
+  mesh.faces.forEach((face, faceIndex) => {
+    for (let corner = 0; corner < face.vertices.length; corner += 1) {
+      const a = face.vertices[corner]
+      const b = face.vertices[(corner + 1) % face.vertices.length]
+      if (!Number.isInteger(a) || !Number.isInteger(b) || a === b) continue
+      const key = edgeKey(a, b)
+      const attached = edgeFaces.get(key) ?? []
+      attached.push(faceIndex)
+      edgeFaces.set(key, attached)
+    }
+  })
+
+  const selected = new Set<number>(validSeeds)
+  const queue = [...validSeeds]
+  for (let cursor = 0; cursor < queue.length; cursor += 1) {
+    const [a, b] = mesh.edges[queue[cursor]]
+    const attached = edgeFaces.get(edgeKey(a, b)) ?? []
+    // A non-manifold edge has no unambiguous loop continuation.
+    if (attached.length > 2) continue
+    for (const faceIndex of attached) {
+      const face = mesh.faces[faceIndex]
+      if (face.vertices.length !== 4) continue
+      const corner = face.vertices.findIndex((vertex, index) =>
+        edgeKey(vertex, face.vertices[(index + 1) % face.vertices.length]) === edgeKey(a, b),
+      )
+      if (corner < 0) continue
+      const oppositeA = face.vertices[(corner + 2) % 4]
+      const oppositeB = face.vertices[(corner + 3) % 4]
+      const oppositeIndex = edgeIndexByKey.get(edgeKey(oppositeA, oppositeB))
+      if (oppositeIndex === undefined || selected.has(oppositeIndex)) continue
+      const oppositeFaces = edgeFaces.get(edgeKey(oppositeA, oppositeB)) ?? []
+      if (oppositeFaces.length > 2) continue
+      selected.add(oppositeIndex)
+      queue.push(oppositeIndex)
+    }
+  }
+
+  return [...selected].sort((a, b) => a - b)
+}
