@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getBoundaryEdgeSelection, getEdgeLoopSelection, getEdgeRingSelection, getFaceNeighbors, getNonManifoldEdgeSelection, getSharpEdgeSelection, growFaceSelection, selectConnectedFaces, shrinkFaceSelection, toggleIndexSelection } from './selection'
+import { getBoundaryEdgeSelection, getBoundaryVertexSelection, getEdgeLoopSelection, getEdgeRingSelection, getFaceNeighbors, getLooseVertexSelection, getNonManifoldEdgeSelection, getNonManifoldVertexSelection, getSharpEdgeSelection, growFaceSelection, selectConnectedFaces, shrinkFaceSelection, toggleIndexSelection } from './selection'
 import type { MeshData } from '../geometry/mesh'
 
 describe('mesh selection state', () => {
@@ -155,4 +155,39 @@ describe('sharp edge selection by dihedral angle', () => {
  it('does not select coplanar edges or boundary edges',()=>{expect(getSharpEdgeSelection(quadStripMesh,1)).toEqual([]);expect(getSharpEdgeSelection(folded,0)).toEqual([0])})
  it('rejects thresholds outside 0–180 degrees',()=>{expect(()=>getSharpEdgeSelection(folded,-1)).toThrow('between 0 and 180');expect(()=>getSharpEdgeSelection(folded,181)).toThrow('between 0 and 180');expect(()=>getSharpEdgeSelection(folded,Number.NaN)).toThrow('between 0 and 180')})
  it('excludes non-manifold edges',()=>{const mesh:MeshData={name:'three-face',vertices:[[0,0,0],[1,0,0],[0,1,0],[0,-1,0],[0,0,1]],edges:[[0,1],[1,2],[2,0],[0,3],[3,1],[1,4],[4,0]],faces:[{vertices:[0,1,2],uvs:[[0,0],[1,0],[0,1]],materialIndex:0},{vertices:[1,0,3],uvs:[[0,0],[1,0],[0,1]],materialIndex:0},{vertices:[0,1,4],uvs:[[0,0],[1,0],[0,1]],materialIndex:0}]};expect(getSharpEdgeSelection(mesh,1)).not.toContain(0)})
+})
+
+
+describe('vertex topology filters', () => {
+  const looseAndOpenMesh: MeshData = {
+    name: 'loose-and-open',
+    vertices: [...quadStripMesh.vertices, [8, 8, 0], [9, 8, 0]],
+    edges: [...quadStripMesh.edges, [6, 7]],
+    faces: quadStripMesh.faces,
+  }
+
+  it('selects vertices not referenced by any face, including wire-only vertices', () => {
+    expect(getLooseVertexSelection(looseAndOpenMesh)).toEqual([6, 7])
+    expect(getLooseVertexSelection(quadStripMesh)).toEqual([])
+  })
+
+  it('selects unique endpoints of all boundary edges', () => {
+    expect(getBoundaryVertexSelection(quadStripMesh)).toEqual([0, 1, 2, 4, 5])
+    expect(getBoundaryVertexSelection({ ...quadStripMesh, faces: [] })).toEqual([])
+  })
+
+  it('selects endpoints of non-manifold edges without duplicates', () => {
+    const mesh: MeshData = {
+      name: 'non-manifold-vertex-filter',
+      vertices: [[0,0,0],[1,0,0],[0,1,0],[0,-1,0],[0,0,1]],
+      edges: [[0,1],[1,2],[2,0],[0,3],[3,1],[1,4],[4,0]],
+      faces: [
+        { vertices:[0,1,2], uvs:[[0,0],[1,0],[0,1]], materialIndex:0 },
+        { vertices:[1,0,3], uvs:[[0,0],[1,0],[0,1]], materialIndex:0 },
+        { vertices:[0,1,4], uvs:[[0,0],[1,0],[0,1]], materialIndex:0 },
+      ],
+    }
+    expect(getNonManifoldVertexSelection(mesh)).toEqual([0, 1])
+    expect(getNonManifoldVertexSelection(quadStripMesh)).toEqual([])
+  })
 })
