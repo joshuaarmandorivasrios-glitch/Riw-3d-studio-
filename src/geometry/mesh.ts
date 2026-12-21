@@ -1125,3 +1125,40 @@ export function bridgeBoundaryLoops(mesh: MeshData, edgeIndices: number[]): Mesh
   if (!resultValidation.valid) throw new Error(`Boundary bridge produced invalid topology: ${resultValidation.errors.join('; ')}`)
   return result
 }
+
+
+/**
+ * Reverse the winding of selected polygon faces while keeping each UV attached
+ * to its original vertex corner. The operation is immutable and topology-safe.
+ */
+export function flipSelectedFaces(mesh: MeshData, faceIndices: readonly number[]): MeshData {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot flip faces on invalid mesh: ${validation.errors.join('; ')}`)
+  if (!faceIndices.length) throw new Error('Select at least one face to flip')
+  const selected = new Set<number>()
+  for (const index of faceIndices) {
+    if (!Number.isInteger(index) || index < 0 || index >= mesh.faces.length) {
+      throw new Error('Face selection contains an out-of-range index')
+    }
+    if (selected.has(index)) throw new Error('Face selection contains duplicate indices')
+    selected.add(index)
+  }
+  const faces = mesh.faces.map((face, index) => selected.has(index) ? ({
+    vertices: [...face.vertices].reverse(),
+    uvs: face.uvs.map(uv => [...uv] as Vec2).reverse(),
+    materialIndex: face.materialIndex,
+  }) : ({
+    vertices: [...face.vertices],
+    uvs: face.uvs.map(uv => [...uv] as Vec2),
+    materialIndex: face.materialIndex,
+  }))
+  const result: MeshData = {
+    name: mesh.name,
+    vertices: mesh.vertices.map(vertex => [...vertex] as Vec3),
+    edges: rebuildEdges(faces),
+    faces,
+  }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) throw new Error(`Face flip produced invalid topology: ${resultValidation.errors.join('; ')}`)
+  return result
+}
