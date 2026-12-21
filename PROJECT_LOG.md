@@ -602,3 +602,12 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Every edit still flows through the normal scene/history pipeline, so undo/redo remains available.
 - Added unit coverage for full selected movement, smooth neighboring falloff, outside-radius stability, immutability, topology validation and invalid inputs; added Android-sized browser coverage for the toggle and radius slider.
 - GitHub Actions validation is pending for the latest branch head; no physical-device test is claimed.
+
+
+## 2026-12-21 — Touch transform snapping
+
+- Added a mobile-first Snap toggle to the transform tool strip, with configurable increments (0.1, 0.25, 0.5 and 1.0).
+- Wired the same increment into Three.js transform controls: translation snaps in scene units, rotation snaps in degrees, and scale snaps by the selected increment.
+- Snapping is opt-in and defaults OFF, preserving existing freeform manipulation. It applies to Move, Rotate and Scale gizmos.
+- Added Android-sized browser E2E coverage for the toggle state and increment selection.
+- Validation is pending the GitHub Actions run for this commit. No claim of physical-device testing is made.

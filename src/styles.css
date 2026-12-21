@@ -178,3 +178,6 @@
 .proportional-radius-control span{display:flex;justify-content:space-between;align-items:center}
 .proportional-radius-control b{color:#d5efb8;font-variant-numeric:tabular-nums}
 .proportional-radius-control input{width:100%;accent-color:#a8d77a;touch-action:pan-x}
+
+/* Touch-first transform snapping controls */
+.transform-snap-step{display:flex;align-items:center;gap:5px;padding:0 7px;border:1px solid #354137;border-radius:8px;background:#1b241d;color:#9eac9f;font:9px 'DM Mono';white-space:nowrap}.transform-snap-step select{max-width:58px;border:0;outline:0;background:transparent;color:#dce8dc;padding:7px 0;font:10px 'DM Mono'}.mobile-tool-strip button[aria-pressed='true']{background:#b9f36c;color:#172116}
