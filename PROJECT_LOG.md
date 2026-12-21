@@ -386,3 +386,12 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Preserved the existing dark workspace, viewport and mobile bottom navigation; this is an incremental UX pass rather than a full visual redesign.
 - Validation note: the prior Subdivision CI run #50812389081 was cancelled during dependency installation after later commits superseded it. A fresh CI run is required for the combined Subdivision + UX branch head. No passing test or Android-device result is claimed.
 - Next: continue the Blender-like modeling track with topology selection/operations, then improve the workspace with dedicated tool categories, clearer property sections and keyboard/touch shortcuts.
+
+## Work session — 2026-12-21 · Edge-loop selection and UX test repair
+
+- Added `getEdgeLoopSelection` in `src/editor/selection.ts`: traverses opposite edges through connected quad faces, keeps multiple valid seed edges, and stops at boundaries, non-quad faces or ambiguous non-manifold edges.
+- Added topology tests for a two-quad strip, invalid/duplicate seed indices and a non-quad continuation boundary.
+- Exposed **Select edge loop** in Edge edit mode. This is a selection operation; it does not modify geometry. Existing **Loop cut** remains a separate topology operation.
+- Repaired the guided workflow's accessible button names after the Android browser suite detected duplicate exact names (`Create` and `Face`). The guide actions now use distinct labels so existing mobile tests can target the original editor controls reliably.
+- CI run #50813168173: TypeScript validation, geometry tests and production build passed; 22 browser checks passed, while 3 Android-sized browser checks failed due to duplicate accessible button names introduced by the guide. The labels have been disambiguated in the latest source; a new CI run is required to verify the repair.
+- Next: implement a separate, well-defined edge-ring traversal and then topology operations such as dissolve, fill and bridge. Edge ring is intentionally not conflated with edge loop.
