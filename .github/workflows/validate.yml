@@ -1,10 +1,9 @@
 name: Validate RIW 3D Studio
 
 on:
+  # Validate every feature branch, including stacked phase branches.
   push:
-    branches: [main, master]
   pull_request:
-    branches: [main, master]
   workflow_dispatch:
 
 permissions:

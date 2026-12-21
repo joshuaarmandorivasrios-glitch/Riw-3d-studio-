@@ -125,3 +125,8 @@
 .optimization-report>div strong{color:#dce8dc;text-align:right;font-variant-numeric:tabular-nums}
 .optimization-report small{color:#778579;font-size:8px;line-height:1.5}
 @media(max-width:700px){.optimization-report{left:10px;top:auto;bottom:42px;transform:none;width:min(280px,calc(100% - 20px));max-height:42%;padding:10px}}
+
+
+/* Interactive diagnostics must receive taps above the WebGL canvas. */
+.performance-panel{z-index:30;pointer-events:auto;touch-action:pan-y}
+.performance-panel .complexity-row,.performance-panel .optimization-preview button{position:relative;z-index:1;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
