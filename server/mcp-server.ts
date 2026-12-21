@@ -79,6 +79,32 @@ function createMcpServer() {
     description: 'Delete an existing scene object. The caller must explicitly pass confirm=true.',
     inputSchema: z.object({ objectId, confirm: z.literal(true) }),
   }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('scene.delete', args)) }] }))
+  const indices = z.array(z.number().int().min(0).max(100000)).min(1).max(10000)
+  const amount = z.number().finite().min(-1000).max(1000)
+  server.registerTool('riw3d_mesh_extrude_faces', {
+    description: 'Extrude selected polygon faces by a bounded distance.',
+    inputSchema: z.object({ objectId, faceIndices: indices, distance: z.number().finite().min(-100).max(100) }),
+  }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('mesh.extrudeFaces', args)) }] }))
+  server.registerTool('riw3d_mesh_inset_faces', {
+    description: 'Inset selected polygon faces by a bounded amount.',
+    inputSchema: z.object({ objectId, faceIndices: indices, amount: z.number().finite().min(0.001).max(10) }),
+  }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('mesh.insetFaces', args)) }] }))
+  server.registerTool('riw3d_mesh_bevel_faces', {
+    description: 'Apply a bevel operation to selected polygon faces.',
+    inputSchema: z.object({ objectId, faceIndices: indices, width: z.number().finite().min(0.001).max(0.489), depth: amount }),
+  }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('mesh.bevelFaces', args)) }] }))
+  server.registerTool('riw3d_mesh_move_vertices', {
+    description: 'Move selected mesh vertices by a bounded XYZ delta.',
+    inputSchema: z.object({ objectId, vertexIndices: indices, delta: vector }),
+  }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('mesh.moveVertices', args)) }] }))
+  server.registerTool('riw3d_mesh_subdivide_edges', {
+    description: 'Subdivide selected mesh edges by inserting midpoints.',
+    inputSchema: z.object({ objectId, edgeIndices: indices }),
+  }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('mesh.splitEdges', args)) }] }))
+  server.registerTool('riw3d_mesh_loop_cut', {
+    description: 'Perform a topology-aware loop cut from a selected edge.',
+    inputSchema: z.object({ objectId, edgeIndex: z.number().int().min(0).max(100000), factor: z.number().finite().min(0.002).max(0.998).default(0.5) }),
+  }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('mesh.loopCut', args)) }] }))
   return server
 }
 
