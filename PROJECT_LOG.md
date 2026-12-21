@@ -710,3 +710,11 @@ A roadmap item is complete only when its implementation exists, automated checks
 - The remaining browser failure was a strict-mode ambiguity because the filename `checker.png` appeared in two material-slot UI locations. The PBR upload and persistence assertions were not reporting a product failure.
 - Scoped the filename assertion to the **Face material slots** region in commit `b36f32cbf9f8a2a774f96a2ffa8ed92a686ccde3`.
 - A fresh GitHub Actions run for the updated PR head is required before this PBR phase is marked fully validated. No physical Android-device test is claimed.
+
+
+## 2026-12-21 — PBR texture E2E selector follow-up
+
+- GitHub Actions run `50857281939` passed TypeScript validation, all 123 geometry tests and the production build; 25/26 Android-sized browser tests passed.
+- The remaining E2E failure was another strict-mode duplicate filename locator (`roughness.png` appeared in the slot summary and map row). The same ambiguity could affect metalness and normal filenames.
+- Scoped all three PBR filename assertions to the **Face material slots** region in commit `9cf71f51e4d0a5ad57ab8ef7da3765f0c0cf6a1e`.
+- Awaiting a fresh CI run for the repaired branch head. No physical Android-device validation is claimed.
