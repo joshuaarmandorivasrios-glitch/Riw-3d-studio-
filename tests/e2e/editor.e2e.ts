@@ -38,7 +38,19 @@ function makeTriangleGlb(): Buffer {
   return glb
 }
 
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+
+async function dispatchMcpCommand(page: Page, method: string): Promise<unknown> {
+  return page.evaluate((command) => new Promise((resolve, reject) => {
+    window.dispatchEvent(new CustomEvent('riw3d:mcp-command', {
+      detail: {
+        method: command,
+        params: {},
+        respond: (result: unknown, error?: string) => error ? reject(new Error(error)) : resolve(result),
+      },
+    }))
+  }), method)
+}
 
 test('editor loads and creates a primitive from the create sheet', async ({ page }) => {
   await page.goto('/')
@@ -109,6 +121,49 @@ test('exports a binary GLB model from the Android-sized editor', async ({ page }
   await page.getByRole('button', { name: 'Exportar GLB' }).last().click()
   const download = await downloadPromise
   expect(download.suggestedFilename()).toBe('riw-model.glb')
+})
+
+test('MCP project save persists the current scene and native export downloads a project file', async ({ page }) => {
+  await page.addInitScript(() => localStorage.removeItem('riw3d-scene'))
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Create' }).click()
+  await page.getByRole('button', { name: /Cube/ }).click()
+  await expect(page.getByText('2 OBJECTS')).toBeVisible()
+
+  const saved = await dispatchMcpCommand(page, 'project.save') as { success: boolean; objectCount: number }
+  expect(saved.success).toBe(true)
+  expect(saved.objectCount).toBe(2)
+  const storedCount = await page.evaluate(() => {
+    const stored = JSON.parse(localStorage.getItem('riw3d-scene') || '[]')
+    return Array.isArray(stored) ? stored.length : -1
+  })
+  expect(storedCount).toBe(2)
+
+  const downloadPromise = page.waitForEvent('download')
+  const exported = await dispatchMcpCommand(page, 'project.export') as { success: boolean; filename: string; objectCount: number }
+  const download = await downloadPromise
+  expect(exported.success).toBe(true)
+  expect(exported.objectCount).toBe(2)
+  expect(download.suggestedFilename()).toBe(exported.filename)
+  expect(download.suggestedFilename()).toMatch(/\.riw3d\.json$/)
+})
+
+test('MCP history commands undo and redo real editor scene changes', async ({ page }) => {
+  await page.addInitScript(() => localStorage.removeItem('riw3d-scene'))
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Create' }).click()
+  await page.getByRole('button', { name: /Cube/ }).click()
+  await expect(page.getByText('2 OBJECTS')).toBeVisible()
+
+  const undone = await dispatchMcpCommand(page, 'history.undo') as { success: boolean; direction: string }
+  expect(undone.success).toBe(true)
+  expect(undone.direction).toBe('undo')
+  await expect(page.getByText('1 OBJECTS')).toBeVisible()
+
+  const redone = await dispatchMcpCommand(page, 'history.redo') as { success: boolean; direction: string }
+  expect(redone.success).toBe(true)
+  expect(redone.direction).toBe('redo')
+  await expect(page.getByText('2 OBJECTS')).toBeVisible()
 })
 
 test('PWA manifest, service worker and offline app shell are available', async ({ page }) => {
