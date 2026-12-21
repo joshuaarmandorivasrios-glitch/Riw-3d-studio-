@@ -215,3 +215,13 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Updated the connection guide to document the current tools and safety boundaries.
 - These changes are committed on the feature branch but are **not yet validated by a new CI run**. The earlier green run #50730313727 validates the preceding read-only milestone, not this write-command slice.
 - Next: inspect CI for this exact branch head, fix any failures, then extend tests to editor-side command handling and begin local Termux verification. No Android or remote ChatGPT connection is claimed.
+
+
+### CI milestone — controlled scene editing passed
+
+- GitHub Actions run #50731102928 completed successfully (all 8 validation steps passed) for the initial scene write-command slice.
+- Expanded MCP tools for mesh modeling: face extrusion, inset, bevel, vertex movement, edge subdivision and loop cut.
+- Editor-side mesh commands convert supported primitives to editable mesh data when needed, validate selections and numeric inputs, run existing geometry algorithms, validate resulting topology and apply changes through the editor history.
+- Added MCP schema/forwarding tests for mesh extrusion and invalid bounds.
+- Updated connection documentation with the mesh tool inventory.
+- Latest mesh-operation changes are committed but still require their own CI run; do not treat run #50731102928 as validating this newer slice.
