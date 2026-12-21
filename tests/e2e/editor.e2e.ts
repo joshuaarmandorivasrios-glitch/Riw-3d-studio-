@@ -44,6 +44,8 @@ test('editor loads and creates a primitive from the create sheet', async ({ page
   await page.goto('/')
   await expect(page.getByText('RIW', { exact: false }).first()).toBeVisible()
   await expect(page.getByText('3D VIEWPORT')).toBeVisible()
+  await expect(page.locator('.fps-counter')).toBeVisible()
+  await expect(page.locator('.fps-counter')).toHaveText(/FPS\s+\d+/)
   await expect(page.getByRole('button', { name: 'Persp' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Front' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Side' })).toBeVisible()
