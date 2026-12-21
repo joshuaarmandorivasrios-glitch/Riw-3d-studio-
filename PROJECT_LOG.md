@@ -799,3 +799,14 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Selection is non-destructive and does not alter mesh topology, seam metadata or UV coordinates.
 - The preceding branch head's CI was still running when this entry was written; this latest head requires fresh validation.
 - Commits: `c7f4745f2c0155134af3a067e74b6f4c8fbb6c52`, `5f16eb3ece4909f112a9bc1994f3c7d9dc94d8c5`.
+
+
+## 2026-12-21 — UV workflow + sculpt batch (draft validation)
+
+- **Connected UV island selection:** UV Editor now derives islands from shared mesh edges whose per-corner UV coordinates match. Tapping any face selects the complete connected island; Shift adds/removes complete islands.
+- **UV overlap inspection:** added triangle-clipping intersection-area diagnostics. Shared borders alone are ignored. The safe inspection cap is 2,000 selected triangles; pairs are reported by face indices and overlap area. The UV Editor marks affected faces red and reports overlap-pair count.
+- **UV packing:** added deterministic rotated shelf packing with a binary-searched uniform scale and configurable gutter. Selected connected islands are packed into the 0–1 atlas; unselected faces are preserved.
+- **Curved projection:** added spherical longitude/latitude projection for selected faces, followed by atlas packing. This is a practical spherical chart, not a conformal least-squares unwrap; poles and extreme distortion remain limitations.
+- **Sculpt foundation:** added immutable, validated local-space Draw, Inflate and Smooth brush kernel with smoothstep falloff, bounded radius/strength and topology-neighbor smoothing. Vertex-mode controls expose brush, radius, strength and apply action. The current UI applies a brush around the centroid of selected vertices (or mesh bounds when none are selected); continuous viewport stroke painting, dynamic topology and remeshing remain future work.
+- Added unit tests for connected/disconnected UV islands, positive-area overlaps vs shared borders, atlas packing, spherical projection, sculpt modes, immutability and invalid brush parameters. Added Android-sized browser assertions for the new UV and sculpt controls.
+- New isolated branch: `feat/uv-workflow-sculpt-batch`, based on `feat/riw-ai-agent-foundation`. No changes to `main`; previous PR #16 remains untouched. Fresh GitHub Actions validation is pending for the batch head.
