@@ -322,3 +322,15 @@ A roadmap item is complete only when its implementation exists, automated checks
 - This validates the repository after adding the two-session Termux startup and security instructions. It is not a physical Android/Termux execution and does not establish a remote ChatGPT connection.
 - Draft PR #15 remains open and unmerged; `main` remains untouched.
 - Next: start the MCP server and Vite editor on the user's Android device, verify the local `AI LINKED` indicator, and then test authenticated local MCP status before configuring any public HTTPS tunnel.
+
+
+## Work session — 2026-12-21 · RIW AI Agent foundation
+
+- Created feature branch `feat/riw-ai-agent-foundation` from `feat/mcp-connection-foundation`; PR #15 remains open, draft and unmerged. `main` is untouched.
+- Re-checked the repository, MCP server, browser bridge, server integration tests, Vite configuration and project roadmap before planning the next phase.
+- Confirmed the current branch has a real MCP HTTP → browser editor round-trip test and the latest CI run #50799236406 passed all nine validation stages on head `752bdbc65e702d034f43f1308aad86905983697b`.
+- Confirmed the current MCP service uses a static Bearer token. This is suitable for the existing local test path but is not yet the OAuth 2.1 authorization flow expected for an authenticated ChatGPT custom MCP connection.
+- Checked current OpenAI documentation: custom MCP connections are supported on ChatGPT web for Business and Enterprise/Edu workspaces, not in the mobile app; authenticated MCP integrations use OAuth 2.1. The user's current Free Android surface therefore cannot directly attach this custom server.
+- Added `docs/RIW_AI_AGENT_ARCHITECTURE.md` to define the intended natural-language agent workflow, OAuth/security prerequisites, execution receipts, safety gates and a no-routine-Termux-command user experience.
+- No provider was substituted, no API billing was introduced, no public tunnel was created, and no remote ChatGPT connection is claimed.
+- Next: audit the MCP authorization/transport implementation and design the OAuth 2.1 path without weakening the local-only security model. Keep the user out of shell/JSON workflows; all repository changes should be made through the GitHub workflow where possible.
