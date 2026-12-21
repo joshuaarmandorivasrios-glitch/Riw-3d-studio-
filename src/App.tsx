@@ -61,54 +61,73 @@ type ReferenceView = 'front' | 'side' | 'rear' | 'top' | 'interior'
 
 
 function UVEditor({ mesh, faceIndices, onCommit, onSelectionChange }: { mesh: MeshData; faceIndices: number[]; onCommit: (mesh: MeshData) => void; onSelectionChange: (faces: number[]) => void }) {
-  const svgRef = useRef<SVGSVGElement>(null)
-  const dragRef = useRef<{ startX:number; startY:number; faces:number[]; face:number; moved:boolean } | null>(null)
-  const allUVs = mesh.faces.flatMap(face => face.uvs)
-  const minU = Math.min(0, ...allUVs.map(uv => uv[0]))
-  const maxU = Math.max(1, ...allUVs.map(uv => uv[0]))
-  const minV = Math.min(0, ...allUVs.map(uv => uv[1]))
-  const maxV = Math.max(1, ...allUVs.map(uv => uv[1]))
-  const span = Math.max(maxU - minU, maxV - minV, 1)
-  const padU = (span - (maxU - minU)) / 2
-  const padV = (span - (maxV - minV)) / 2
-  const x = (u: number) => 20 + ((u - minU + padU) / span) * 180
-  const y = (v: number) => 200 - ((v - minV + padV) / span) * 180
-  const selectIsland = (face:number, additive:boolean) => onSelectionChange(additive ? (faceIndices.includes(face) ? faceIndices.filter(value=>value!==face) : [...faceIndices,face]) : [face])
-  const startDrag = (event: React.PointerEvent<SVGPolygonElement>, face:number) => {
-    event.preventDefault()
-    const svg=event.currentTarget.ownerSVGElement
-    if(!svg)return
-    const nextFaces=event.shiftKey ? (faceIndices.includes(face)?faceIndices.filter(value=>value!==face):[...faceIndices,face]) : faceIndices.includes(face)?faceIndices:[face]
+  const [marquee,setMarquee]=useState<{x:number;y:number;width:number;height:number}|null>(null)
+  const dragRef=useRef<{mode:'island'|'box';startX:number;startY:number;clientX:number;clientY:number;faces:number[];face:number|null;additive:boolean}|null>(null)
+  const allUVs=mesh.faces.flatMap(face=>face.uvs)
+  const minU=Math.min(0,...allUVs.map(uv=>uv[0])),maxU=Math.max(1,...allUVs.map(uv=>uv[0]))
+  const minV=Math.min(0,...allUVs.map(uv=>uv[1])),maxV=Math.max(1,...allUVs.map(uv=>uv[1]))
+  const span=Math.max(maxU-minU,maxV-minV,1),padU=(span-(maxU-minU))/2,padV=(span-(maxV-minV))/2
+  const x=(u:number)=>20+((u-minU+padU)/span)*180
+  const y=(v:number)=>200-((v-minV+padV)/span)*180
+  const svgPoint=(event:React.PointerEvent<SVGSVGElement>)=>{const rect=event.currentTarget.getBoundingClientRect();return {x:(event.clientX-rect.left)*220/rect.width,y:(event.clientY-rect.top)*220/rect.height}}
+  const selectIsland=(face:number,additive:boolean)=>onSelectionChange(additive?(faceIndices.includes(face)?faceIndices.filter(value=>value!==face):[...faceIndices,face]):[face])
+  const startIslandDrag=(event:React.PointerEvent<SVGPolygonElement>,face:number)=>{
+    event.preventDefault();event.stopPropagation()
+    const svg=event.currentTarget.ownerSVGElement;if(!svg)return
+    const nextFaces=event.shiftKey?(faceIndices.includes(face)?faceIndices.filter(value=>value!==face):[...faceIndices,face]):faceIndices.includes(face)?faceIndices:[face]
     onSelectionChange(nextFaces)
-    if(!nextFaces.includes(face)){dragRef.current=null;return}
-    dragRef.current={startX:event.clientX,startY:event.clientY,faces:nextFaces,face,moved:false}
+    if(!nextFaces.includes(face))return
+    dragRef.current={mode:'island',startX:event.clientX,startY:event.clientY,clientX:event.clientX,clientY:event.clientY,faces:nextFaces,face,additive:event.shiftKey}
     svg.setPointerCapture(event.pointerId)
   }
-  const finishDrag = (event:React.PointerEvent<SVGSVGElement>) => {
-    const drag=dragRef.current
-    if(!drag)return
-    dragRef.current=null
-    const dx=event.clientX-drag.startX
-    const dy=event.clientY-drag.startY
-    if(Math.hypot(dx,dy)<4)return
-    const rect=event.currentTarget.getBoundingClientRect()
-    if(!rect.width)return
-    try { onCommit(transformFaceUVs(mesh,drag.faces,{offset:[dx*220/rect.width*span/180,-dy*220/rect.height*span/180]})) }
-    catch(error){window.alert(error instanceof Error?error.message:'UV island move failed')}
+  const startMarquee=(event:React.PointerEvent<SVGSVGElement>)=>{
+    if((event.target as Element).closest?.('polygon'))return
+    event.preventDefault()
+    const point=svgPoint(event)
+    dragRef.current={mode:'box',startX:point.x,startY:point.y,clientX:event.clientX,clientY:event.clientY,faces:[...faceIndices],face:null,additive:event.shiftKey}
+    event.currentTarget.setPointerCapture(event.pointerId)
+    setMarquee({x:point.x,y:point.y,width:0,height:0})
   }
-  const apply = (transform: Parameters<typeof transformFaceUVs>[2], label: string) => {
-    try { onCommit(transformFaceUVs(mesh, faceIndices, transform)) }
-    catch (error) { window.alert(error instanceof Error ? error.message : label + ' failed') }
+  const movePointer=(event:React.PointerEvent<SVGSVGElement>)=>{
+    const drag=dragRef.current;if(!drag)return
+    if(drag.mode==='island')return
+    const point=svgPoint(event)
+    setMarquee({x:Math.min(drag.startX,point.x),y:Math.min(drag.startY,point.y),width:Math.abs(point.x-drag.startX),height:Math.abs(point.y-drag.startY)})
+  }
+  const finishPointer=(event:React.PointerEvent<SVGSVGElement>)=>{
+    const drag=dragRef.current;if(!drag)return
+    dragRef.current=null
+    if(drag.mode==='island'){
+      const dx=event.clientX-drag.startX,dy=event.clientY-drag.startY
+      if(Math.hypot(dx,dy)<4)return
+      const rect=event.currentTarget.getBoundingClientRect()
+      if(!rect.width||!rect.height)return
+      try{onCommit(transformFaceUVs(mesh,drag.faces,{offset:[dx*220/rect.width*span/180,-dy*220/rect.height*span/180]}))}
+      catch(error){window.alert(error instanceof Error?error.message:'UV island move failed')}
+      return
+    }
+    const point=svgPoint(event),left=Math.min(drag.startX,point.x),right=Math.max(drag.startX,point.x),top=Math.min(drag.startY,point.y),bottom=Math.max(drag.startY,point.y)
+    const matches=mesh.faces.map((face,index)=>({index,points:face.uvs.map(([u,v])=>({x:x(u),y:y(v)}))})).filter(({points})=>{
+      const minX=Math.min(...points.map(p=>p.x)),maxX=Math.max(...points.map(p=>p.x)),minY=Math.min(...points.map(p=>p.y)),maxY=Math.max(...points.map(p=>p.y))
+      return maxX>=left&&minX<=right&&maxY>=top&&minY<=bottom
+    }).map(item=>item.index)
+    onSelectionChange(drag.additive?[...new Set([...drag.faces,...matches])]:matches)
+    setMarquee(null)
+  }
+  const apply=(transform:Parameters<typeof transformFaceUVs>[2],label:string)=>{
+    try{onCommit(transformFaceUVs(mesh,faceIndices,transform))}
+    catch(error){window.alert(error instanceof Error?error.message:label+' failed')}
   }
   return <div className="uv-editor">
     <div className="panel-title">UV EDITOR <span>{faceIndices.length} SELECTED / {mesh.faces.length} ISLANDS</span></div>
-    <svg ref={svgRef} viewBox="0 0 220 220" role="group" aria-label="UV island editor" className="uv-preview" onPointerMove={event=>{if(dragRef.current&&Math.hypot(event.clientX-dragRef.current.startX,event.clientY-dragRef.current.startY)>4)dragRef.current.moved=true}} onPointerUp={finishDrag} onPointerCancel={()=>{dragRef.current=null}}>
+    <svg viewBox="0 0 220 220" role="group" aria-label="UV island editor" className="uv-preview" onPointerDown={startMarquee} onPointerMove={movePointer} onPointerUp={finishPointer} onPointerCancel={()=>{dragRef.current=null;setMarquee(null)}}>
       <rect x="20" y="20" width="180" height="180" fill="#17201a" stroke="#52624f" pointerEvents="none"/>
       <path d="M65 20V200 M110 20V200 M155 20V200 M20 65H200 M20 110H200 M20 155H200" stroke="#344238" strokeWidth="1" strokeDasharray="3 4" pointerEvents="none"/>
-      {mesh.faces.map((face,index)=><polygon key={index} data-testid={'uv-island-'+index} aria-label={'UV island face '+index} role="button" tabIndex={0} points={face.uvs.map(([u,v])=>`${x(u)},${y(v)}`).join(' ')} fill={faceIndices.includes(index)?'#b9f36c55':'#87968b22'} stroke={faceIndices.includes(index)?'#b9f36c':'#87968b'} strokeWidth={faceIndices.includes(index)?2.2:1.1} onPointerDown={event=>startDrag(event,index)} onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();selectIsland(index,event.shiftKey)}}}/>)}
+      {mesh.faces.map((face,index)=><polygon key={index} data-testid={'uv-island-'+index} aria-label={'UV island face '+index} role="button" tabIndex={0} points={face.uvs.map(([u,v])=>`${x(u)},${y(v)}`).join(' ')} fill={faceIndices.includes(index)?'#b9f36c55':'#87968b22'} stroke={faceIndices.includes(index)?'#b9f36c':'#87968b'} strokeWidth={faceIndices.includes(index)?2.2:1.1} onPointerDown={event=>startIslandDrag(event,index)} onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();selectIsland(index,event.shiftKey)}}}/>)}
       {mesh.faces.flatMap((face,index)=>faceIndices.includes(index)?face.uvs.map(([u,v],corner)=><circle key={index+'-'+corner} cx={x(u)} cy={y(v)} r="3" fill="#d7f6b0" stroke="#172116" strokeWidth="1" pointerEvents="none"/>):[])}
+      {marquee&&<rect data-testid="uv-selection-marquee" x={marquee.x} y={marquee.y} width={marquee.width} height={marquee.height} fill="#b9f36c22" stroke="#b9f36c" strokeDasharray="4 3" pointerEvents="none"/>}
     </svg>
-    <div className="uv-editor-note">Tap an island to select it · Shift + tap to multi-select · Drag a selected island to move it. Changes support undo/redo.</div>
+    <div className="uv-editor-note">Tap an island to select · Shift + tap to multi-select · Drag an island to move · Drag empty space to box-select. Undo/redo supported.</div>
     <div className="uv-transform-actions">
       <button onClick={()=>apply({offset:[-.05,0]},'Move')} disabled={!faceIndices.length}>← U</button>
       <button onClick={()=>apply({offset:[.05,0]},'Move')} disabled={!faceIndices.length}>U →</button>
