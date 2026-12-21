@@ -73,8 +73,9 @@ async function callMcpTool(name: string, args: Record<string, unknown> = {}): Pr
   })
   expect(response.status).toBe(200)
   const raw = await response.text()
-  const data = raw.split('\\n').filter(line => line.startsWith('data:')).map(line => line.slice(5).trim()).join('\\n')
-  const rpc = JSON.parse(data || raw) as { result?: { content?: Array<{ text?: string }>; isError?: boolean } }
+  const dataIndex = raw.indexOf('data:')
+  const payloadText = dataIndex >= 0 ? raw.slice(dataIndex + 5).trim() : raw
+  const rpc = JSON.parse(payloadText) as { result?: { content?: Array<{ text?: string }>; isError?: boolean } }
   expect(rpc.result?.isError).not.toBe(true)
   const text = rpc.result?.content?.[0]?.text
   if (!text) throw new Error('MCP tool returned no text result')
