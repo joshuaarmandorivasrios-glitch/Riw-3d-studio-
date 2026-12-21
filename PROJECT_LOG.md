@@ -702,3 +702,11 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Expanded Android-sized browser coverage to import each map, verify local persistence and remove the normal map. Replaced the malformed 1×1 PNG test fixture with a valid CRC-generated PNG.
 - AO remains deferred because Three.js requires a correctly populated secondary UV attribute. Opacity/emissive maps, texture transforms, channel packing, painting and node-based materials remain future work.
 - CI #569 confirmed TypeScript, 123 unit tests and production build, but the browser suite had 25/26 passing due to the malformed PNG fixture. The updated E2E test and full PBR changes are awaiting a fresh CI run. No physical Android-device test is claimed.
+
+
+## 2026-12-21 — PBR Android E2E locator repair
+
+- GitHub Actions run #574 passed TypeScript validation, all 123 unit tests and the production build; 25 of 26 Android-sized browser tests passed.
+- The remaining browser failure was a strict-mode ambiguity because the filename `checker.png` appeared in two material-slot UI locations. The PBR upload and persistence assertions were not reporting a product failure.
+- Scoped the filename assertion to the **Face material slots** region in commit `b36f32cbf9f8a2a774f96a2ffa8ed92a686ccde3`.
+- A fresh GitHub Actions run for the updated PR head is required before this PBR phase is marked fully validated. No physical Android-device test is claimed.
