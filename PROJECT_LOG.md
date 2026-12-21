@@ -677,3 +677,15 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Standardized the second mesh-rendering path to use Three.js `attachArray="material"`, matching the primary renderer and GLB material-group flow.
 - Reset the active material slot to slot 0 when switching scene objects, preventing a stale slot index from carrying across objects.
 - Commit: `56c7fc60214283d70c70c00b6d2738bc43af8f41`. GitHub Actions validation is running for this exact head; no physical Android-device validation is claimed.
+
+### Material texture maps — initial base-color pipeline
+
+- Added per-material-slot base-color texture import for PNG, JPEG and WEBP files.
+- Mobile-friendly import and remove controls are available in Face Edit mode for the selected material slot.
+- Texture files are limited to 2 MB each and 2048 × 2048 pixels; project image/texture payload is capped at 3.5 MB to reduce localStorage quota risk.
+- Texture data is stored in the native scene/project JSON and reloaded into Three.js materials; GLB export now embeds the selected slot's base-color texture.
+- Native project import validates material slot count (maximum 32), names, colors, PBR scalar ranges, texture data URI type/size and total image payload before applying.
+- Added Android-sized browser coverage for texture upload and persistence.
+- Scope: this is the first base-color map pipeline only. Roughness, metallic, normal, AO, opacity and emissive maps, texture transforms, color-space controls, UV channel selection and image editing remain future work.
+- Validation status: pending latest GitHub Actions run; do not mark complete until typecheck, geometry tests, build and browser E2E pass.
+
