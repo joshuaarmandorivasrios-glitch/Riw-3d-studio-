@@ -220,6 +220,45 @@ export function getEdgeLoopSelection(mesh: MeshData, seedEdgeIndices: readonly n
 }
 
 
+/** Select vertices that are not referenced by any face (including wire-only vertices). */
+export function getLooseVertexSelection(mesh: MeshData): number[] {
+  const usedByFace = new Set<number>()
+  mesh.faces.forEach(face => face.vertices.forEach(vertex => usedByFace.add(vertex)))
+  return mesh.vertices.flatMap((_, index) => usedByFace.has(index) ? [] : [index])
+}
+
+/** Select every vertex touching an open boundary edge (used by exactly one face). */
+export function getBoundaryVertexSelection(mesh: MeshData): number[] {
+  const faceUseCount = new Map<string, number>()
+  mesh.faces.forEach(face => {
+    for (let corner = 0; corner < face.vertices.length; corner += 1) {
+      const key = edgeKey(face.vertices[corner], face.vertices[(corner + 1) % face.vertices.length])
+      faceUseCount.set(key, (faceUseCount.get(key) ?? 0) + 1)
+    }
+  })
+  const selected = new Set<number>()
+  mesh.edges.forEach(([a, b]) => {
+    if (faceUseCount.get(edgeKey(a, b)) === 1) { selected.add(a); selected.add(b) }
+  })
+  return [...selected].sort((a, b) => a - b)
+}
+
+/** Select vertices incident to at least one edge shared by more than two faces. */
+export function getNonManifoldVertexSelection(mesh: MeshData): number[] {
+  const faceUseCount = new Map<string, number>()
+  mesh.faces.forEach(face => {
+    for (let corner = 0; corner < face.vertices.length; corner += 1) {
+      const key = edgeKey(face.vertices[corner], face.vertices[(corner + 1) % face.vertices.length])
+      faceUseCount.set(key, (faceUseCount.get(key) ?? 0) + 1)
+    }
+  })
+  const selected = new Set<number>()
+  mesh.edges.forEach(([a, b]) => {
+    if ((faceUseCount.get(edgeKey(a, b)) ?? 0) > 2) { selected.add(a); selected.add(b) }
+  })
+  return [...selected].sort((a, b) => a - b)
+}
+
 /** Select edges used by exactly one face (open mesh boundaries). */
 export function getBoundaryEdgeSelection(mesh: MeshData): number[] {
   const faceUseCount = new Map<string, number>()
