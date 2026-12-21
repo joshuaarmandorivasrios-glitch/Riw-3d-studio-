@@ -473,3 +473,5 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Added geometry tests for a successful diagonal dissolve, UV seam rejection, non-coplanar rejection, boundary-edge rejection, and invalid selections.
 - Added the **Dissolve edges** action to edge edit mode; it uses the existing scene history path and clears the stale edge selection after success.
 - GitHub Actions for the preceding Bridge correction were superseded by these commits. Validate the final branch head after this complete slice; do not call Bridge or Dissolve green until the latest run succeeds.
+
+- Follow-up validation repair: the Bridge open-loop regression test now supplies six selected edges (enough to pass the operation's minimum-input guard) while deliberately leaving one cycle incomplete, so it reaches and verifies the intended simple-cycle rejection.
