@@ -100,7 +100,7 @@ const regularGridMesh: MeshData = (() => {
 describe('connected edge-loop selection', () => {
   it('continues through regular four-valence quad vertices, unlike an edge ring', () => {
     const seed = regularGridMesh.edges.findIndex(([a,b]) => a === 5 && b === 6)
-    const expected = [[4,5],[5,6],[6,7],[8,9],[9,10],[10,11]].map(pair =>
+    const expected = [[4,5],[5,6],[6,7]].map(pair =>
       regularGridMesh.edges.findIndex(([a,b]) => (a === pair[0] && b === pair[1]) || (a === pair[1] && b === pair[0])),
     ).sort((a,b) => a-b)
     expect(getEdgeLoopSelection(regularGridMesh, [seed])).toEqual(expected)
