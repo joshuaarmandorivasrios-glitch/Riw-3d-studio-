@@ -755,3 +755,13 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Added geometry tests for marking, clearing, validation, immutability and preservation of surviving seams, plus Android UI visibility/disabled-state coverage.
 - Commits: `8c42d6953d84c9b5d6ef3d522cc0020e1493e0ad` (GLB E2E slot correction), `eab89741e4f62c8021dd7a321617539a4e2ef41c`, `cf5935de5dc318d0ce5e869c71c586f046f07613`, `cfee095561029c4f2f1b4e41ca71663a7246130d`, `91e71b59f9e0faf73410539b7d9d2e173d3dd7fa`, `b1f5527e6297de26809365fa471d347f29f3af01`, `d4300820681e998dce3f1585d0081e7cc2f42097`.
 - The current branch head requires a fresh complete Actions run before UV seams and the corrected AO/UV2 export assertion are marked validated. No physical Android-device test is claimed.
+
+
+## 2026-12-21 — GLB second UV channel compatibility fix
+
+- The latest Actions run passed TypeScript, all 126 unit tests and the production build; 25/26 Android-sized browser tests passed.
+- The remaining E2E assertion confirmed the GLB included the AO occlusion texture but did not expose the second UV attribute as `TEXCOORD_1`.
+- Three.js r171's GLTFExporter maps the second glTF UV set from the geometry attribute named `uv1`, while the AO material shader in this version uses `uv2`. The exporter geometry now carries the generated AO atlas under both names: `uv2` for the AO shader and `uv1` for glTF `TEXCOORD_1`. Primitive geometry's fallback UV setup also ensures both attributes exist.
+- This is a compatibility bridge, not duplicated editable UV data: both attributes are sourced from the dedicated generated AO atlas. The editable texture UV0 remains unchanged.
+- Fresh GitHub Actions validation is required before calling the AO/UV2 GLB round-trip complete.
+- Fix commit: `4da7d7d2d25b5393a6af4efec6a9fb3e282fc0ef`.
