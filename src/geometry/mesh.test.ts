@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, setEdgeSeams, preserveEdgeSeams, unwrapSeamIslands, validateMeshData, type MeshData } from './mesh'
+import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, setEdgeSeams, preserveEdgeSeams, unwrapSeamIslands, getUvIslandFaceGroups, inspectUvOverlaps, packUvIslands, projectCurvedUVs, sculptMesh, validateMeshData, type MeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
   it('creates separate packed UV islands at marked seams and shares UVs across uncut edges', () => {
@@ -914,3 +914,60 @@ describe('selected UV island transforms', () => {
     expect(() => transformFaceUVs(mesh, [0], { rotation: Number.NaN })).toThrow('finite')
   })
 })
+
+
+describe('UV island selection, overlap inspection and packing', () => {
+  const pair = (): MeshData => {
+    const faces = [
+      { vertices:[0,1,4,3], uvs:[[0,0],[0.5,0],[0.5,1],[0,1]] as [number,number][], materialIndex:0 },
+      { vertices:[1,2,5,4], uvs:[[0.5,0],[1,0],[1,1],[0.5,1]] as [number,number][], materialIndex:0 },
+    ]
+    return { name:'UV pair', vertices:[[0,0,0],[1,0,0],[2,0,0],[0,1,0],[1,1,0],[2,1,0]], edges:rebuildEdges(faces), faces }
+  }
+  it('groups faces into one island only when shared-edge UVs match', () => {
+    const mesh=pair()
+    expect(getUvIslandFaceGroups(mesh)).toEqual([[0,1]])
+    const split={...mesh,faces:mesh.faces.map((face,index)=>index===1?{...face,uvs:face.uvs.map(([u,v])=>[u+0.2,v] as [number,number])}:face)}
+    expect(getUvIslandFaceGroups(split)).toEqual([[0],[1]])
+  })
+  it('detects positive-area UV overlap but ignores shared borders', () => {
+    const mesh=pair()
+    expect(inspectUvOverlaps(mesh)).toEqual([])
+    const overlapped={...mesh,faces:mesh.faces.map((face,index)=>index===1?{...face,uvs:face.uvs.map(([u,v])=>[u-0.35,v] as [number,number])}:face)}
+    expect(inspectUvOverlaps(overlapped)).toHaveLength(1)
+    expect(inspectUvOverlaps(overlapped)[0].area).toBeGreaterThan(0)
+  })
+  it('packs disconnected UV islands into the unit atlas and preserves their internal layout', () => {
+    const mesh=pair()
+    const split={...mesh,faces:mesh.faces.map((face,index)=>index===1?{...face,uvs:face.uvs.map(([u,v])=>[u+2,v] as [number,number])}:face)}
+    const packed=packUvIslands(split)
+    expect(packed.faces.flatMap(face=>face.uvs).every(([u,v])=>u>=-1e-8&&u<=1+1e-8&&v>=-1e-8&&v<=1+1e-8)).toBe(true)
+    expect(packed.faces[0].uvs[0][0]).not.toBe(packed.faces[1].uvs[0][0])
+    expect(validateMeshData(packed).valid).toBe(true)
+  })
+  it('spherically projects selected curved geometry and validates the packed result', () => {
+    const mesh=createBoxMesh('curved projection')
+    const projected=projectCurvedUVs(mesh,mesh.faces.map((_,i)=>i),0.01)
+    expect(validateMeshData(projected).valid).toBe(true)
+    expect(projected.faces.flatMap(face=>face.uvs).every(([u,v])=>Number.isFinite(u)&&Number.isFinite(v)&&u>=0&&u<=1&&v>=0&&v<=1)).toBe(true)
+  })
+})
+
+describe('sculpt brush kernel', () => {
+  it('draws within a smooth bounded radius without changing the source', () => {
+    const mesh=createBoxMesh('sculpt')
+    const before=JSON.stringify(mesh.vertices)
+    const sculpted=sculptMesh(mesh,[0.5,0.5,0.5],2,0.5,'draw')
+    expect(JSON.stringify(mesh.vertices)).toBe(before)
+    expect(sculpted.vertices.some((point,index)=>point.some((value,axis)=>Math.abs(value-mesh.vertices[index][axis])>1e-8))).toBe(true)
+    expect(validateMeshData(sculpted).valid).toBe(true)
+  })
+  it('supports inflate and smooth brushes and rejects unsafe parameters', () => {
+    const mesh=createBoxMesh('sculpt')
+    expect(sculptMesh(mesh,[0,0,0],2,0.4,'inflate').vertices).not.toEqual(mesh.vertices)
+    expect(sculptMesh(mesh,[0,0,0],2,0.4,'smooth').vertices).not.toEqual(mesh.vertices)
+    expect(()=>sculptMesh(mesh,[0,0,0],0,0.5,'draw')).toThrow('safe limits')
+    expect(()=>sculptMesh(mesh,[0,0,0],1,2,'draw')).toThrow('safe limits')
+  })
+})
+
