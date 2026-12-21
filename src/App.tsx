@@ -381,7 +381,7 @@ export default function App() {
         localStorage.setItem('riw3d-scene',serialized)
         setSaved(true)
         notify('Proyecto guardado por MCP')
-        detail.respond({success:true,storage:'localStorage',projectName,objectCount:items.length,bytes:serialized.length})
+        detail.respond({success:true,storage:'localStorage',projectName,objectCount:items.length,characters:serialized.length})
         return
       }
       if(detail.method==='project.export'){
@@ -505,7 +505,7 @@ export default function App() {
     }
     window.addEventListener('riw3d:mcp-command',handleMcpCommand)
     return ()=>window.removeEventListener('riw3d:mcp-command',handleMcpCommand)
-  },[items,selected,historyIndex,history])
+  },[items,selected,historyIndex,history,projectName])
   const addArrayModifier=()=>{if(!active||active.kind==='reference')return;const modifiers=active.modifiers??[];if(modifiers.some(modifier=>modifier.type==='array')){notify('Este objeto ya tiene un Array modifier');return}update('modifiers',[...modifiers,{id:uid(),type:'array',enabled:true,count:3,axis:'x',offset:1.5}])}
   const addMirrorModifier=()=>{if(!active||active.kind==='reference')return;const modifiers=active.modifiers??[];if(modifiers.some(modifier=>modifier.type==='mirror')){notify('Este objeto ya tiene un Mirror modifier');return}try{const meshData=createEditableMesh(active);applyScene(items.map(item=>item.id===active.id?{...item,meshData,modifiers:[...modifiers,{id:uid(),type:'mirror',enabled:true,axis:'x',merge:true,mergeDistance:.001}]}:item));notify('Mirror modifier añadido')}catch(error){notify(error instanceof Error?error.message:'No se pudo añadir Mirror')}}
   const addBevelModifier=()=>{if(!active?.meshData||selectedFaces.length===0){notify('Selecciona una o más caras para añadir Bevel');return}const modifiers=active.modifiers??[];if(modifiers.some(modifier=>modifier.type==='bevel')){notify('Este objeto ya tiene un Bevel modifier');return}try{bevelFaces(active.meshData,selectedFaces,.15,.08);update('modifiers',[...modifiers,{id:uid(),type:'bevel',enabled:true,faces:[...selectedFaces],width:.15,depth:.08}])}catch(error){notify(error instanceof Error?error.message:'No se pudo añadir Bevel')}}
