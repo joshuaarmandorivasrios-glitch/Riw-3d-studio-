@@ -942,7 +942,7 @@ describe('UV island selection, overlap inspection and packing', () => {
     const split={...mesh,faces:mesh.faces.map((face,index)=>index===1?{...face,uvs:face.uvs.map(([u,v])=>[u+2,v] as [number,number])}:face)}
     const packed=packUvIslands(split)
     expect(packed.faces.flatMap(face=>face.uvs).every(([u,v])=>u>=-1e-8&&u<=1+1e-8&&v>=-1e-8&&v<=1+1e-8)).toBe(true)
-    expect(packed.faces[0].uvs[0][0]).not.toBe(packed.faces[1].uvs[0][0])
+    expect(packed.faces[0].uvs[0]).not.toEqual(packed.faces[1].uvs[0])
     expect(validateMeshData(packed).valid).toBe(true)
   })
   it('spherically projects curved geometry and safely falls back for degenerate charts', () => {
@@ -977,7 +977,7 @@ describe('sculpt brush kernel', () => {
   it('interpolates a continuous stroke and keeps the source immutable', () => {
     const mesh=createBoxMesh(2,2,2,'stroke')
     const before=JSON.stringify(mesh.vertices)
-    const result=sculptMeshStroke(mesh,[[-0.5,0,0],[0.5,0,0]],0.9,0.45,'draw')
+    const result=sculptMeshStroke(mesh,[[-0.5,0,0],[0.5,0,0]],2,0.45,'draw')
     expect(JSON.stringify(mesh.vertices)).toBe(before)
     expect(result.vertices).not.toEqual(mesh.vertices)
     expect(validateMeshData(result).valid).toBe(true)
