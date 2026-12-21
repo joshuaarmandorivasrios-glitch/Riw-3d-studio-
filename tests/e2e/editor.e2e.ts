@@ -372,6 +372,21 @@ test('safe optimization leaves a curved sphere unchanged when no compatible plan
 })
 
 
+test('keeps geometry optimization report and scene usable after topology validation', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('.fps-counter').tap()
+  const panel = page.locator('.performance-panel')
+  await panel.locator('.complexity-row').first().tap()
+  await panel.locator('.optimization-apply').tap()
+  const report = page.locator('.optimization-report')
+  await expect(report).toBeVisible()
+  await expect(report).toContainText('Triangle reduction')
+  await page.locator('.viewport-tools').getByRole('button', { name: 'Undo' }).tap()
+  await expect(report).toHaveCount(0)
+  await page.locator('.viewport-tools').getByRole('button', { name: 'Redo' }).tap()
+  await expect(page.locator('.fps-counter')).toBeVisible()
+})
+
 test('reports real mesh counts and elapsed time after safe geometry optimization', async ({ page }) => {
   await page.goto('/')
   await page.locator('.fps-counter').tap()
