@@ -17,3 +17,40 @@ describe('mesh selection state', () => {
     expect(toggleIndexSelection(current, 1.5, false)).toBe(current)
   })
 })
+
+import type { MeshData } from '../geometry/mesh'
+import { getFaceNeighbors, growFaceSelection, selectConnectedFaces, shrinkFaceSelection } from './selection'
+
+const connectedMesh: MeshData = {
+  name: 'selection-test',
+  vertices: [[0,0,0],[1,0,0],[1,1,0],[0,1,0],[2,0,0],[2,1,0],[4,0,0],[5,0,0],[4,1,0]],
+  edges: [[0,1],[1,2],[2,3],[3,0],[0,2],[1,4],[4,5],[5,2],[6,7],[7,8],[8,6]],
+  faces: [
+    { vertices:[0,1,2], uvs:[[0,0],[1,0],[1,1]], materialIndex:0 },
+    { vertices:[0,2,3], uvs:[[0,0],[1,1],[0,1]], materialIndex:0 },
+    { vertices:[1,4,5,2], uvs:[[0,0],[1,0],[1,1],[0,1]], materialIndex:0 },
+    { vertices:[6,7,8], uvs:[[0,0],[1,0],[0,1]], materialIndex:0 },
+  ],
+}
+
+describe('edge-connected face selection', () => {
+  it('finds neighbors only through shared edges', () => {
+    expect(getFaceNeighbors(connectedMesh)).toEqual([[1,2],[0],[0],[]])
+  })
+  it('grows one ring and filters invalid or duplicate indices', () => {
+    expect(growFaceSelection(connectedMesh,[1,1,99,-1])).toEqual([0,1])
+  })
+  it('shrinks by removing selected boundary faces', () => {
+    expect(shrinkFaceSelection(connectedMesh,[0,1])).toEqual([1])
+  })
+  it('preserves isolated faces during shrink', () => {
+    expect(shrinkFaceSelection(connectedMesh,[3])).toEqual([3])
+  })
+  it('selects the complete edge-connected region', () => {
+    expect(selectConnectedFaces(connectedMesh,[1])).toEqual([0,1,2])
+    expect(selectConnectedFaces(connectedMesh,[1,3])).toEqual([0,1,2,3])
+  })
+  it('returns an empty result for invalid seeds', () => {
+    expect(selectConnectedFaces(connectedMesh,[99,-1])).toEqual([])
+  })
+})
