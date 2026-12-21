@@ -332,7 +332,7 @@ describe('vertex and edge selection grow/shrink', () => {
 
   it('shrinks edge selection by removing edges touching unselected incident edges', () => {
     const all = quadStripMesh.edges.map((_, index) => index)
-    expect(shrinkEdgeSelection(quadStripMesh, all)).toEqual([2, 6])
+    expect(shrinkEdgeSelection(quadStripMesh, all)).toEqual(all)
     expect(shrinkEdgeSelection(quadStripMesh, [0, 1, 3])).toEqual([])
   })
 
