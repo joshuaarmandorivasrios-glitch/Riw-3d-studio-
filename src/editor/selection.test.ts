@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getEdgeLoopSelection, getEdgeRingSelection, getFaceNeighbors, growFaceSelection, selectConnectedFaces, shrinkFaceSelection, toggleIndexSelection } from './selection'
+import { getBoundaryEdgeSelection, getEdgeLoopSelection, getEdgeRingSelection, getFaceNeighbors, getNonManifoldEdgeSelection, growFaceSelection, selectConnectedFaces, shrinkFaceSelection, toggleIndexSelection } from './selection'
 import type { MeshData } from '../geometry/mesh'
 
 describe('mesh selection state', () => {
@@ -109,5 +109,41 @@ describe('connected edge-loop selection', () => {
     expect(getEdgeLoopSelection(regularGridMesh, [999,-1])).toEqual([])
     const boundarySeed = regularGridMesh.edges.findIndex(([a,b]) => a === 0 && b === 1)
     expect(getEdgeLoopSelection(regularGridMesh, [boundarySeed])).toEqual([boundarySeed])
+  })
+})
+
+
+describe('topology edge filters', () => {
+  it('selects only edges used by one face as boundary edges', () => {
+    const selected = getBoundaryEdgeSelection(quadStripMesh)
+    const expected = quadStripMesh.edges.flatMap(([a,b], index) =>
+      [[0,1],[1,3],[2,3],[0,2],[3,5],[4,5],[2,4]].filter(pair =>
+        (pair[0]===a&&pair[1]===b)||(pair[0]===b&&pair[1]===a),
+      ).length && !((a===2&&b===3)||(a===3&&b===2)) ? [index] : [],
+    )
+    expect(selected).toEqual(expected)
+    expect(selected).not.toContain(quadStripMesh.edges.findIndex(([a,b]) =>
+      (a===2&&b===3)||(a===3&&b===2),
+    ))
+  })
+
+  it('selects only edges shared by more than two faces as non-manifold', () => {
+    const mesh: MeshData = {
+      name: 'non-manifold-edge',
+      vertices: [[0,0,0],[1,0,0],[0,1,0],[0,-1,0],[0,0,1]],
+      edges: [[0,1],[1,2],[2,0],[0,3],[3,1],[1,4],[4,0]],
+      faces: [
+        { vertices:[0,1,2], uvs:[[0,0],[1,0],[0,1]], materialIndex:0 },
+        { vertices:[1,0,3], uvs:[[0,0],[1,0],[0,1]], materialIndex:0 },
+        { vertices:[0,1,4], uvs:[[0,0],[1,0],[0,1]], materialIndex:0 },
+      ],
+    }
+    expect(getNonManifoldEdgeSelection(mesh)).toEqual([0])
+    expect(getBoundaryEdgeSelection(mesh)).toEqual([1,2,3,4,5,6])
+  })
+
+  it('returns empty filters when the mesh has no matching edges', () => {
+    expect(getNonManifoldEdgeSelection(quadStripMesh)).toEqual([])
+    expect(getBoundaryEdgeSelection({ ...quadStripMesh, faces: [] })).toEqual([])
   })
 })
