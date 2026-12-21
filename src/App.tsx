@@ -274,7 +274,7 @@ export default function App() {
   }
   const undo=()=>{if(historyIndex<=0)return;const next=history[historyIndex-1];setItems(next);setHistoryIndex(i=>i-1);setOptimizationReport(null);notify('Cambio deshecho')}
   const redo=()=>{if(historyIndex>=history.length-1)return;const next=history[historyIndex+1];setItems(next);setHistoryIndex(i=>i+1);setOptimizationReport(null);notify('Cambio restaurado')}
-  const notify=(s:string)=>{setToast(s);window.setTimeout(()=>setToast(''),2200)}
+  const notify=(s:string)=>{setToast(s);window.setTimeout(()=>setToast(''),4500)}
   useEffect(()=>{localStorage.setItem('riw3d-scene',JSON.stringify(items));setSaved(true)},[items])
   const addObject=(kind:string)=>{const name=kind[0].toUpperCase()+kind.slice(1);const item:Item={id:uid(),name,kind,position:[items.length%3-1,.55,Math.floor(items.length/3)],rotation:[0,0,0],scale:[1,1,1],color:'#a8b6aa',visible:true,collection:'Scene'};applyScene([...items,item]);setSelected(item.id);setShowCreate(false);setMobileTab('settings');notify(name+' añadido')}
   const addReference=(file?:File)=>{
