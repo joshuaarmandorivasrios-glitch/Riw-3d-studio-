@@ -21,7 +21,6 @@ describe('RIW editable mesh kernel', () => {
     expect(() => assignFaceMaterial(mesh, [0], 32)).toThrow(/between 0 and 31/)
     expect(() => assignFaceMaterial(mesh, [0], -1)).toThrow(/between 0 and 31/)
   })
-});
   it('creates a valid closed box with eight vertices, twelve edges and six faces', () => {
     const mesh = createBoxMesh()
     expect(mesh.vertices).toHaveLength(8)
