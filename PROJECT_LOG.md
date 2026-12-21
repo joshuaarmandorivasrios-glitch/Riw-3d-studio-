@@ -175,3 +175,10 @@ A roadmap item is complete only when its implementation exists, automated checks
 - TypeScript validation exposed missing `@types/ws` declarations, causing implicit-any errors in the MCP WebSocket handlers.
 - Added `@types/ws@^8.5.13` to devDependencies. The next CI run must confirm typecheck, geometry tests, production build and mobile viewport smoke tests.
 - The failed run #50722353203 stopped at TypeScript validation; later test stages were skipped. No claim of passing build/E2E is made.
+
+
+### MCP exposure hardening
+
+- Reviewed the full MCP server and local browser bridge after CI surfaced the missing WebSocket types.
+- Added an explicit tunnel security requirement: only route `/mcp` through HTTPS; block `/bridge` and `/health` at the tunnel/proxy layer. The browser bridge must remain loopback-only on the Android device.
+- This is a documentation/security guard, not proof that a tunnel has been configured. Remote connection remains pending.
