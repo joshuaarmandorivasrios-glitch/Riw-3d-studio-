@@ -505,22 +505,23 @@ export function slideEdgeLoop(mesh: MeshData, edgeIndices: number[], amount: num
   }
   if (visited.size !== selected.size) throw new Error('Edge slide supports one connected edge chain at a time')
 
+  const edgeKey = (a: number, b: number) => a < b ? `${a}:${b}` : `${b}:${a}`
+  const edgeIndexByKey = new Map(mesh.edges.map(([a, b], index) => [edgeKey(a, b), index]))
+  const selectedEdgeKeys = new Set(edgeIndices.map(index => edgeKey(...mesh.edges[index])))
   const incidentFaces = mesh.edges.map(() => [] as number[])
   mesh.faces.forEach((face, faceIndex) => {
     for (let corner = 0; corner < face.vertices.length; corner += 1) {
       const a = face.vertices[corner]
       const b = face.vertices[(corner + 1) % face.vertices.length]
-      const edgeIndex = mesh.edges.findIndex(([x, y]) => (x === a && y === b) || (x === b && y === a))
-      if (edgeIndex >= 0) incidentFaces[edgeIndex].push(faceIndex)
+      const edgeIndex = edgeIndexByKey.get(edgeKey(a, b))
+      if (edgeIndex !== undefined) incidentFaces[edgeIndex].push(faceIndex)
     }
-  })
-  for (const face of mesh.faces) {
-    const selectedOnFace = face.vertices.reduce((count, vertex, corner) => {
-      const next = face.vertices[(corner + 1) % face.vertices.length]
-      return count + (mesh.edges.some(([a, b], index) => selected.has(index) && ((a === vertex && b === next) || (a === next && b === vertex))) ? 1 : 0)
-    }, 0)
+    let selectedOnFace = 0
+    for (let corner = 0; corner < face.vertices.length; corner += 1) {
+      if (selectedEdgeKeys.has(edgeKey(face.vertices[corner], face.vertices[(corner + 1) % face.vertices.length]))) selectedOnFace += 1
+    }
     if (selectedOnFace > 1) throw new Error('Edge slide chain must cross each quad strip face through a single selected edge')
-  }
+  })
   const proposals = new Map<number, Vec3[]>()
   for (const item of ordered) {
     const faces = incidentFaces[item.edge]
