@@ -290,3 +290,20 @@ test('adds a Mirror modifier to a primitive and exposes editable axis and seam c
   await page.getByLabel('Merge seam').last().uncheck()
   await expect(page.getByLabel('Merge seam').last()).not.toBeChecked()
 })
+
+
+test('scene analysis reports object visibility and estimated mesh complexity', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('.fps-counter').tap()
+  const panel = page.locator('.performance-panel')
+  await expect(panel.getByText('SCENE ANALYSIS')).toBeVisible()
+  await expect(panel.getByText('Objects', { exact: true })).toBeVisible()
+  await expect(panel.getByText('Visible', { exact: true })).toBeVisible()
+  await expect(panel.getByText('Hidden', { exact: true })).toBeVisible()
+  await expect(panel.getByText('Est. triangles', { exact: true })).toBeVisible()
+  await expect(panel.getByText('SCENE LOOKS LIGHT')).toBeVisible()
+  await page.getByRole('button', { name: 'Create' }).tap()
+  await page.getByRole('button', { name: /Sphere/ }).click()
+  await expect(panel.getByText('Objects', { exact: true }).locator('..').getByText('2')).toBeVisible()
+  await expect(panel.getByText('Est. triangles', { exact: true }).locator('..').getByText('1548')).toBeVisible()
+})
