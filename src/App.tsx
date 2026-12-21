@@ -667,7 +667,7 @@ export default function App() {
         group.visible=item.visible
         const offsets=item.kind==='reference'?[[0,0,0] as [number,number,number]]:evaluateModifierOffsets(item.modifiers??[])
         offsets.forEach((offset,index)=>{
-          const mesh=new THREE.Mesh(geometry.clone(),material.clone())
+          const mesh=new THREE.Mesh(geometry.clone(),Array.isArray(material)?material.map(slot=>slot.clone()):material.clone())
           mesh.name=index===0?item.name:item.name+' '+(index+1)
           mesh.position.set(...offset)
           group.add(mesh)
