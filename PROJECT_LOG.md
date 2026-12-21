@@ -543,3 +543,13 @@ A roadmap item is complete only when its implementation exists, automated checks
 
 
 - Android E2E locator repair: renamed the action to **Flip selected normals** so its accessible name does not collide with the separate **Face** mode button under Playwright's substring matching. Geometry tests, TypeScript and production build passed on the previous head; the mobile E2E suite is rerunning against this label correction.
+
+
+## Work session — 2026-12-21 · Recalculate closed-mesh normals outward
+
+- Added `recalculateClosedMeshNormals`: builds face adjacency from directed edge uses, propagates consistent winding across each connected component, then uses signed volume to orient each closed shell outward.
+- Supports multiple disconnected closed components. Rejects open boundaries, non-manifold edges, non-orientable components and zero-volume shells rather than guessing an outside direction.
+- Keeps UV corner coordinates attached when face winding is reversed, preserves source immutability, rebuilds edges and validates the output.
+- Added **Recalculate outward normals** in Face edit mode. This is a whole-mesh operation on the active editable object, not a selected-faces-only operation.
+- Added tests for repairing one reversed face, repairing a fully inverted shell, UV/topology preservation, source immutability and unsupported open/degenerate cases.
+- GitHub Actions validation is pending. No physical-device testing is claimed.
