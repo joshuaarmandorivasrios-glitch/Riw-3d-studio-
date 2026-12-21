@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, mergeVertices, fillBoundaryLoop, bridgeBoundaryLoops, rebuildEdges, splitEdge, splitEdges, setFaceUVs, triangulateMesh, validateMeshData, type MeshData } from './mesh'
+import { bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, mergeVertices, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, rebuildEdges, splitEdge, splitEdges, setFaceUVs, triangulateMesh, validateMeshData, type MeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
   it('creates a valid closed box with eight vertices, twelve edges and six faces', () => {
@@ -385,5 +385,42 @@ describe('bridge two selected boundary loops', () => {
     unequal.edges=rebuildEdges(unequal.faces)
     const unequalSelection=unequal.edges.map(([a,b],index)=>({a,b,index})).filter(({a,b})=>a<4&&b<4||a>=4&&b>=4).map(edge=>edge.index)
     expect(()=>bridgeBoundaryLoops(unequal,unequalSelection)).toThrow('same number')
+  })
+})
+
+
+describe('dissolve selected coplanar edges', () => {
+  const square: MeshData = {
+    name: 'Dissolve square',
+    vertices: [[0,0,0],[1,0,0],[1,1,0],[0,1,0]],
+    edges: [],
+    faces: [
+      { vertices:[0,1,2], uvs:[[0,0],[1,0],[1,1]], materialIndex:0 },
+      { vertices:[0,2,3], uvs:[[0,0],[1,1],[0,1]], materialIndex:0 },
+    ],
+  }
+  square.edges = rebuildEdges(square.faces)
+  const diagonal = square.edges.findIndex(([a,b]) => a===0&&b===2)
+
+  it('dissolves a selected internal diagonal into one convex polygon', () => {
+    const result = dissolveCoplanarEdges(square, [diagonal])
+    expect(square.faces).toHaveLength(2)
+    expect(result.faces).toHaveLength(1)
+    expect(result.faces[0].vertices).toEqual([0,1,2,3])
+    expect(result.faces[0].uvs).toEqual([[0,0],[1,0],[1,1],[0,1]])
+    expect(result.edges).toEqual(rebuildEdges(result.faces))
+    expect(validateMeshData(result)).toEqual({ valid:true, errors:[] })
+  })
+
+  it('rejects UV seams, non-coplanar faces, boundary edges and invalid selections', () => {
+    const seam = structuredClone(square)
+    seam.faces[1].uvs[0] = [0.2,0.2]
+    expect(() => dissolveCoplanarEdges(seam, [diagonal])).toThrow('UV seam')
+    const folded = structuredClone(square)
+    folded.vertices[3] = [0,1,0.5]
+    expect(() => dissolveCoplanarEdges(folded, [diagonal])).toThrow('coplanar')
+    expect(() => dissolveCoplanarEdges(square, [0])).toThrow('internal edge')
+    expect(() => dissolveCoplanarEdges(square, [])).toThrow('empty')
+    expect(() => dissolveCoplanarEdges(square, [diagonal,diagonal])).toThrow('duplicate')
   })
 })
