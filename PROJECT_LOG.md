@@ -225,3 +225,19 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Added MCP schema/forwarding tests for mesh extrusion and invalid bounds.
 - Updated connection documentation with the mesh tool inventory.
 - Latest mesh-operation changes are committed but still require their own CI run; do not treat run #50731102928 as validating this newer slice.
+
+
+### CI milestone — mesh modeling passed
+
+- GitHub Actions run #50732115138 completed with conclusion **success** for commit `98f58647918e3500e1a1f787c075faad5e9b4206`.
+- All nine steps passed: dependency installation, Chromium setup, TypeScript validation, geometry tests, production build and Android-sized browser smoke tests.
+- This validates the mesh-modeling implementation in CI only. It does not establish physical Android/Termux behavior or a remote ChatGPT connection.
+- Draft PR #15 remains open and unmerged; `main` remains untouched.
+
+### MCP material and UV control — implementation submitted for CI
+
+- Added `riw3d_material_set` for an existing object's base color, roughness and metalness, with bounded schema and editor-side validation.
+- Added `riw3d_mesh_set_face_uvs` for per-corner UV editing on a selected polygon, using the existing topology validator and scene-history path.
+- Added MCP schema tests for invalid roughness and incomplete UV corner data.
+- These additions are awaiting a dedicated CI run; no pass is claimed yet.
+- Next: validate this slice, then expand material slots/texture assets only after inspecting the current material data model and persistence/export behavior.
