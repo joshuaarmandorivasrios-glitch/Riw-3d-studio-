@@ -48,7 +48,7 @@ npm run build
 npm run test:e2e
 ```
 
-The GitHub Actions validation workflow runs typecheck, geometry tests, the production build, and Android-sized Playwright smoke tests on pushes and pull requests. A separate manual runner probe is available at `.github/workflows/runner-probe.yml`.
+The GitHub Actions validation workflow runs typecheck, geometry tests, the production build, and Android-sized Playwright smoke tests on pushes and pull requests across all branches. A separate manual runner probe is available at `.github/workflows/runner-probe.yml`.
 
 ## Project status
 
@@ -79,3 +79,9 @@ This repository is currently public for development and CI validation. Do not co
 ### Phase 2 · Part 11 — topology safety guards
 - Safe geometry optimization validates the evaluated source mesh before processing and validates the optimized result before committing it. Invalid topology blocks the operation with a specific reason; no scene change is committed.
 - The existing mesh validator checks finite vertex coordinates, face corner indices, UV alignment, material indices, duplicate corners, and edge/face consistency.
+
+
+### Phase 2 · Part 12 — integration and validation audit
+- Expanded GitHub Actions validation to run on pushes and pull requests across all branches, including stacked feature branches.
+- Added an integration audit documenting the dependency chain, validation scope, metric limitations, outstanding Android checks and completion criteria.
+- A green workflow run and real-device Android checks are still required; this documentation does not claim those checks have passed.
