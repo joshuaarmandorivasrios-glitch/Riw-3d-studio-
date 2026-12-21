@@ -130,3 +130,7 @@
 /* Interactive diagnostics must receive taps above the WebGL canvas. */
 .performance-panel{z-index:30;pointer-events:auto;touch-action:pan-y}
 .performance-panel .complexity-row,.performance-panel .optimization-preview button{position:relative;z-index:1;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+
+
+/* Local AI bridge status; the editor remains usable while disconnected. */
+.mcp-link{display:inline-flex;align-items:center;gap:6px;color:#7f8c81;font-size:9px;font-weight:800;letter-spacing:.09em;white-space:nowrap}.mcp-link i{width:6px;height:6px;border-radius:50%;background:#68756b;display:inline-block}.mcp-link.connected{color:#b9f36c}.mcp-link.connected i{background:#b9f36c;box-shadow:0 0 8px #b9f36c66}@media(max-width:700px){.mcp-link{font-size:8px;letter-spacing:.03em}}
