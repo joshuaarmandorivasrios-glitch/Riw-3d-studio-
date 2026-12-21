@@ -641,3 +641,11 @@ A roadmap item is complete only when its implementation exists, automated checks
 - UV changes still pass through `transformFaceUVs` and the existing `applyScene` history pipeline; unselected faces remain untouched and undo/redo stays available.
 - Kept the existing precise nudge, rotate and scale controls as accessible alternatives. Added touch-action handling to avoid browser scrolling while manipulating islands.
 - GitHub Actions validation is pending for this branch head. This is direct selection and translation; rectangle/lasso selection, live drag preview and island packing optimization remain future work. No physical Android-device test is claimed.
+
+
+## Work session — 2026-12-21 · UV island box selection
+
+- Added drag-marquee selection to the UV editor: dragging on empty preview space selects every UV island whose projected bounds intersect the selection rectangle; Shift + drag adds to the current selection.
+- Preserved direct island tap/keyboard selection and touch dragging. The marquee is rendered as a temporary overlay and is removed when the gesture completes or is cancelled.
+- Selection is UI-only and does not modify mesh UV data; island transforms still use `transformFaceUVs` and the normal scene history path.
+- Note: box selection currently uses projected island bounding-box intersection (not exact polygon clipping); lasso selection and live transform preview remain future improvements. GitHub Actions validation is pending; no physical Android-device test is claimed.
