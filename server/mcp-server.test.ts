@@ -3,7 +3,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { createServer } from 'node:net'
 import WebSocket from 'ws'
 
-let child: ChildProcess
+let child: ChildProcess | undefined
 let port = 0
 const token = 'riw-test-token-with-enough-entropy-for-local-tests'
 
@@ -68,8 +68,8 @@ describe('RIW 3D Studio MCP HTTP service', () => {
     if (!child || child.exitCode !== null) return
     child.kill('SIGTERM')
     await new Promise<void>(resolve => {
-      child.once('exit', () => resolve())
-      setTimeout(resolve, 1500)
+      const timer = setTimeout(resolve, 1500)
+      child?.once('exit', () => { clearTimeout(timer); resolve() })
     })
   })
 
