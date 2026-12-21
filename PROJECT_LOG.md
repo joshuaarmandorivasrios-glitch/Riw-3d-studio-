@@ -510,3 +510,12 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Added tests for exact valence, inclusive ranges, duplicate edge entries and invalid ranges.
 - The previous vertex topology filters passed GitHub Actions run #50829907112 on commit 02a82afa5d9d0d21886dfbb920acd12f8119487b, including typecheck, geometry tests, production build and Android-sized browser smoke tests.
 - This valence-selection slice requires validation on its final branch head; no physical-device test is claimed.
+
+
+## Work session — 2026-12-21 · Similar face-area selection
+
+- Added a geometry-aware face selection filter that compares actual 3D polygon surface areas against one or more selected seed faces.
+- The relative tolerance is validated, defaults to 1% in the helper, and the editor action uses a 5% tolerance for practical matching.
+- Invalid seed indices and degenerate faces are ignored; the operation changes selection only and never modifies mesh geometry.
+- Added tests for matching triangles/quads, multiple seeds, relative tolerance, degenerate faces, invalid seeds and invalid tolerance values.
+- GitHub Actions validation is required for this complete slice; no physical Android-device test is claimed.
