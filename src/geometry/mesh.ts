@@ -1162,3 +1162,121 @@ export function flipSelectedFaces(mesh: MeshData, faceIndices: readonly number[]
   if (!resultValidation.valid) throw new Error(`Face flip produced invalid topology: ${resultValidation.errors.join('; ')}`)
   return result
 }
+
+
+/** Reorient each closed manifold component consistently and point it outward. */
+export function recalculateClosedMeshNormals(mesh: MeshData): MeshData {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot recalculate normals on invalid mesh: ${validation.errors.join('; ')}`)
+  if (mesh.faces.length === 0) throw new Error('Mesh has no faces to orient')
+
+  type EdgeUse = { faceIndex: number; forward: boolean }
+  const edgeUses = new Map<string, EdgeUse[]>()
+  mesh.faces.forEach((face, faceIndex) => {
+    for (let corner = 0; corner < face.vertices.length; corner += 1) {
+      const a = face.vertices[corner]
+      const b = face.vertices[(corner + 1) % face.vertices.length]
+      const key = edgeKey(a, b)
+      const uses = edgeUses.get(key) ?? []
+      uses.push({ faceIndex, forward: a < b })
+      edgeUses.set(key, uses)
+    }
+  })
+
+  const adjacency = mesh.faces.map(() => [] as Array<{ faceIndex: number; mustFlip: boolean }>)
+  for (const uses of edgeUses.values()) {
+    if (uses.length !== 2) {
+      throw new Error('Outward normal recalculation requires a closed two-manifold mesh (every edge must belong to exactly two faces)')
+    }
+    const [a, b] = uses
+    const mustFlip = a.forward === b.forward
+    adjacency[a.faceIndex].push({ faceIndex: b.faceIndex, mustFlip })
+    adjacency[b.faceIndex].push({ faceIndex: a.faceIndex, mustFlip })
+  }
+
+  const flips = new Array<number>(mesh.faces.length).fill(-1)
+  const components: number[][] = []
+  for (let seed = 0; seed < mesh.faces.length; seed += 1) {
+    if (flips[seed] !== -1) continue
+    flips[seed] = 0
+    const component: number[] = []
+    const queue = [seed]
+    for (let cursor = 0; cursor < queue.length; cursor += 1) {
+      const current = queue[cursor]
+      component.push(current)
+      for (const neighbor of adjacency[current]) {
+        const expected = flips[current] ^ Number(neighbor.mustFlip)
+        if (flips[neighbor.faceIndex] === -1) {
+          flips[neighbor.faceIndex] = expected
+          queue.push(neighbor.faceIndex)
+        } else if (flips[neighbor.faceIndex] !== expected) {
+          throw new Error('Mesh component is not consistently orientable')
+        }
+      }
+    }
+    components.push(component)
+  }
+
+  const orientedFaces = mesh.faces.map((face, index) => ({
+    vertices: flips[index] === 1 ? [...face.vertices].reverse() : [...face.vertices],
+    uvs: flips[index] === 1
+      ? face.uvs.map(uv => [...uv] as Vec2).reverse()
+      : face.uvs.map(uv => [...uv] as Vec2),
+    materialIndex: face.materialIndex,
+  }))
+
+  const componentVolume = (component: number[]): number => {
+    let volume = 0
+    for (const faceIndex of component) {
+      const vertices = orientedFaces[faceIndex].vertices
+      const origin = mesh.vertices[vertices[0]]
+      for (let corner = 1; corner < vertices.length - 1; corner += 1) {
+        const b = mesh.vertices[vertices[corner]]
+        const c = mesh.vertices[vertices[corner + 1]]
+        volume += (
+          origin[0] * (b[1] * c[2] - b[2] * c[1]) +
+          origin[1] * (b[2] * c[0] - b[0] * c[2]) +
+          origin[2] * (b[0] * c[1] - b[1] * c[0])
+        ) / 6
+      }
+    }
+    return volume
+  }
+
+  const bounds = mesh.vertices.reduce((acc, vertex) => ({
+    min: acc.min.map((value, axis) => Math.min(value, vertex[axis])) as Vec3,
+    max: acc.max.map((value, axis) => Math.max(value, vertex[axis])) as Vec3,
+  }), { min: [...mesh.vertices[0]] as Vec3, max: [...mesh.vertices[0]] as Vec3 })
+  const diagonal = Math.hypot(
+    bounds.max[0] - bounds.min[0],
+    bounds.max[1] - bounds.min[1],
+    bounds.max[2] - bounds.min[2],
+  )
+  const volumeEpsilon = Math.max(1e-18, diagonal ** 3 * 1e-12)
+
+  for (const component of components) {
+    const volume = componentVolume(component)
+    if (!Number.isFinite(volume) || Math.abs(volume) <= volumeEpsilon) {
+      throw new Error('Cannot determine outward direction for a zero-volume or degenerate closed component')
+    }
+    if (volume < 0) {
+      for (const faceIndex of component) {
+        orientedFaces[faceIndex] = {
+          ...orientedFaces[faceIndex],
+          vertices: [...orientedFaces[faceIndex].vertices].reverse(),
+          uvs: [...orientedFaces[faceIndex].uvs].reverse(),
+        }
+      }
+    }
+  }
+
+  const result: MeshData = {
+    name: mesh.name,
+    vertices: mesh.vertices.map(vertex => [...vertex] as Vec3),
+    edges: rebuildEdges(orientedFaces),
+    faces: orientedFaces,
+  }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) throw new Error(`Normal recalculation produced invalid topology: ${resultValidation.errors.join('; ')}`)
+  return result
+}
