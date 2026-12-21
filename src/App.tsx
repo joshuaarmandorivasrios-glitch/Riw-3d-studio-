@@ -403,6 +403,23 @@ export default function App() {
           if(params.confirm!==true)throw new Error('Deletion requires confirm=true')
           applyScene(items.filter(item=>item.id!==object.id));if(selected===object.id)setSelected(null);notify('Objeto eliminado por MCP');detail.respond({success:true,deletedObjectId:object.id});return
         }
+        if(detail.method==='material.set'){
+          const patch:Partial<Pick<Item,'color'|'roughness'|'metalness'>>={}
+          if(params.color!==undefined){
+            if(typeof params.color!=='string'||!/^#[0-9a-fA-F]{6}$/.test(params.color))throw new Error('Material color must be a six-digit hex color')
+            patch.color=params.color
+          }
+          for(const key of ['roughness','metalness'] as const){
+            if(params[key]!==undefined){
+              if(typeof params[key]!=='number'||!Number.isFinite(params[key])||params[key]<0||params[key]>1)throw new Error(key+' must be between 0 and 1')
+              patch[key]=params[key]
+            }
+          }
+          if(!Object.keys(patch).length)throw new Error('No material properties supplied')
+          applyScene(items.map(item=>item.id===object.id?{...item,...patch}:item))
+          setSelected(object.id);setMobileTab('settings');notify('Material actualizado por MCP')
+          detail.respond({success:true,objectId:object.id,...patch});return
+        }
         if(detail.method?.startsWith('mesh.')){
           if(object.kind==='reference')throw new Error('Reference images cannot be edited as meshes')
           const mesh=object.meshData??createEditableMesh(object)
@@ -436,6 +453,10 @@ export default function App() {
             const factor=params.factor===undefined?.5:params.factor
             if(typeof factor!=='number'||!Number.isFinite(factor)||factor<=.001||factor>=.999)throw new Error('Loop cut factor must be between 0.001 and 0.999')
             meshData=loopCutEdge(mesh,Number(params.edgeIndex),factor)
+          }else if(detail.method==='mesh.setFaceUVs'){
+            if(!Number.isInteger(params.faceIndex)||Number(params.faceIndex)<0||Number(params.faceIndex)>=mesh.faces.length)throw new Error('Face index is out of range')
+            if(!Array.isArray(params.uvs)||params.uvs.length!==mesh.faces[Number(params.faceIndex)].vertices.length||params.uvs.some((uv:unknown)=>!Array.isArray(uv)||uv.length!==2||uv.some((value:unknown)=>typeof value!=='number'||!Number.isFinite(value)||Math.abs(value)>10000)))throw new Error('UV coordinates must be finite bounded pairs matching the face corners')
+            meshData=setFaceUVs(mesh,Number(params.faceIndex),params.uvs as Vec2[])
           }else throw new Error('Unsupported mesh command')
           const validation=validateMeshData(meshData)
           if(!validation.valid)throw new Error('Mesh operation rejected: '+validation.errors.slice(0,3).join('; '))
