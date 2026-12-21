@@ -52,6 +52,8 @@ The GitHub Actions validation workflow runs typecheck, geometry tests, the produ
 
 ## Project status
 
+The master roadmap, user decisions, implementation history and pending work are tracked in [`PROJECT_LOG.md`](PROJECT_LOG.md). Read it before starting each new work session.
+
 The editor and geometry kernel are still under active development. The current editing milestone is not considered complete until CI passes and the interactive workflows, GLB export and mobile touch behavior are verified on an Android device.
 
 Still planned: connected-region multi-face operations, nested collections, subdivision modifiers, reusable material/texture workflows, automatic UV unwrap/seam editing, advanced glTF resource/animation import, MCP integration, shared project context, account/cloud sync, procedural vehicle and architecture workflows, general-purpose topology-preserving mesh decimation, and large-scene optimization.
