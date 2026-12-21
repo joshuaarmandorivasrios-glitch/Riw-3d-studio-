@@ -492,3 +492,12 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Added tests for folded faces, coplanar faces, threshold changes, invalid thresholds, and non-manifold exclusion.
 - Added **Select sharp · 30°** to Edge edit mode. This is a selection-only operation and does not alter geometry.
 - GitHub Actions must validate this complete slice before it is considered finished.
+
+
+## Work session — 2026-12-21 · Vertex topology selection filters
+
+- Added vertex-selection filters for loose vertices (not referenced by any face, including wire-only vertices), boundary vertices (endpoints of open boundary edges) and vertices touching non-manifold edges.
+- Exposed all three as actions in Vertex edit mode; each action replaces the current vertex selection and reports the selected count without modifying geometry.
+- Added tests for loose/wire-only vertices, open quad-strip boundaries, non-manifold shared-edge endpoints, duplicate suppression and empty results.
+- The preceding sharp-edge selection slice passed GitHub Actions run #50829213391, including TypeScript validation, geometry tests, production build and Android-sized browser smoke tests.
+- This vertex-filter slice requires validation on its final branch head. It does not claim physical Android testing.
