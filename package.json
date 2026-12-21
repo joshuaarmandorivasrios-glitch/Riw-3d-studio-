@@ -33,6 +33,7 @@
     "@modelcontextprotocol/server": "^1.0.0",
     "tsx": "^4.19.2",
     "ws": "^8.18.0",
-    "zod": "^3.25.76"
+    "zod": "^3.25.76",
+    "@types/node": "^22.10.2"
   }
 }
