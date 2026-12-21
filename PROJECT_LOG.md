@@ -334,3 +334,11 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Added `docs/RIW_AI_AGENT_ARCHITECTURE.md` to define the intended natural-language agent workflow, OAuth/security prerequisites, execution receipts, safety gates and a no-routine-Termux-command user experience.
 - No provider was substituted, no API billing was introduced, no public tunnel was created, and no remote ChatGPT connection is claimed.
 - Next: audit the MCP authorization/transport implementation and design the OAuth 2.1 path without weakening the local-only security model. Keep the user out of shell/JSON workflows; all repository changes should be made through the GitHub workflow where possible.
+
+
+## 2026-12-21 — Rustudio connector comparison
+
+- Inspected the active Rustudio integration from this ChatGPT session: its `session_info` reports a live Android editor session and a hosted HTTPS MCP endpoint under `web.rustudio.org/__mcp/…`; the integration exposes dedicated read, edit, play, place and live tool groups.
+- Confirmed the RIW project is different: its current editor bridge is loopback-only (`127.0.0.1:8787`) and the browser connects to `ws://127.0.0.1:8787/bridge`. It has no hosted relay or ChatGPT connector registered in this session.
+- Therefore the Rustudio connection cannot simply be redirected to RIW. RIW needs a secure hosted relay / remote MCP deployment path, and ChatGPT custom MCP support is currently web-only for Business and Enterprise/Edu workspaces, not the user's Free Android app.
+- No token, tunnel, public endpoint, or alternate model provider was introduced. PR #15 remains open and draft; `main` remains untouched.
