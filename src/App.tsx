@@ -360,6 +360,55 @@ export default function App() {
   const updateAxis=(key:'position'|'rotation'|'scale',axis:number,value:number)=>{if(!active)return;const next=[...active[key]] as [number,number,number];next[axis]=value;update(key,next)}
   const save=()=>{localStorage.setItem('riw3d-scene',JSON.stringify(items));setSaved(true);notify('Proyecto guardado en este dispositivo')}
   const remove=()=>{if(!active)return;applyScene(items.filter(x=>x.id!==active.id));setSelected(null);notify('Objeto eliminado')}
+  useEffect(()=>{
+    type McpCommandDetail={id:string;method?:string;params?:Record<string,unknown>;respond:(result:unknown,error?:string)=>void}
+    const handleMcpCommand=(event:Event)=>{
+      const detail=(event as CustomEvent<McpCommandDetail>).detail
+      if(!detail||typeof detail.respond!=='function')return
+      const params=detail.params??{}
+      const findObject=(id:unknown)=>typeof id==='string'?items.find(item=>item.id===id):undefined
+      const validVector=(value:unknown):value is [number,number,number]=>Array.isArray(value)&&value.length===3&&value.every(part=>typeof part==='number'&&Number.isFinite(part)&&Math.abs(part)<=100000)
+      try{
+        if(detail.method==='scene.create'){
+          const kind=params.kind
+          if(!['box','sphere','cylinder','cone','torus','plane'].includes(String(kind)))throw new Error('Unsupported primitive kind')
+          const name=String(kind).charAt(0).toUpperCase()+String(kind).slice(1)
+          const item:Item={id:uid(),name,kind:String(kind),position:[items.length%3-1,.55,Math.floor(items.length/3)],rotation:[0,0,0],scale:[1,1,1],color:'#a8b6aa',visible:true,collection:'Scene'}
+          applyScene([...items,item]);setSelected(item.id);setShowCreate(false);setMobileTab('settings');notify(name+' creado por MCP');detail.respond({success:true,object:item});return
+        }
+        const object=findObject(params.objectId)
+        if(!object)throw new Error('Object not found')
+        if(detail.method==='scene.rename'){
+          if(typeof params.name!=='string'||!params.name.trim()||params.name.trim().length>48)throw new Error('Name must contain 1–48 characters')
+          const name=params.name.trim()
+          applyScene(items.map(item=>item.id===object.id?{...item,name}:item));notify('Objeto renombrado por MCP');detail.respond({success:true,objectId:object.id,name});return
+        }
+        if(detail.method==='scene.transform'){
+          const patch:Partial<Pick<Item,'position'|'rotation'|'scale'>>={}
+          for(const key of ['position','rotation','scale'] as const){
+            if(params[key]!==undefined){if(!validVector(params[key]))throw new Error('Invalid '+key+' vector');patch[key]=params[key]}
+          }
+          if(!Object.keys(patch).length)throw new Error('No transform values supplied')
+          applyScene(items.map(item=>item.id===object.id?{...item,...patch}:item));notify('Transformación aplicada por MCP');detail.respond({success:true,objectId:object.id,...patch});return
+        }
+        if(detail.method==='scene.visibility'){
+          if(typeof params.visible!=='boolean')throw new Error('visible must be boolean')
+          applyScene(items.map(item=>item.id===object.id?{...item,visible:params.visible as boolean}:item));detail.respond({success:true,objectId:object.id,visible:params.visible});return
+        }
+        if(detail.method==='scene.duplicate'){
+          const copy:Item={...object,id:uid(),name:object.name+' copy',position:[object.position[0]+1,object.position[1],object.position[2]+1],rotation:[...object.rotation],scale:[...object.scale],meshData:object.meshData?structuredClone(object.meshData):undefined,modifiers:object.modifiers?structuredClone(object.modifiers):undefined}
+          applyScene([...items,copy]);setSelected(copy.id);notify('Objeto duplicado por MCP');detail.respond({success:true,object:copy});return
+        }
+        if(detail.method==='scene.delete'){
+          if(params.confirm!==true)throw new Error('Deletion requires confirm=true')
+          applyScene(items.filter(item=>item.id!==object.id));if(selected===object.id)setSelected(null);notify('Objeto eliminado por MCP');detail.respond({success:true,deletedObjectId:object.id});return
+        }
+        throw new Error('Unsupported MCP command')
+      }catch(error){detail.respond(null,error instanceof Error?error.message:'MCP command failed')}
+    }
+    window.addEventListener('riw3d:mcp-command',handleMcpCommand)
+    return ()=>window.removeEventListener('riw3d:mcp-command',handleMcpCommand)
+  },[items,selected,historyIndex,history])
   const addArrayModifier=()=>{if(!active||active.kind==='reference')return;const modifiers=active.modifiers??[];if(modifiers.some(modifier=>modifier.type==='array')){notify('Este objeto ya tiene un Array modifier');return}update('modifiers',[...modifiers,{id:uid(),type:'array',enabled:true,count:3,axis:'x',offset:1.5}])}
   const addMirrorModifier=()=>{if(!active||active.kind==='reference')return;const modifiers=active.modifiers??[];if(modifiers.some(modifier=>modifier.type==='mirror')){notify('Este objeto ya tiene un Mirror modifier');return}try{const meshData=createEditableMesh(active);applyScene(items.map(item=>item.id===active.id?{...item,meshData,modifiers:[...modifiers,{id:uid(),type:'mirror',enabled:true,axis:'x',merge:true,mergeDistance:.001}]}:item));notify('Mirror modifier añadido')}catch(error){notify(error instanceof Error?error.message:'No se pudo añadir Mirror')}}
   const addBevelModifier=()=>{if(!active?.meshData||selectedFaces.length===0){notify('Selecciona una o más caras para añadir Bevel');return}const modifiers=active.modifiers??[];if(modifiers.some(modifier=>modifier.type==='bevel')){notify('Este objeto ya tiene un Bevel modifier');return}try{bevelFaces(active.meshData,selectedFaces,.15,.08);update('modifiers',[...modifiers,{id:uid(),type:'bevel',enabled:true,faces:[...selectedFaces],width:.15,depth:.08}])}catch(error){notify(error instanceof Error?error.message:'No se pudo añadir Bevel')}}
