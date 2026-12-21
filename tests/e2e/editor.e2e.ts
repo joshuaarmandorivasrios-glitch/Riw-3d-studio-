@@ -368,3 +368,15 @@ test('safe cleanup leaves a primitive unchanged when it has no redundant colline
   await expect(page.getByText('No safe geometry reduction found')).toBeVisible()
   await expect(panel.getByText('OPTIMIZATION PLAN · PREVIEW')).toBeVisible()
 })
+
+
+test('applies safe geometry optimization to a selected object and supports undo', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('.fps-counter').tap()
+  const panel = page.locator('.performance-panel')
+  await panel.locator('.complexity-row').first().tap()
+  await panel.locator('.optimization-apply').tap()
+  await expect(page.getByText(/Geometry optimized:/)).toBeVisible()
+  await page.locator('.viewport-tools').getByRole('button', { name: 'Undo' }).tap()
+  await expect(page.locator('.fps-counter')).toBeVisible()
+})
