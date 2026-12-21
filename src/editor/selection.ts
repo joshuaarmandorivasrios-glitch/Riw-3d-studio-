@@ -218,3 +218,28 @@ export function getEdgeLoopSelection(mesh: MeshData, seedEdgeIndices: readonly n
   }
   return [...selected].sort((a, b) => a - b)
 }
+
+
+/** Select edges used by exactly one face (open mesh boundaries). */
+export function getBoundaryEdgeSelection(mesh: MeshData): number[] {
+  const faceUseCount = new Map<string, number>()
+  mesh.faces.forEach(face => {
+    for (let corner = 0; corner < face.vertices.length; corner += 1) {
+      const key = edgeKey(face.vertices[corner], face.vertices[(corner + 1) % face.vertices.length])
+      faceUseCount.set(key, (faceUseCount.get(key) ?? 0) + 1)
+    }
+  })
+  return mesh.edges.flatMap(([a, b], index) => faceUseCount.get(edgeKey(a, b)) === 1 ? [index] : [])
+}
+
+/** Select edges shared by more than two faces (non-manifold topology). */
+export function getNonManifoldEdgeSelection(mesh: MeshData): number[] {
+  const faceUseCount = new Map<string, number>()
+  mesh.faces.forEach(face => {
+    for (let corner = 0; corner < face.vertices.length; corner += 1) {
+      const key = edgeKey(face.vertices[corner], face.vertices[(corner + 1) % face.vertices.length])
+      faceUseCount.set(key, (faceUseCount.get(key) ?? 0) + 1)
+    }
+  })
+  return mesh.edges.flatMap(([a, b], index) => (faceUseCount.get(edgeKey(a, b)) ?? 0) > 2 ? [index] : [])
+}
