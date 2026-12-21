@@ -29,6 +29,21 @@ function createEditableMesh(item:Item):MeshData {
   }
   try{return geometryToMeshData(geometry,item.name)}finally{geometry.dispose()}
 }
+function applyMaterialGroups(geometry:THREE.BufferGeometry, faceIds:number[], mesh:MeshData, slotCount:number) {
+  if(faceIds.length%3!==0)throw new Error('Triangulated face mapping is incomplete')
+  let activeMaterial=-1
+  let groupStart=0
+  for(let triangle=0;triangle<faceIds.length/3;triangle++){
+    const face=mesh.faces[faceIds[triangle]]
+    if(!face)throw new Error('Triangulated face mapping references a missing polygon')
+    const requested=face.materialIndex
+    const materialIndex=Number.isInteger(requested)&&requested>=0&&requested<slotCount?requested:0
+    const vertexStart=triangle*3
+    if(activeMaterial===-1){activeMaterial=materialIndex;groupStart=vertexStart}
+    else if(materialIndex!==activeMaterial){geometry.addGroup(groupStart,vertexStart-groupStart,activeMaterial);activeMaterial=materialIndex;groupStart=vertexStart}
+  }
+  if(activeMaterial!==-1)geometry.addGroup(groupStart,faceIds.length-groupStart,activeMaterial)
+}
 function geometryToMeshData(geometry:THREE.BufferGeometry,name:string):MeshData {
   const position=geometry.getAttribute('position')
   const uv=geometry.getAttribute('uv')
@@ -172,7 +187,7 @@ function MeshObject({ item, selected, onSelect, tool, snapEnabled, snapStep, onT
   const instanceOffsets=useMemo(()=>evaluateModifierOffsets(item.modifiers??[]),[item.modifiers])
   const selectedFaceGeometry=useMemo(()=>{if(!item.meshData||selectedFaces.length===0||meshSelection!=='face')return null;const positions:number[]=[];for(const faceIndex of selectedFaces){const face=item.meshData.faces[faceIndex];if(!face)continue;for(let i=1;i<face.vertices.length-1;i++){for(const index of [0,i,i+1])positions.push(...item.meshData.vertices[face.vertices[index]])}}if(!positions.length)return null;const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.computeVertexNormals();return geometry},[item.meshData,selectedFaces,meshSelection])
   const geometry = useMemo(() => {
-    if(item.meshData&&editableBuffers){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(editableBuffers.positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(editableBuffers.uvs,2));g.computeVertexNormals();return g}
+    if(item.meshData&&editableBuffers){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(editableBuffers.positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(editableBuffers.uvs,2));const slots=item.materials?.length??1;applyMaterialGroups(g,editableBuffers.faceIds,renderMeshData??item.meshData,slots);g.computeVertexNormals();return g}
     switch(item.kind) {
       case 'sphere': return new THREE.SphereGeometry(.65,32,24)
       case 'cylinder': return new THREE.CylinderGeometry(.55,.55,1.2,32)
@@ -190,11 +205,11 @@ function MeshObject({ item, selected, onSelect, tool, snapEnabled, snapStep, onT
     <group ref={ref} position={item.position} rotation={item.rotation} scale={item.scale} visible={item.visible}>
       {selectedFaceGeometry&&<mesh geometry={selectedFaceGeometry} renderOrder={2} raycast={()=>null}><meshBasicMaterial color="#b8f36b" transparent opacity={.3} side={THREE.DoubleSide} depthWrite={false} polygonOffset polygonOffsetFactor={-2}/></mesh>}
       <mesh geometry={geometry} onClick={e=>{e.stopPropagation();onSelect();if(meshEdit&&meshSelection==='face'&&editableBuffers&&e.faceIndex!==undefined&&e.faceIndex!==null)onSelectFace(faceIdForTriangle(editableBuffers.faceIds,e.faceIndex),e.shiftKey||selectedFaces.length>0);else onSelectFace(null,false)}} castShadow receiveShadow>
-        {item.kind==='reference'?<meshBasicMaterial map={referenceTexture||undefined} color={referenceTexture?'#ffffff':item.color} side={THREE.DoubleSide} toneMapped={false}/>:<meshStandardMaterial color={item.color} roughness={item.roughness??.62} metalness={item.metalness??.12} />}
+        {item.kind==='reference'?<meshBasicMaterial map={referenceTexture||undefined} color={referenceTexture?'#ffffff':item.color} side={THREE.DoubleSide} toneMapped={false}/>: (item.materials?.length?item.materials:[{name:'Material 1',color:item.color,roughness:item.roughness??.62,metalness:item.metalness??.12}]).map((slot,index)=><meshStandardMaterial key={index} attach={index===0?'material':'material-'+index} color={slot.color} roughness={slot.roughness} metalness={slot.metalness}/>) }
         {selected && !meshEdit && (item.kind==='reference'?<mesh scale={1.01}><planeGeometry args={[2,2/referenceAspect]}/><meshBasicMaterial color="#b8f36b" wireframe transparent opacity={.55}/></mesh>:<mesh scale={1.035}><boxGeometry args={[1,1,1]}/><meshBasicMaterial color="#b8f36b" wireframe transparent opacity={.35}/></mesh>)}
       </mesh>
       {instanceOffsets.slice(1).map((offset,index)=><mesh key={'array-instance-'+index} geometry={geometry} position={offset} castShadow receiveShadow onClick={e=>{e.stopPropagation();onSelect();onSelectFace(null,false)}}>
-        {item.kind==='reference'?<meshBasicMaterial map={referenceTexture||undefined} color={referenceTexture?'#ffffff':item.color} side={THREE.DoubleSide} toneMapped={false}/>:<meshStandardMaterial color={item.color} roughness={item.roughness??.62} metalness={item.metalness??.12}/>}
+        {item.kind==='reference'?<meshBasicMaterial map={referenceTexture||undefined} color={referenceTexture?'#ffffff':item.color} side={THREE.DoubleSide} toneMapped={false}/>: (item.materials?.length?item.materials:[{name:'Material 1',color:item.color,roughness:item.roughness??.62,metalness:item.metalness??.12}]).map((slot,index)=><meshStandardMaterial key={index} attach={index===0?'material':'material-'+index} color={slot.color} roughness={slot.roughness} metalness={slot.metalness}/>) }
         {selected&&!meshEdit&&<mesh scale={1.035}><boxGeometry args={[1,1,1]}/><meshBasicMaterial color="#b8f36b" wireframe transparent opacity={.35}/></mesh>}
       </mesh>)}
       {meshEdit&&item.meshData&&meshSelection==='vertex'&&item.meshData.vertices.map((vertex,index)=><mesh key={"vertex-"+index} position={vertex} onClick={e=>{e.stopPropagation();onSelect();onSelectVertex(index,e.shiftKey||selectedVertices.length>0)}} renderOrder={3}><sphereGeometry args={[selectedVertices.includes(index)?0.065:0.045,10,8]}/><meshBasicMaterial color={selectedVertices.includes(index)?'#b8f36b':'#d8e5d8'} depthTest={false}/></mesh>)}
@@ -637,12 +652,13 @@ export default function App() {
             const result=new THREE.BufferGeometry()
             result.setAttribute('position',new THREE.Float32BufferAttribute(buffers.positions,3))
             result.setAttribute('uv',new THREE.Float32BufferAttribute(buffers.uvs,2))
+            applyMaterialGroups(result,buffers.faceIds,evaluatedMeshData,item.materials?.length??1)
             result.computeVertexNormals()
             return result
           }
           return item.kind==='reference'?new THREE.PlaneGeometry(2,2/aspect):item.kind==='sphere'?new THREE.SphereGeometry(.65,32,24):item.kind==='cylinder'?new THREE.CylinderGeometry(.55,.55,1.2,32):item.kind==='cone'?new THREE.ConeGeometry(.65,1.3,32):item.kind==='torus'?new THREE.TorusGeometry(.55,.18,16,48):new THREE.BoxGeometry(item.kind==='plane'?2:1,item.kind==='plane'?.04:1,item.kind==='plane'?2:1)
         })()
-        const material=referenceMap?new THREE.MeshBasicMaterial({map:referenceMap,side:THREE.DoubleSide}):new THREE.MeshStandardMaterial({color:item.color,roughness:item.roughness??.62,metalness:item.metalness??.12})
+        const material=referenceMap?new THREE.MeshBasicMaterial({map:referenceMap,side:THREE.DoubleSide}):(item.materials?.length?item.materials:[{name:'Material 1',color:item.color,roughness:item.roughness??.62,metalness:item.metalness??.12}]).map(slot=>new THREE.MeshStandardMaterial({name:slot.name,color:slot.color,roughness:slot.roughness,metalness:slot.metalness}))
         const group=new THREE.Group()
         group.name=item.name
         group.position.set(...item.position)
