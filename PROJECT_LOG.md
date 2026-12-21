@@ -1,0 +1,169 @@
+# RIW 3D Studio — Project Log & Master Roadmap
+
+> This is the source of truth for project decisions, implementation progress, validation and pending work. Read this file and inspect the GitHub repository before starting each new work session.
+
+## Product vision
+
+Build **RIW 3D Studio**, a powerful mobile-first 3D creation suite for Android and desktop browsers, aiming for a broad Blender-like workflow over time. It must remain usable on Android/Termux, with performance budgets, touch-first controls and progressive delivery. “Similar to Blender” is the direction, not a claim of feature parity.
+
+## Product principles and user decisions
+
+- The project is RIW 3D Studio. Do not rename it or switch to another project.
+- Android phone + Termux + Brave are the primary development environment; avoid workflows that require a desktop PC.
+- The user accepts a large installation footprint (potentially several GB) if the application is properly optimized and remains smooth.
+- Prefer complete, coherent implementation slices. Split large phases into smaller parts and keep moving without repeatedly asking the user to restate the plan.
+- Inspect GitHub branches, pull requests, files and CI before continuing work. Keep changes on feature branches and PRs; never merge or change `main` without explicit permission.
+- Never claim a feature, connection or test works until there is direct evidence.
+- Keep mobile performance, memory use, touch ergonomics, data safety and undo/redo as first-class requirements.
+- ChatGPT ↔ RIW 3D Studio integration should use the project's own authenticated MCP bridge, allowing scene inspection and eventually controlled editing from ChatGPT.
+
+## Current architecture
+
+- React + TypeScript + Vite.
+- Three.js + React Three Fiber / Drei for the viewport.
+- PWA support and mobile-first interface.
+- Geometry kernel and editable mesh data in `src/geometry`.
+- Scene/editor state and history in `src`.
+- MCP server in `server/mcp-server.ts`, browser bridge in `src/ai/mcp-bridge.ts`.
+- Node.js 24 is the target runtime for development and MCP server; Android/Termux is the primary local environment.
+
+## Existing implementation (present in repository; still needs full CI/device verification)
+
+- Interactive touch-friendly 3D viewport, orbit/zoom and camera presets.
+- Primitive creation, selection, scene hierarchy, visibility, deletion, duplication and rename.
+- Transform gizmos and bounded undo/redo history.
+- Versioned project JSON import/export and GLB import/export.
+- Editable polygon topology for built-in primitives; vertex, edge and face selection.
+- Extrude, inset, bevel, edge subdivision and quad loop cuts.
+- Batch topology operations and mesh validation/safety guards.
+- PBR roughness/metalness controls and basic material presets.
+- Basic per-face UV preview and numeric UV editing.
+- Scene collections, Array/Mirror/Bevel modifiers, reference planes.
+- Geometry optimization for compatible coplanar triangles and redundant collinear corners, with before/after reports.
+- Performance diagnostics for viewport geometry and draw-call counters.
+- Initial read-only MCP bridge implementation on branch `feat/mcp-connection-foundation` (PR #15): local WebSocket editor bridge, authenticated Streamable HTTP endpoint, connection status and scene inspection tools. This is **not yet a live remote ChatGPT connection**.
+
+## Master roadmap
+
+Status key: `[x]` implemented in code (not necessarily fully validated), `[~]` in progress, `[ ]` pending.
+
+### Track A — Reliable foundation and ChatGPT connection
+
+- [~] A1. Stabilize MCP server dependencies and make CI validate the MCP server itself.
+- [ ] A2. Run the MCP server and editor together on Android/Termux; verify the local `AI LINKED` indicator.
+- [ ] A3. Configure a secure HTTPS tunnel and connect the remote MCP endpoint to ChatGPT.
+- [ ] A4. Verify the MCP handshake and read live scene data from ChatGPT.
+- [ ] A5. Add safe write tools: create primitive/object, rename, transform, set visibility, delete with confirmation, duplicate.
+- [ ] A6. Add mesh operations: extrude, inset, bevel, loop cut, vertex movement and modifier controls, each with schema validation and undo integration.
+- [ ] A7. Add save/export tools and operation receipts; implement undo/redo tools.
+- [ ] A8. Add automated MCP protocol tests, authorization tests, malformed-input tests and bridge-disconnect tests.
+
+### Track B — Modeling and geometry (Blender-like workflow)
+
+- [ ] B1. Complete object/edit mode architecture and robust selection tools.
+- [ ] B2. Connected-region selection, grow/shrink selection, loop/ring selection and selection filters.
+- [ ] B3. Robust mesh operations: merge/weld, dissolve, fill, bridge, inset/extrude variants, knife/cut and normals tools.
+- [ ] B4. Subdivision Surface modifier with Catmull–Clark evaluation and editable levels.
+- [ ] B5. Boolean modifier/operations (union, difference, intersection) with topology validation.
+- [ ] B6. General-purpose mesh decimation, remeshing and topology-preserving simplification.
+- [ ] B7. Sculpting foundation: brush framework, symmetry, masking and dynamic topology strategy.
+- [ ] B8. Retopology and snapping/alignment workflows.
+- [ ] B9. Mesh diagnostics: non-manifold edges, degenerate faces, normals, loose geometry and repair actions.
+
+### Track C — Modifiers and procedural modeling
+
+- [ ] C1. Complete modifier stack architecture, stable ordering, enable/disable, apply and undo.
+- [ ] C2. Solidify, subdivision, weighted normals, smooth, decimate and additional common modifiers.
+- [ ] C3. Curve-based modeling, bevel profiles, screw/revolve and procedural arrays.
+- [ ] C4. Geometry Nodes-inspired procedural graph system with reusable nodes, parameters and instancing.
+- [ ] C5. Non-destructive workflow consistency across viewport, save files and exports.
+
+### Track D — Materials, textures and UV
+
+- [ ] D1. Material datablocks, reusable materials, multiple material slots and per-face assignments.
+- [ ] D2. Texture image loading, packed/external assets, image previews and color-space controls.
+- [ ] D3. UV editor with islands, seams, pinning, packing, unwrap and projection modes.
+- [ ] D4. PBR maps: base color, roughness, metallic, normal, AO, opacity and emissive.
+- [ ] D5. Node-based material editor and procedural textures.
+
+### Track E — Animation, rigging and simulation
+
+- [ ] E1. Timeline, frame range, playback, keyframes and interpolation curves.
+- [ ] E2. Object transforms animation and Dope Sheet / Graph Editor foundations.
+- [ ] E3. Armatures, bones, skinning, weight painting and pose mode.
+- [ ] E4. glTF animation import/export and animation clips.
+- [ ] E5. Physics/simulation roadmap: rigid bodies, cloth and particles, staged by mobile feasibility.
+
+### Track F — Scene, lighting and rendering
+
+- [ ] F1. Nested collections/hierarchies, scene organization and reusable assets.
+- [ ] F2. Camera system, multiple cameras, focal length and depth of field.
+- [ ] F3. Lighting: point, spot, area and directional lights; shadows and environment lighting.
+- [ ] F4. World/background settings, HDR environment support and exposure/color management.
+- [ ] F5. Render/export pipeline with quality presets and mobile-safe limits.
+- [ ] F6. Scene instancing, linked duplicates and large-scene streaming.
+
+### Track G — Import/export and project interoperability
+
+- [ ] G1. Robust GLB/glTF import: hierarchy, materials, textures, cameras, lights, skins and animations.
+- [ ] G2. GLB/glTF export preserving supported scene data.
+- [ ] G3. OBJ, STL and other practical interchange formats, with clear capability boundaries.
+- [ ] G4. Native RIW project format with version migrations, asset references and recovery.
+- [ ] G5. Autosave, crash recovery, backups and project validation.
+
+### Track H — Mobile UX, performance and reliability
+
+- [ ] H1. Touch-first selection, transform, snapping, context menus and viewport navigation.
+- [ ] H2. Adaptive UI panels for narrow screens/tablets and desktop layouts.
+- [ ] H3. GPU/CPU profiling, memory budgets, texture limits, LOD and instancing.
+- [ ] H4. Background jobs/workers for expensive geometry and import/export tasks.
+- [ ] H5. Large-scene stress tests, low-memory handling and graceful degradation.
+- [ ] H6. Accessibility, localization and reliable keyboard/mouse support.
+- [ ] H7. PWA offline behavior and install/update reliability.
+
+### Track I — Testing, release and project operations
+
+- [ ] I1. CI must run typecheck, unit/geometry tests, production build and Android-sized E2E tests.
+- [ ] I2. Add dedicated MCP tests and ensure `server/mcp-server.ts` is included in typechecking.
+- [ ] I3. Maintain reproducible dependency installation and lockfile strategy.
+- [ ] I4. Test on the user's Android device before declaring mobile completion.
+- [ ] I5. Maintain changelog, project log, architecture notes and release checklist.
+
+## Current work session — 2026-12-20
+
+### MCP connection foundation
+
+- Created feature branch `feat/mcp-connection-foundation` from the Phase 2 integration-validation branch.
+- Opened draft PR #15: https://github.com/joshuaarmandorivasrios-glitch/Riw-3d-studio-/pull/15
+- Implemented an authenticated local Streamable HTTP MCP endpoint and a WebSocket bridge to the open editor.
+- Added initial read-only tools: `riw3d_connection_status` and `riw3d_scene_inspect`.
+- Added an editor indicator: `AI LINKED` / `AI OFFLINE`.
+- Added setup/security notes in `docs/MCP_CONNECTION.md`.
+- First CI run #50721043325 failed during dependency installation: `@modelcontextprotocol/node@^1.0.0` had no matching published version. No typecheck, geometry tests, build or E2E tests ran in that attempt.
+- Corrected dependencies to the published MCP SDK v2 package line, updated CI to Node 24, and included `server/mcp-server.ts` in TypeScript validation. A new CI run must verify these corrections.
+- No live Android test or remote ChatGPT handshake has been completed yet.
+- No PR has been merged; `main` remains untouched.
+
+### Immediate next actions
+
+1. Verify the new CI run. Fix every dependency, TypeScript, runtime, build or E2E failure before extending the bridge.
+2. Add MCP server unit/protocol tests, including auth rejection and disconnected editor behavior.
+3. Confirm local startup instructions on Android/Termux with the user; never ask them to expose a public endpoint without authentication.
+4. Establish a trusted HTTPS tunnel and configure ChatGPT's remote MCP connector, then verify a real scene inspection.
+5. Only after the read-only connection is proven, implement controlled write operations with undo and validation.
+6. Continue the roadmap in order, recording each finished part and its test evidence here.
+
+## Session log template
+
+For each implementation session, append:
+- Date:
+- Branch / PR:
+- Goal:
+- Files changed:
+- Tests run and exact result:
+- Known limitations:
+- Next action:
+
+## Completion standard
+
+A roadmap item is complete only when its implementation exists, automated checks pass where applicable, relevant interaction is verified, and limitations are documented. A green build alone does not prove correct 3D behavior or Android performance. Full project completion requires all critical workflows to work reliably, not merely a large feature checklist.
