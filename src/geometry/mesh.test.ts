@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, triangulateMesh, validateMeshData, type MeshData } from './mesh'
+import { bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, validateMeshData, type MeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
   it('creates a valid closed box with eight vertices, twelve edges and six faces', () => {
@@ -77,6 +77,36 @@ describe('RIW editable mesh kernel', () => {
 
 
 
+
+
+  it('planar unwraps selected faces into separate packed UV islands without mutating topology', () => {
+    const source = createBoxMesh()
+    const result = planarUnwrapFaces(source, [0, 2, 4])
+    expect(source.faces[0].uvs).toEqual([[0,0],[1,0],[1,1],[0,1]])
+    expect(result.vertices).toEqual(source.vertices)
+    expect(result.edges).toEqual(source.edges)
+    expect(result.faces.map(face => face.vertices)).toEqual(source.faces.map(face => face.vertices))
+    const islands = [0, 2, 4].map(index => result.faces[index].uvs)
+    islands.forEach(uvs => {
+      expect(uvs).toHaveLength(4)
+      uvs.flat().forEach(value => expect(value).toBeGreaterThanOrEqual(0))
+      uvs.flat().forEach(value => expect(value).toBeLessThanOrEqual(1))
+    })
+    const centers = islands.map(uvs => uvs.reduce((sum, uv) => [sum[0]+uv[0],sum[1]+uv[1]] as [number,number],[0,0]).map(value=>value/uvs.length))
+    expect(new Set(centers.map(center => center.map(value=>Math.floor(value*2)).join(':'))).size).toBe(3)
+    expect(validateMeshData(result).valid).toBe(true)
+  })
+
+  it('preserves unselected UVs and rejects invalid unwrap requests', () => {
+    const source = createBoxMesh()
+    const result = planarUnwrapFaces(source, [1])
+    expect(result.faces[0].uvs).toEqual(source.faces[0].uvs)
+    expect(result.faces[1].uvs).not.toEqual(source.faces[1].uvs)
+    expect(() => planarUnwrapFaces(source, [])).toThrow('Select at least one face')
+    expect(() => planarUnwrapFaces(source, [0, 0])).toThrow('duplicate')
+    expect(() => planarUnwrapFaces(source, [99])).toThrow('duplicate or out-of-range')
+    expect(() => planarUnwrapFaces(source, [0], 0.25)).toThrow('margin')
+  })
 
   it('updates per-corner UVs immutably without changing adjacent face UVs', () => {
     const source = createBoxMesh()

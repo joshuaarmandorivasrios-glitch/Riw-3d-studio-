@@ -379,6 +379,94 @@ export function splitEdges(mesh: MeshData, edgeIndices: number[]): MeshData {
 
 
 
+
+/**
+ * Project each selected polygon onto its own local 2D plane and pack the
+ * resulting rectangular islands into a deterministic square grid atlas.
+ * This is a per-face planar unwrap, not an angle-based global smart unwrap.
+ */
+export function planarUnwrapFaces(mesh: MeshData, faceIndices: number[], margin = 0.04): MeshData {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot unwrap invalid mesh: ${validation.errors.join('; ')}`)
+  if (!Array.isArray(faceIndices) || faceIndices.length === 0) throw new Error('Select at least one face to unwrap')
+  if (new Set(faceIndices).size !== faceIndices.length || faceIndices.some(index => !Number.isInteger(index) || index < 0 || index >= mesh.faces.length)) {
+    throw new Error('Face selection contains duplicate or out-of-range indices')
+  }
+  if (!Number.isFinite(margin) || margin < 0 || margin >= 0.25) throw new Error('UV island margin must be between 0 and 0.25')
+
+  const columns = Math.ceil(Math.sqrt(faceIndices.length))
+  const rows = Math.ceil(faceIndices.length / columns)
+  const cellWidth = 1 / columns
+  const cellHeight = 1 / rows
+  const faces = mesh.faces.map((face, index) => ({
+    ...face,
+    vertices: [...face.vertices],
+    uvs: face.uvs.map(([u, v]) => [u, v] as Vec2),
+  }))
+
+  faceIndices.forEach((faceIndex, islandIndex) => {
+    const face = mesh.faces[faceIndex]
+    const points = face.vertices.map(index => mesh.vertices[index])
+    let nx = 0, ny = 0, nz = 0
+    for (let i = 0; i < points.length; i += 1) {
+      const a = points[i], b = points[(i + 1) % points.length]
+      nx += (a[1] - b[1]) * (a[2] + b[2])
+      ny += (a[2] - b[2]) * (a[0] + b[0])
+      nz += (a[0] - b[0]) * (a[1] + b[1])
+    }
+    const normalLength = Math.hypot(nx, ny, nz)
+    if (!Number.isFinite(normalLength) || normalLength < 1e-10) throw new Error(`Face ${faceIndex} is degenerate and cannot be unwrapped`)
+    nx /= normalLength; ny /= normalLength; nz /= normalLength
+
+    let tx = 0, ty = 0, tz = 0, longest = 0
+    for (let i = 0; i < points.length; i += 1) {
+      const a = points[i], b = points[(i + 1) % points.length]
+      const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2]
+      const projection = dx * nx + dy * ny + dz * nz
+      const px = dx - nx * projection, py = dy - ny * projection, pz = dz - nz * projection
+      const length = px * px + py * py + pz * pz
+      if (length > longest) { longest = length; tx = px; ty = py; tz = pz }
+    }
+    if (longest < 1e-12) throw new Error(`Face ${faceIndex} has no stable tangent for UV projection`)
+    const tangentLength = Math.sqrt(longest)
+    tx /= tangentLength; ty /= tangentLength; tz /= tangentLength
+    const bx = ny * tz - nz * ty
+    const by = nz * tx - nx * tz
+    const bz = nx * ty - ny * tx
+
+    const projected = points.map(point => [
+      point[0] * tx + point[1] * ty + point[2] * tz,
+      point[0] * bx + point[1] * by + point[2] * bz,
+    ] as Vec2)
+    const minU = Math.min(...projected.map(point => point[0]))
+    const maxU = Math.max(...projected.map(point => point[0]))
+    const minV = Math.min(...projected.map(point => point[1]))
+    const maxV = Math.max(...projected.map(point => point[1]))
+    const width = maxU - minU, height = maxV - minV
+    if (width < 1e-10 || height < 1e-10) throw new Error(`Face ${faceIndex} has zero projected area`)
+
+    const paddingX = cellWidth * margin
+    const paddingY = cellHeight * margin
+    const availableWidth = cellWidth - paddingX * 2
+    const availableHeight = cellHeight - paddingY * 2
+    const fit = Math.min(availableWidth / width, availableHeight / height)
+    const placedWidth = width * fit, placedHeight = height * fit
+    const offsetX = (cellWidth - placedWidth) / 2
+    const offsetY = (cellHeight - placedHeight) / 2
+    const column = islandIndex % columns
+    const row = Math.floor(islandIndex / columns)
+    faces[faceIndex].uvs = projected.map(([u, v]) => [
+      column * cellWidth + offsetX + (u - minU) * fit,
+      1 - (row * cellHeight + offsetY + (v - minV) * fit),
+    ])
+  })
+
+  const result = { ...mesh, faces }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) throw new Error(`UV unwrap produced invalid mesh data: ${resultValidation.errors.join('; ')}`)
+  return result
+}
+
 /** Update per-corner UV coordinates for one polygon without changing shared vertex topology. */
 export function setFaceUVs(mesh: MeshData, faceIndex: number, uvs: Vec2[]): MeshData {
   const validation = validateMeshData(mesh)

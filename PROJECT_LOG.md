@@ -611,3 +611,14 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Snapping is opt-in and defaults OFF, preserving existing freeform manipulation. It applies to Move, Rotate and Scale gizmos.
 - Added Android-sized browser E2E coverage for the toggle state and increment selection.
 - Validation is pending the GitHub Actions run for this commit. No claim of physical-device testing is made.
+
+
+## 2026-12-21 — First UV unwrapping workflow
+
+- Added `planarUnwrapFaces` to the geometry kernel: each selected polygon is projected onto a stable face-local tangent plane, normalized without stretching its aspect ratio, and packed into a deterministic square-grid atlas.
+- Selected polygons become independent UV islands; unselected face UVs, mesh vertices, topology, edges and material assignments remain unchanged.
+- Validates face selection, UV margin, degenerate polygons and final mesh data; source mesh remains immutable.
+- Added kernel tests for packed islands, UV bounds, preservation of unselected faces/topology, and invalid requests.
+- Added a Face-mode action **Planar unwrap selected** and Android-sized browser E2E visibility coverage.
+- This is an initial per-face planar unwrap and grid packer, not yet Blender-style angle-based smart unwrap, seam marking, island rotation or interactive UV island editing.
+- CI validation pending for this commit.
