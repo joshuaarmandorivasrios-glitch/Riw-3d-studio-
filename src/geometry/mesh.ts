@@ -599,6 +599,70 @@ export function inspectMeshDiagnostics(mesh: MeshData): MeshDiagnostics {
   return { boundaryEdges, nonManifoldEdges, looseVertices, degenerateFaces }
 }
 
+/**
+ * Triangulate only the requested polygon faces using the same fan convention
+ * as the viewport buffer builder. Returns the new face indices for selection.
+ */
+export function triangulateSelectedFaces(
+  mesh: MeshData,
+  faceIndices: number[],
+): { mesh: MeshData; selectedFaceIndices: number[] } {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot triangulate invalid mesh: ${validation.errors.join('; ')}`)
+  if (!Array.isArray(faceIndices) || faceIndices.length === 0) {
+    throw new Error('Select at least one face to triangulate')
+  }
+  if (new Set(faceIndices).size !== faceIndices.length) {
+    throw new Error('Face selection contains duplicate indices')
+  }
+  for (const index of faceIndices) {
+    if (!Number.isInteger(index) || index < 0 || index >= mesh.faces.length) {
+      throw new Error('Selected face index is out of range')
+    }
+  }
+
+  const selected = new Set(faceIndices)
+  const faces: MeshFace[] = []
+  const selectedFaceIndices: number[] = []
+  mesh.faces.forEach((face, faceIndex) => {
+    if (!selected.has(faceIndex) || face.vertices.length === 3) {
+      const nextIndex = faces.length
+      faces.push({
+        vertices: [...face.vertices],
+        uvs: face.uvs.map(uv => [...uv] as Vec2),
+        materialIndex: face.materialIndex,
+      })
+      if (selected.has(faceIndex)) selectedFaceIndices.push(nextIndex)
+      return
+    }
+
+    for (let corner = 1; corner < face.vertices.length - 1; corner += 1) {
+      selectedFaceIndices.push(faces.length)
+      faces.push({
+        vertices: [face.vertices[0], face.vertices[corner], face.vertices[corner + 1]],
+        uvs: [
+          [...face.uvs[0]] as Vec2,
+          [...face.uvs[corner]] as Vec2,
+          [...face.uvs[corner + 1]] as Vec2,
+        ],
+        materialIndex: face.materialIndex,
+      })
+    }
+  })
+
+  const result: MeshData = {
+    name: mesh.name,
+    vertices: mesh.vertices.map(vertex => [...vertex] as Vec3),
+    edges: rebuildEdges(faces),
+    faces,
+  }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) {
+    throw new Error(`Triangulation produced invalid topology: ${resultValidation.errors.join('; ')}`)
+  }
+  return { mesh: result, selectedFaceIndices }
+}
+
 /** Convert editable polygon loops into a non-indexed Three.js-friendly buffer payload. */
 export function triangulateMesh(mesh: MeshData): { positions: number[]; uvs: number[]; faceIds: number[] } {
   const validation = validateMeshData(mesh)
