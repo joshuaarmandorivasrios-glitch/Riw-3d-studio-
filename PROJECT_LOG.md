@@ -530,3 +530,13 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Requires GitHub Actions validation on the final branch head; no physical-device test is claimed.
 
 - Test refinement: explicitly verifies that a perpendicular face is excluded at 89° and included at the 90° boundary, matching the inclusive angular threshold.
+
+
+## Work session — 2026-12-21 · Flip selected face normals
+
+- Added `flipSelectedFaces` to reverse the winding of one or more selected polygon faces.
+- Reverses each face's UV corner array in lockstep with its vertex loop, keeping texture coordinates attached to the same geometric corners.
+- Validates source and result topology, rejects empty/duplicate/out-of-range selections, and leaves the input mesh unchanged.
+- Added **Flip face normals** to Face edit mode; it uses the normal scene-apply/history path and retains the current face selection.
+- Added geometry tests for selected/unselected faces, UV correspondence, immutability, validation and invalid selections.
+- CI validation is pending; this operation flips selected faces only and does not attempt automatic whole-mesh outward-normal repair.
