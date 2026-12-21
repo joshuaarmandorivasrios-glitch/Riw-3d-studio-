@@ -27,7 +27,8 @@ export type BevelModifier = {
   depth: number
 }
 
-export type ObjectModifier = ArrayModifier | MirrorModifier | BevelModifier
+export type SubdivisionModifier = { id: string; type: 'subdivision'; enabled: boolean; levels: number }
+export type ObjectModifier = ArrayModifier | MirrorModifier | BevelModifier | SubdivisionModifier
 
 const axisIndex: Record<'x' | 'y' | 'z', 0 | 1 | 2> = { x: 0, y: 1, z: 2 }
 
@@ -52,6 +53,10 @@ function validateModifier(modifier: ObjectModifier) {
   if (modifier.type === 'mirror') {
     if (typeof modifier.merge !== 'boolean') throw new Error('Mirror merge must be boolean')
     if (!Number.isFinite(modifier.mergeDistance) || modifier.mergeDistance < 0 || modifier.mergeDistance > 1) throw new Error('Mirror merge distance must be between 0 and 1')
+    return
+  }
+  if (modifier.type === 'subdivision') {
+    if (!Number.isInteger(modifier.levels) || modifier.levels < 1 || modifier.levels > 3) throw new Error('Subdivision levels must be an integer from 1 to 3')
     return
   }
   if (modifier.type === 'bevel') {
@@ -125,6 +130,79 @@ export function mirrorMesh(mesh: MeshData, modifier: MirrorModifier): MeshData {
   return result
 }
 
+
+/** Catmull-Clark subdivision. Face-corner UVs are interpolated independently to preserve seams. */
+export function subdivideCatmullClark(mesh: MeshData, levels = 1): MeshData {
+  if (!Number.isInteger(levels) || levels < 1 || levels > 3) throw new Error('Subdivision levels must be an integer from 1 to 3')
+  const initial = validateMeshData(mesh)
+  if (!initial.valid) throw new Error('Cannot subdivide invalid mesh: ' + initial.errors.join('; '))
+  let current = mesh
+  for (let level = 0; level < levels; level++) {
+    const cornerCount = current.faces.reduce((sum, face) => sum + face.vertices.length, 0)
+    if (cornerCount > 100000 || current.faces.length * 4 > 100000) throw new Error('Subdivision would exceed the 100,000 face safety limit')
+    const edgeFaces = new Map<string, number[]>()
+    const edgeVertices = new Map<string, [number, number]>()
+    const vertexFaces = current.vertices.map(() => [] as number[])
+    const neighbors = current.vertices.map(() => new Set<number>())
+    const facePoints: Vec3[] = current.faces.map((face, faceIndex) => {
+      const p: Vec3 = [0, 0, 0]
+      for (const vi of face.vertices) {
+        const v = current.vertices[vi]
+        p[0] += v[0] / face.vertices.length; p[1] += v[1] / face.vertices.length; p[2] += v[2] / face.vertices.length
+        vertexFaces[vi].push(faceIndex)
+      }
+      return p
+    })
+    current.faces.forEach((face, fi) => {
+      for (let i = 0; i < face.vertices.length; i++) {
+        const a = face.vertices[i], b = face.vertices[(i + 1) % face.vertices.length]
+        const key = a < b ? `${a}:${b}` : `${b}:${a}`
+        const fs = edgeFaces.get(key) ?? []; fs.push(fi); edgeFaces.set(key, fs)
+        edgeVertices.set(key, a < b ? [a, b] : [b, a])
+        neighbors[a].add(b); neighbors[b].add(a)
+      }
+    })
+    const vertices: Vec3[] = current.vertices.map((p, vi) => {
+      const ns = [...neighbors[vi]]
+      const boundary = ns.filter(n => { const k = vi < n ? `${vi}:${n}` : `${n}:${vi}`; return edgeFaces.get(k)?.length === 1 })
+      if (boundary.length >= 2) {
+        const a = current.vertices[boundary[0]], b = current.vertices[boundary[1]]
+        return [p[0]*.75+(a[0]+b[0])*.125,p[1]*.75+(a[1]+b[1])*.125,p[2]*.75+(a[2]+b[2])*.125]
+      }
+      const n = ns.length, fs = vertexFaces[vi]
+      if (!n || fs.length !== n) return [...p] as Vec3
+      const F: Vec3 = [0,0,0], R: Vec3 = [0,0,0]
+      for (const fi of fs) { const q=facePoints[fi]; F[0]+=q[0]/n;F[1]+=q[1]/n;F[2]+=q[2]/n }
+      for (const ni of ns) { const q=current.vertices[ni];R[0]+=(p[0]+q[0])/(2*n);R[1]+=(p[1]+q[1])/(2*n);R[2]+=(p[2]+q[2])/(2*n) }
+      return [(F[0]+2*R[0]+(n-3)*p[0])/n,(F[1]+2*R[1]+(n-3)*p[1])/n,(F[2]+2*R[2]+(n-3)*p[2])/n]
+    })
+    const edgeIndices = new Map<string, number>()
+    for (const [key,[a,b]] of edgeVertices) {
+      const va=current.vertices[a],vb=current.vertices[b],adj=edgeFaces.get(key)??[]
+      const p: Vec3=[(va[0]+vb[0])/2,(va[1]+vb[1])/2,(va[2]+vb[2])/2]
+      if(adj.length===2){const f=facePoints[adj[0]],g=facePoints[adj[1]];p[0]=(va[0]+vb[0]+f[0]+g[0])/4;p[1]=(va[1]+vb[1]+f[1]+g[1])/4;p[2]=(va[2]+vb[2]+f[2]+g[2])/4}
+      edgeIndices.set(key,vertices.length);vertices.push(p)
+    }
+    const faceIndices=facePoints.map(p=>{const i=vertices.length;vertices.push(p);return i})
+    const faces: MeshData['faces']=[]
+    current.faces.forEach((face,fi)=>{
+      const n=face.vertices.length,uvCenter: [number,number]=[0,0]
+      face.uvs.forEach(([u,v])=>{uvCenter[0]+=u/n;uvCenter[1]+=v/n})
+      for(let i=0;i<n;i++){
+        const next=(i+1)%n,prev=(i+n-1)%n,a=face.vertices[i],b=face.vertices[next],p=face.vertices[prev]
+        const key1=a<b?`${a}:${b}`:`${b}:${a}`,key2=p<a?`${p}:${a}`:`${a}:${p}`
+        const ua=face.uvs[i],ub=face.uvs[next],up=face.uvs[prev]
+        faces.push({vertices:[a,edgeIndices.get(key1)!,faceIndices[fi],edgeIndices.get(key2)!],uvs:[[...ua],[(ua[0]+ub[0])/2,(ua[1]+ub[1])/2],[...uvCenter],[(up[0]+ua[0])/2,(up[1]+ua[1])/2]],materialIndex:face.materialIndex})
+      }
+    })
+    const result: MeshData={name:current.name,vertices,edges:rebuildEdges(faces),faces}
+    const validation=validateMeshData(result)
+    if(!validation.valid)throw new Error('Subdivision produced invalid topology: '+validation.errors.join('; '))
+    current=result
+  }
+  return current
+}
+
 /** Apply geometric modifiers in order; instance modifiers are evaluated separately. */
 export function evaluateMeshModifiers(mesh: MeshData, modifiers: readonly ObjectModifier[] = []): MeshData {
   if (modifiers.length > 8) throw new Error('Modifier stack supports at most 8 modifiers')
@@ -139,6 +217,7 @@ export function evaluateMeshModifiers(mesh: MeshData, modifiers: readonly Object
     if (!modifier.enabled) return current
     if (modifier.type === 'mirror') return mirrorMesh(current, modifier)
     if (modifier.type === 'bevel') return bevelFaces(current, modifier.faces, modifier.width, modifier.depth)
+    if (modifier.type === 'subdivision') return subdivideCatmullClark(current, modifier.levels)
     return current
   }, mesh)
 }

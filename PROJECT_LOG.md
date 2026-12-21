@@ -61,8 +61,8 @@ Status key: `[x]` implemented in code (not necessarily fully validated), `[~]` i
 ### Track B — Modeling and geometry (Blender-like workflow)
 
 - [ ] B1. Complete object/edit mode architecture and robust selection tools.
-- [ ] B2. Connected-region selection, grow/shrink selection, loop/ring selection and selection filters.
-- [ ] B3. Robust mesh operations: merge/weld, dissolve, fill, bridge, inset/extrude variants, knife/cut and normals tools.
+- [~] B2. Connected-region face selection, grow/shrink face selection implemented with tests; edge loop/ring selection and selection filters remain pending.
+- [~] B3. Initial merge/weld vertex operation implemented in the geometry kernel with UV-preserving face cleanup and tests; dissolve, fill, bridge, knife/cut and normals tools remain pending.
 - [ ] B4. Subdivision Surface modifier with Catmull–Clark evaluation and editable levels.
 - [ ] B5. Boolean modifier/operations (union, difference, intersection) with topology validation.
 - [ ] B6. General-purpose mesh decimation, remeshing and topology-preserving simplification.
@@ -322,3 +322,480 @@ A roadmap item is complete only when its implementation exists, automated checks
 - This validates the repository after adding the two-session Termux startup and security instructions. It is not a physical Android/Termux execution and does not establish a remote ChatGPT connection.
 - Draft PR #15 remains open and unmerged; `main` remains untouched.
 - Next: start the MCP server and Vite editor on the user's Android device, verify the local `AI LINKED` indicator, and then test authenticated local MCP status before configuring any public HTTPS tunnel.
+
+
+## Work session — 2026-12-21 · RIW AI Agent foundation
+
+- Created feature branch `feat/riw-ai-agent-foundation` from `feat/mcp-connection-foundation`; PR #15 remains open, draft and unmerged. `main` is untouched.
+- Re-checked the repository, MCP server, browser bridge, server integration tests, Vite configuration and project roadmap before planning the next phase.
+- Confirmed the current branch has a real MCP HTTP → browser editor round-trip test and the latest CI run #50799236406 passed all nine validation stages on head `752bdbc65e702d034f43f1308aad86905983697b`.
+- Confirmed the current MCP service uses a static Bearer token. This is suitable for the existing local test path but is not yet the OAuth 2.1 authorization flow expected for an authenticated ChatGPT custom MCP connection.
+- Checked current OpenAI documentation: custom MCP connections are supported on ChatGPT web for Business and Enterprise/Edu workspaces, not in the mobile app; authenticated MCP integrations use OAuth 2.1. The user's current Free Android surface therefore cannot directly attach this custom server.
+- Added `docs/RIW_AI_AGENT_ARCHITECTURE.md` to define the intended natural-language agent workflow, OAuth/security prerequisites, execution receipts, safety gates and a no-routine-Termux-command user experience.
+- No provider was substituted, no API billing was introduced, no public tunnel was created, and no remote ChatGPT connection is claimed.
+- Next: audit the MCP authorization/transport implementation and design the OAuth 2.1 path without weakening the local-only security model. Keep the user out of shell/JSON workflows; all repository changes should be made through the GitHub workflow where possible.
+
+
+## 2026-12-21 — Rustudio connector comparison
+
+- Inspected the active Rustudio integration from this ChatGPT session: its `session_info` reports a live Android editor session and a hosted HTTPS MCP endpoint under `web.rustudio.org/__mcp/…`; the integration exposes dedicated read, edit, play, place and live tool groups.
+- Confirmed the RIW project is different: its current editor bridge is loopback-only (`127.0.0.1:8787`) and the browser connects to `ws://127.0.0.1:8787/bridge`. It has no hosted relay or ChatGPT connector registered in this session.
+- Therefore the Rustudio connection cannot simply be redirected to RIW. RIW needs a secure hosted relay / remote MCP deployment path, and ChatGPT custom MCP support is currently web-only for Business and Enterprise/Edu workspaces, not the user's Free Android app.
+- No token, tunnel, public endpoint, or alternate model provider was introduced. PR #15 remains open and draft; `main` remains untouched.
+
+
+## Work session — 2026-12-21 · Blender-like modeling foundation
+
+- Continued only on `feat/riw-ai-agent-foundation`; PR #15 and `main` were not modified.
+- Audited the current README, master roadmap, editor shell, geometry kernel, modifier evaluator and touch UI before selecting the next modeling slice.
+- Implemented edge-connected face adjacency based on shared mesh edges (not shared vertices), one-ring Grow, boundary Shrink and full Linked-region selection.
+- Integrated the three face-selection actions into the existing mobile mesh-edit panel.
+- Added Vitest coverage for shared-edge adjacency, vertex-only non-adjacency, grow/shrink behavior, isolated faces, connected-region traversal and invalid indices.
+- Pending validation: GitHub Actions must run on this exact feature-branch head. These operations are not marked complete until CI passes and the mobile interaction is verified.
+- Next modeling slices: edge loop/ring selection; weld/merge/dissolve/fill/bridge; mesh diagnostics; subdivision and boolean workflows; then expanded materials/UV, lights/cameras, animation, import/export, autosave/recovery and mobile performance.
+- ChatGPT connection remains deliberately deferred until the editor itself is substantially complete and a supported connection surface is available.
+
+
+## Work session — 2026-12-21 · Vertex merge / weld foundation
+
+- Continued on `feat/riw-ai-agent-foundation` only. The branch head before this slice was `77cdf50efe1a1ce3e297655bc7d36e345c0c9ded`; `main` and draft PR #15 were not changed.
+- Added a non-mutating `mergeVertices` geometry operation that merges two or more selected vertices at their centroid.
+- The operation collapses duplicate face corners, removes degenerate/duplicate faces, compacts unused vertices, rebuilds edges and validates the resulting mesh.
+- Preserved face-corner UVs for all surviving corners and added tests for centroid placement, UV preservation, source immutability, invalid selections and all-faces-removed protection.
+- Integrated a **Merge selected vertices** action into the mobile vertex-edit panel. It uses the existing scene-history path and clears stale component selections after the topology changes.
+- Moved the face-selection test imports to the module header for consistent test organization.
+- Validation is pending for the final feature-branch head; no CI pass or physical Android test is claimed.
+- Next: connect the weld operation to the edit-mode controls with undo/history, then add dissolve/fill/bridge operations and topology diagnostics.
+- ChatGPT MCP connection remains deferred while the editor's modeling capabilities are expanded.
+
+ 
+## Work session — 2026-12-21 · Catmull–Clark Subdivision Surface
+- Continued on `feat/riw-ai-agent-foundation`; `main` and PR #15 remain untouched.
+- Added Catmull–Clark subdivision evaluation with shared edge/face points, smooth interior vertex rules and boundary crease preservation.
+- UVs remain face-corner data and interpolate per face to preserve seams.
+- Added non-destructive Subdivision modifier with levels 1–3, a 100,000-face safety ceiling and editor controls.
+- Added tests for cube topology counts, multi-level evaluation, UV data, non-destructive source preservation and unsafe levels.
+- GitHub Actions runs triggered by the per-file commits were cancelled by subsequent pushes. A final validation run is being triggered after the implementation batch; no passing CI or Android test is claimed until that run completes.
+- Next: edge loop/ring selection, Dissolve, Fill and Bridge, followed by Boolean and sculpt foundations.
+
+## Work session — 2026-12-21 · Guided Blender-style interface
+
+- Added a collapsible **Start modeling** guide to the desktop properties panel and Android tools panel.
+- The guide provides four actionable steps: create a primitive, enter mesh edit mode, switch to face selection and extrude a selected face. Actions are wired to the existing editor operations; unavailable steps remain disabled until their prerequisites exist.
+- Added concise viewport navigation tips and clearer workflow hierarchy, with larger touch targets and a two-column modifier launcher layout.
+- Preserved the existing dark workspace, viewport and mobile bottom navigation; this is an incremental UX pass rather than a full visual redesign.
+- Validation note: the prior Subdivision CI run #50812389081 was cancelled during dependency installation after later commits superseded it. A fresh CI run is required for the combined Subdivision + UX branch head. No passing test or Android-device result is claimed.
+- Next: continue the Blender-like modeling track with topology selection/operations, then improve the workspace with dedicated tool categories, clearer property sections and keyboard/touch shortcuts.
+
+## Work session — 2026-12-21 · Edge-loop selection and UX test repair
+
+- Added `getEdgeLoopSelection` in `src/editor/selection.ts`: traverses opposite edges through connected quad faces, keeps multiple valid seed edges, and stops at boundaries, non-quad faces or ambiguous non-manifold edges.
+- Added topology tests for a two-quad strip, invalid/duplicate seed indices and a non-quad continuation boundary.
+- Exposed **Select edge loop** in Edge edit mode. This is a selection operation; it does not modify geometry. Existing **Loop cut** remains a separate topology operation.
+- Repaired the guided workflow's accessible button names after the Android browser suite detected duplicate exact names (`Create` and `Face`). The guide actions now use distinct labels so existing mobile tests can target the original editor controls reliably.
+- CI run #50813168173: TypeScript validation, geometry tests and production build passed; 22 browser checks passed, while 3 Android-sized browser checks failed due to duplicate accessible button names introduced by the guide. The labels have been disambiguated in the latest source; a new CI run is required to verify the repair.
+- Next: implement a separate, well-defined edge-ring traversal and then topology operations such as dissolve, fill and bridge. Edge ring is intentionally not conflated with edge loop.
+
+
+## Work session — 2026-12-21 · Android guide locator regression
+
+- Investigated GitHub Actions run #50814169280. TypeScript, geometry tests and production build passed; 22 of 25 Android-sized browser tests passed.
+- The three browser failures shared one cause: Playwright's accessible-name matching treated the guide labels **Open create panel** and **Face mode** as matches for the existing **Create** and **Face** controls.
+- Renamed the guide actions to **Open object panel** and **Polygon mode**, avoiding those overlapping words while preserving the same editor actions.
+- A fresh CI run is required to confirm the Android-sized browser suite; no pass is claimed yet.
+- Continue with Edge Ring only after the UX regression is verified. 
+
+- Final validation is triggered from the consolidated branch head after the sequential App and log commits; the intermediate workflow was cancelled by the follow-up documentation push.
+
+
+## Work session — 2026-12-21 · Final Android guide locator repair
+
+- Inspected the complete logs for CI run #50816223929. TypeScript, all 71 unit tests and the production build passed; 24 of 25 Android-sized browser tests passed.
+- The remaining failure was another duplicate accessible name: the guide's disabled **Extrude** action matched the real mesh-edit **Extrude** tool in Playwright strict mode.
+- Renamed only the guide action to **Try extrusion**; it still invokes the same real extrusion handler when prerequisites are met. The actual editor tool remains named **Extrude** for discoverability and test compatibility.
+- Trigger a final CI run after this log commit; no passing status is claimed until it completes.
+
+
+## Work session — 2026-12-21 · Edge-ring terminology and selection correction
+
+- Rechecked the existing selection traversal against the Blender manual before adding another selection feature. The current opposite-edge traversal across quad faces matches Edge Ring semantics: it selects non-connected opposite edges continuing through a face row. It was previously exposed under the incorrect **Select edge loop** name.
+- Renamed the geometry-selection helper to `getEdgeRingSelection`, updated its tests and changed the mobile/desktop Edge edit action and notification to **Select edge ring**. The traversal still stops at boundaries, non-quad faces and non-manifold edges; it does not modify mesh geometry.
+- This corrects the feature's terminology rather than claiming a separate Edge Loop implementation. True connected edge-loop traversal remains a distinct future task.
+- Reference: Blender Manual, Select Loops — Edge Rings: https://docs.blender.org/manual/en/5.2/modeling/meshes/selecting/loops.html
+- Next: implement true connected edge-loop traversal separately, then continue with topology operations (Dissolve, Fill and Bridge).
+
+
+## Work session — 2026-12-21 · Separate connected Edge Loop selection
+
+- Added a distinct connected Edge Loop traversal, separate from Edge Ring. The loop continues through regular four-valence quad vertices by following the opposite edge in the vertex face fan.
+- Ambiguous topology intentionally stops traversal: boundaries, poles/non-four-valence vertices, non-quad incident faces and incomplete/non-manifold face fans.
+- Kept Edge Ring as its own opposite-edge-through-quad-faces selection operation.
+- Added regular quad-grid tests proving connected loop behavior and boundary stopping; retained edge-ring tests.
+- Added separate **Select edge loop** and **Select edge ring** controls in edge edit mode.
+- Validation pending on this consolidated commit; no CI pass or physical Android test is claimed.
+- Next: implement safe Dissolve operations, followed by Fill and Bridge topology tools.
+
+
+## Work session — 2026-12-21 · Selected boundary-loop Fill
+
+- Added a topology-safe **Fill boundary loop** operation for Edge edit mode.
+- The operation accepts only one explicitly selected, closed loop of boundary edges; it rejects interior edges, open/multiple/intersecting loops, duplicate selections and mixed materials.
+- The new polygon follows the boundary's opposite winding, receives planar projected UVs, preserves the original mesh data and is revalidated before use.
+- Added geometry tests using an annular quad mesh to verify a hole fill, UV generation, source immutability and invalid-selection rejection.
+- Integrated the operation into the edge-selection panel. The button is disabled until at least three edges are selected; failures are shown without applying geometry.
+- Validation is pending for the consolidated feature branch head. No CI or physical Android result is claimed yet.
+- Next: implement a separate Bridge operation for two compatible boundary loops, then investigate Dissolve with strict UV/material/topology preservation.
+
+
+## Work session — 2026-12-21 · Bridge compatible boundary loops
+
+- Added **Bridge boundary loops** as a separate edge-mode modeling operation.
+- It accepts exactly two disconnected, simple boundary cycles, requires equal vertex counts and one shared material, and rejects interior edges, open loops, duplicate edges and incompatible topology.
+- The second loop is reversed for consistent boundary winding; a cyclic offset is selected by minimum paired-vertex distance to reduce twisting.
+- Creates one quad per boundary segment with fresh UV coordinates, keeps all source vertices and faces unchanged, rebuilds edges and validates the result before applying.
+- Added tests for two-loop bridging, quad/UV output, source immutability and invalid selections.
+- Added the operation to the edge-edit panel. Automated validation is pending on the consolidated branch head; no Android-device result is claimed.
+- Next: implement conservative Dissolve for selected coplanar internal edges, preserving material and UV continuity.
+
+
+## CI correction — Bridge boundary-edge test
+
+- GitHub Actions run #50826164175 stopped at TypeScript validation: one Bridge rejection test passed `Edge[]` where `bridgeBoundaryLoops` requires selected edge indices (`number[]`).
+- Corrected the test to pass the full list of edge indices; production geometry code was not changed.
+- The correction is committed on `feat/riw-ai-agent-foundation`. A fresh CI run must validate this exact head before Bridge is considered green.
+
+
+## Work session — 2026-12-21 · Selected coplanar Edge Dissolve
+
+- Added `dissolveCoplanarEdges(mesh, edgeIndices, tolerance)` to the geometry kernel.
+- The operation resolves selected edges by stable endpoint identity, requires exactly two incident faces, matching material, coplanarity, matching orientation, continuous per-corner UVs at the shared edge, and a single strictly convex polygon boundary.
+- Each successful dissolve rebuilds the edge list and validates the resulting mesh. The input mesh remains immutable; a failure rejects the operation rather than returning a partially edited mesh.
+- Added geometry tests for a successful diagonal dissolve, UV seam rejection, non-coplanar rejection, boundary-edge rejection, and invalid selections.
+- Added the **Dissolve edges** action to edge edit mode; it uses the existing scene history path and clears the stale edge selection after success.
+- GitHub Actions for the preceding Bridge correction were superseded by these commits. Validate the final branch head after this complete slice; do not call Bridge or Dissolve green until the latest run succeeds.
+
+- Follow-up validation repair: the Bridge open-loop regression test now supplies six selected edges (enough to pass the operation's minimum-input guard) while deliberately leaving one cycle incomplete, so it reaches and verifies the intended simple-cycle rejection.
+
+
+## Work session — 2026-12-21 · Boundary and non-manifold edge selection
+
+- Added topology filters for boundary edges (used by exactly one face) and non-manifold edges (used by more than two faces).
+- Added **Select boundary** and **Select non-manifold** actions to Edge edit mode. These are selection-only operations; they do not modify geometry and can be followed by existing modeling operations where valid.
+- Added tests for open quad-strip boundaries, a deliberately three-face non-manifold edge, and empty-result cases.
+- GitHub Actions run #50827376742 passed on the preceding branch head, including the Bridge and Dissolve validation. This new selection slice requires its own CI validation.
+
+
+## Work session — 2026-12-21 · Sharp edge selection by angle
+
+- Added `getSharpEdgeSelection(mesh, angleDegrees)` to select manifold edges based on the angle between adjacent polygon normals.
+- The UI uses a 30-degree threshold; boundary and non-manifold edges remain covered by their dedicated filters. Degenerate face normals are skipped, and invalid thresholds outside 0–180 degrees are rejected.
+- Added tests for folded faces, coplanar faces, threshold changes, invalid thresholds, and non-manifold exclusion.
+- Added **Select sharp · 30°** to Edge edit mode. This is a selection-only operation and does not alter geometry.
+- GitHub Actions must validate this complete slice before it is considered finished.
+
+
+## Work session — 2026-12-21 · Vertex topology selection filters
+
+- Added vertex-selection filters for loose vertices (not referenced by any face, including wire-only vertices), boundary vertices (endpoints of open boundary edges) and vertices touching non-manifold edges.
+- Exposed all three as actions in Vertex edit mode; each action replaces the current vertex selection and reports the selected count without modifying geometry.
+- Added tests for loose/wire-only vertices, open quad-strip boundaries, non-manifold shared-edge endpoints, duplicate suppression and empty results.
+- The preceding sharp-edge selection slice passed GitHub Actions run #50829213391, including TypeScript validation, geometry tests, production build and Android-sized browser smoke tests.
+- This vertex-filter slice requires validation on its final branch head. It does not claim physical Android testing.
+
+
+## Work session — 2026-12-21 · Vertex valence selection
+
+- Added getVertexValenceSelection to select mesh vertices by unique incident-edge count, with validated inclusive ranges and duplicate-edge protection.
+- Exposed quick filters for valence 3, valence 4 and valence 5+ in Vertex edit mode. These actions only change selection and do not mutate mesh geometry.
+- Added tests for exact valence, inclusive ranges, duplicate edge entries and invalid ranges.
+- The previous vertex topology filters passed GitHub Actions run #50829907112 on commit 02a82afa5d9d0d21886dfbb920acd12f8119487b, including typecheck, geometry tests, production build and Android-sized browser smoke tests.
+- This valence-selection slice requires validation on its final branch head; no physical-device test is claimed.
+
+
+## Work session — 2026-12-21 · Similar face-area selection
+
+- Added a geometry-aware face selection filter that compares actual 3D polygon surface areas against one or more selected seed faces.
+- The relative tolerance is validated, defaults to 1% in the helper, and the editor action uses a 5% tolerance for practical matching.
+- Invalid seed indices and degenerate faces are ignored; the operation changes selection only and never modifies mesh geometry.
+- Added tests for matching triangles/quads, multiple seeds, relative tolerance, degenerate faces, invalid seeds and invalid tolerance values.
+- GitHub Actions validation is required for this complete slice; no physical Android-device test is claimed.
+
+
+## Work session — 2026-12-21 · Similar face normals and material selection
+
+- Added face selection by surface-normal direction with a validated 0–180° angular threshold. Opposite winding is intentionally not treated as the same normal direction.
+- Added face selection by material index, supporting one or multiple seed faces.
+- Added editor actions for a 10° similar-normal selection and same-material selection. Both actions only change selection and never mutate geometry.
+- Added tests for aligned/perpendicular normals, reversed winding, invalid seeds, threshold validation and material groups.
+- Requires GitHub Actions validation on the final branch head; no physical-device test is claimed.
+
+- Test refinement: explicitly verifies that a perpendicular face is excluded at 89° and included at the 90° boundary, matching the inclusive angular threshold.
+
+
+## Work session — 2026-12-21 · Flip selected face normals
+
+- Added `flipSelectedFaces` to reverse the winding of one or more selected polygon faces.
+- Reverses each face's UV corner array in lockstep with its vertex loop, keeping texture coordinates attached to the same geometric corners.
+- Validates source and result topology, rejects empty/duplicate/out-of-range selections, and leaves the input mesh unchanged.
+- Added **Flip face normals** to Face edit mode; it uses the normal scene-apply/history path and retains the current face selection.
+- Added geometry tests for selected/unselected faces, UV correspondence, immutability, validation and invalid selections.
+- CI validation is pending; this operation flips selected faces only and does not attempt automatic whole-mesh outward-normal repair.
+
+
+- Android E2E locator repair: renamed the action to **Flip selected normals** so its accessible name does not collide with the separate **Face** mode button under Playwright's substring matching. Geometry tests, TypeScript and production build passed on the previous head; the mobile E2E suite is rerunning against this label correction.
+
+
+## Work session — 2026-12-21 · Recalculate closed-mesh normals outward
+
+- Added `recalculateClosedMeshNormals`: builds face adjacency from directed edge uses, propagates consistent winding across each connected component, then uses signed volume to orient each closed shell outward.
+- Supports multiple disconnected closed components. Rejects open boundaries, non-manifold edges, non-orientable components and zero-volume shells rather than guessing an outside direction.
+- Keeps UV corner coordinates attached when face winding is reversed, preserves source immutability, rebuilds edges and validates the output.
+- Added **Recalculate outward normals** in Face edit mode. This is a whole-mesh operation on the active editable object, not a selected-faces-only operation.
+- Added tests for repairing one reversed face, repairing a fully inverted shell, UV/topology preservation, source immutability and unsupported open/degenerate cases.
+- GitHub Actions validation is pending. No physical-device testing is claimed.
+
+
+## Work session — 2026-12-21 · Mesh topology diagnostics
+
+- Added a read-only mesh integrity report for boundary edges, non-manifold edges, loose vertices and zero-area/degenerate faces.
+- Degenerate-face detection uses 3D surface area with a scale-aware tolerance; the operation validates input and does not mutate the mesh.
+- Added unit tests for a clean closed box, an open mesh with a loose vertex, a three-face non-manifold edge, a zero-area face, invalid input and source immutability.
+- Added **Inspect mesh integrity** to Face edit mode. The report is surfaced in the editor notification without changing geometry or selection.
+- GitHub Actions validation is required for this branch head; no physical Android-device test is claimed.
+
+
+## Work session — 2026-12-21 · Selected-face triangulation
+
+- Added triangulateSelectedFaces to triangulate only selected polygon faces while leaving unselected face loops intact.
+- Preserves vertex positions, face winding, per-corner UVs, material indices and source immutability; rebuilds edges and validates the result.
+- Returns the new face indices so the editor can keep the generated triangles selected after the operation.
+- Added tests for mixed selected/unselected faces, UV/material preservation, triangle no-op, invalid/duplicate/empty selections and topology validation.
+- Added **Triangulate selected faces** to Face edit mode.
+- Uses the editor's existing fan triangulation convention; concave polygon triangulation will need a dedicated robust ear-clipping implementation before claiming general concave support.
+
+
+## Work session — 2026-12-21 · Safe loose-vertex cleanup
+
+- Added `removeLooseVertices` to the geometry kernel. It removes only vertices unused by face loops, remaps all surviving face indices, rebuilds edges and validates the result.
+- Preserves face-corner UVs, material assignments, face order and source immutability. Returns the removed source indices and safely returns a copy when there is nothing to remove.
+- Added **Remove loose vertices** to Vertex edit mode. The operation uses the normal scene-apply/history path and clears stale element selections after the topology changes.
+- Added geometry tests for trailing and leading loose vertices, remapping, UV/material preservation, no-op copies, invalid input and topology validation; added Android-layout E2E coverage for the control.
+- Fixed the mobile E2E selector to match the **Face** mode button exactly, avoiding a substring collision with **Triangulate selected faces**.
+- Awaiting GitHub Actions validation on the final branch head; no physical-device test is claimed.
+
+
+## Work session — 2026-12-21 · Concave polygon ear-clipping triangulation
+
+- Replaced fan-only polygon triangulation with dominant-plane projection and ear clipping, preserving source corner order and therefore face winding.
+- Both the selected-face edit operation and the viewport's non-indexed geometry builder now use the same triangulation kernel, so concave faces render and edit consistently.
+- Face-corner UVs and material assignments are copied from the exact source corners used by each generated triangle.
+- Degenerate and polygons that cannot be safely ear-clipped (including self-intersecting outlines) are rejected rather than silently producing overlapping triangles.
+- Added a concave pentagon regression test checking triangle count, signed covered area, UV corner counts, material preservation, viewport face IDs, topology and source immutability.
+- GitHub Actions validation is pending for the latest branch head; no physical-device test is claimed.
+
+
+## Work session — 2026-12-21 · Proportional vertex editing
+
+- Added `moveVerticesProportionally` to the mesh kernel. Selected vertices receive the full delta; nearby unselected vertices receive a smoothstep falloff based on distance to the nearest selected vertex.
+- The influence radius is measured in mesh-local units and validated as finite and positive. Duplicate, empty and out-of-range selections are rejected.
+- Added mobile Vertex-mode controls to toggle proportional editing and adjust the influence radius. Existing X/Y/Z nudge controls now use proportional movement when enabled and retain ordinary movement when disabled.
+- Every edit still flows through the normal scene/history pipeline, so undo/redo remains available.
+- Added unit coverage for full selected movement, smooth neighboring falloff, outside-radius stability, immutability, topology validation and invalid inputs; added Android-sized browser coverage for the toggle and radius slider.
+- GitHub Actions validation is pending for the latest branch head; no physical-device test is claimed.
+
+
+## 2026-12-21 — Touch transform snapping
+
+- Added a mobile-first Snap toggle to the transform tool strip, with configurable increments (0.1, 0.25, 0.5 and 1.0).
+- Wired the same increment into Three.js transform controls: translation snaps in scene units, rotation snaps in degrees, and scale snaps by the selected increment.
+- Snapping is opt-in and defaults OFF, preserving existing freeform manipulation. It applies to Move, Rotate and Scale gizmos.
+- Added Android-sized browser E2E coverage for the toggle state and increment selection.
+- Validation is pending the GitHub Actions run for this commit. No claim of physical-device testing is made.
+
+
+## 2026-12-21 — First UV unwrapping workflow
+
+- Added `planarUnwrapFaces` to the geometry kernel: each selected polygon is projected onto a stable face-local tangent plane, normalized without stretching its aspect ratio, and packed into a deterministic square-grid atlas.
+- Selected polygons become independent UV islands; unselected face UVs, mesh vertices, topology, edges and material assignments remain unchanged.
+- Validates face selection, UV margin, degenerate polygons and final mesh data; source mesh remains immutable.
+- Added kernel tests for packed islands, UV bounds, preservation of unselected faces/topology, and invalid requests.
+- Added a Face-mode action **Planar unwrap selected** and Android-sized browser E2E visibility coverage.
+- This is an initial per-face planar unwrap and grid packer, not yet Blender-style angle-based smart unwrap, seam marking, island rotation or interactive UV island editing.
+- CI validation pending for this commit.
+
+
+## Work session — 2026-12-21 · Multi-face UV island editing
+
+- Added a validated UV transform kernel for selected face sets. Translation, rotation and uniform scale operate around the combined UV bounds center, preserve unselected face UVs and never mutate the source mesh.
+- Expanded the UV editor from a single-face preview to a multi-face island preview. The editor now exposes mobile-sized U/V nudge controls, 15-degree rotation and uniform scale steps.
+- All transforms commit through the scene history pipeline, preserving undo/redo. UVs may intentionally move outside 0–1; this is useful for tiled textures and is not clamped.
+- Added geometry tests for multi-face translation, rotation, scaling, preservation of unselected faces, immutability and invalid input rejection.
+- This is a first interactive transform panel: pointer-drag island selection, packing optimization, seam-aware island grouping and freeform gizmo transforms remain future work.
+- GitHub Actions validation is pending for the consolidated branch head; no physical Android-device test is claimed.
+
+
+## Work session — 2026-12-21 · Direct UV island selection and touch dragging
+
+- Reworked the UV preview to display all mesh face islands, with selected islands highlighted and individually keyboard-focusable.
+- Added tap selection, Shift+tap multi-selection, and pointer/touch dragging to translate selected UV islands directly in the preview. Drag offsets are converted from the responsive SVG viewport into UV-space units.
+- UV changes still pass through `transformFaceUVs` and the existing `applyScene` history pipeline; unselected faces remain untouched and undo/redo stays available.
+- Kept the existing precise nudge, rotate and scale controls as accessible alternatives. Added touch-action handling to avoid browser scrolling while manipulating islands.
+- GitHub Actions validation is pending for this branch head. This is direct selection and translation; rectangle/lasso selection, live drag preview and island packing optimization remain future work. No physical Android-device test is claimed.
+
+
+## Work session — 2026-12-21 · UV island box selection
+
+- Added drag-marquee selection to the UV editor: dragging on empty preview space selects every UV island whose projected bounds intersect the selection rectangle; Shift + drag adds to the current selection.
+- Preserved direct island tap/keyboard selection and touch dragging. The marquee is rendered as a temporary overlay and is removed when the gesture completes or is cancelled.
+- Selection is UI-only and does not modify mesh UV data; island transforms still use `transformFaceUVs` and the normal scene history path.
+- Note: box selection currently uses projected island bounding-box intersection (not exact polygon clipping); lasso selection and live transform preview remain future improvements. GitHub Actions validation is pending; no physical Android-device test is claimed.
+
+
+## Work session — 2026-12-21 · Rotation-aware UV atlas packing
+
+- Replaced the fixed square-grid UV layout with a deterministic shelf packer that sorts projected face islands by size, tries 90-degree orientation alternatives, and uses one shared scale across selected islands.
+- Added configurable per-side gutter spacing, binary-search scale fitting, and explicit failure when the requested margins cannot fit the selection inside the 0–1 atlas.
+- Preserved per-face corner mapping, mesh topology, materials, unselected UVs, and source immutability. The operation validates the final mesh before returning it.
+- Expanded geometry tests to assert non-overlapping atlas bounds, UV range, gutter separation, immutability and valid topology for a six-face cube.
+- This is deterministic rectangle/shelf packing, not a global optimal MaxRects solver or seam-aware smart unwrap. GitHub Actions validation is pending for the latest branch head; no physical Android-device test is claimed.
+
+- Added a mobile-friendly UV island margin slider to the Face edit tools. The selected value is passed into the atlas packer, and an Android-sized E2E check verifies that the control is reachable and adjustable.
+
+
+## Work session — 2026-12-21 · UV validation repair and per-face materials
+
+- Fixed the Android E2E assertion for the UV margin slider by scoping the duplicate percentage text to `.uv-margin-control`; CI #546's TypeScript, 121 unit tests and production build passed, while one browser assertion failed only because two identical `3.0%` labels were present.
+- Added `assignFaceMaterial`, a validated immutable mesh operation that assigns an existing material-slot index to selected faces while preserving topology and per-corner UVs.
+- Added material slots to scene objects with mobile controls to create/select slots, edit slot color, and assign the active slot to selected faces.
+- Added per-face material groups to viewport geometry and GLB export so face assignments render and export as distinct PBR materials.
+- Added geometry tests for safe face assignment and Android-sized E2E coverage for creating/selecting material slots. Validation for the latest branch head is pending; texture image maps and node-based materials remain future work.
+
+
+## Work session — 2026-12-21 · Material-slot JSX repair
+
+- Corrected the missing JSX expression boundary around the selected material color control that blocked TypeScript validation.
+- Standardized the second mesh-rendering path to use Three.js `attachArray="material"`, matching the primary renderer and GLB material-group flow.
+- Reset the active material slot to slot 0 when switching scene objects, preventing a stale slot index from carrying across objects.
+- Commit: `56c7fc60214283d70c70c00b6d2738bc43af8f41`. GitHub Actions validation is running for this exact head; no physical Android-device validation is claimed.
+
+### Material texture maps — initial base-color pipeline
+
+- Added per-material-slot base-color texture import for PNG, JPEG and WEBP files.
+- Mobile-friendly import and remove controls are available in Face Edit mode for the selected material slot.
+- Texture files are limited to 2 MB each and 2048 × 2048 pixels; project image/texture payload is capped at 3.5 MB to reduce localStorage quota risk.
+- Texture data is stored in the native scene/project JSON and reloaded into Three.js materials; GLB export now embeds the selected slot's base-color texture.
+- Native project import validates material slot count (maximum 32), names, colors, PBR scalar ranges, texture data URI type/size and total image payload before applying.
+- Added Android-sized browser coverage for texture upload and persistence.
+- Scope: this is the first base-color map pipeline only. Roughness, metallic, normal, AO, opacity and emissive maps, texture transforms, color-space controls, UV channel selection and image editing remain future work.
+- Validation status: pending latest GitHub Actions run; do not mark complete until typecheck, geometry tests, build and browser E2E pass.
+
+
+
+## Work session — 2026-12-21 · PBR texture channels and GLB integration
+
+- Expanded per-material-slot texture support to four channels: base color, roughness, metalness and tangent-space normal.
+- Added independent import/remove controls for each channel in the mobile Face material panel.
+- Preserved PNG/JPEG/WEBP validation, a 2 MB per-map limit, 2048 × 2048 maximum dimensions and the shared 3.5 MB project image budget.
+- Native project persistence and import validation now include all four map payloads and filenames.
+- Viewport and Array modifier instances load all four maps. Base-color textures use sRGB; roughness, metalness and normal maps use non-color texture space.
+- GLB export embeds all four PBR channels in exported materials.
+- Expanded Android-sized browser coverage to import each map, verify local persistence and remove the normal map. Replaced the malformed 1×1 PNG test fixture with a valid CRC-generated PNG.
+- AO remains deferred because Three.js requires a correctly populated secondary UV attribute. Opacity/emissive maps, texture transforms, channel packing, painting and node-based materials remain future work.
+- CI #569 confirmed TypeScript, 123 unit tests and production build, but the browser suite had 25/26 passing due to the malformed PNG fixture. The updated E2E test and full PBR changes are awaiting a fresh CI run. No physical Android-device test is claimed.
+
+
+## 2026-12-21 — PBR Android E2E locator repair
+
+- GitHub Actions run #574 passed TypeScript validation, all 123 unit tests and the production build; 25 of 26 Android-sized browser tests passed.
+- The remaining browser failure was a strict-mode ambiguity because the filename `checker.png` appeared in two material-slot UI locations. The PBR upload and persistence assertions were not reporting a product failure.
+- Scoped the filename assertion to the **Face material slots** region in commit `b36f32cbf9f8a2a774f96a2ffa8ed92a686ccde3`.
+- A fresh GitHub Actions run for the updated PR head is required before this PBR phase is marked fully validated. No physical Android-device test is claimed.
+
+
+## 2026-12-21 — PBR texture E2E selector follow-up
+
+- GitHub Actions run `50857281939` passed TypeScript validation, all 123 geometry tests and the production build; 25/26 Android-sized browser tests passed.
+- The remaining E2E failure was another strict-mode duplicate filename locator (`roughness.png` appeared in the slot summary and map row). The same ambiguity could affect metalness and normal filenames.
+- Scoped all three PBR filename assertions to the **Face material slots** region in commit `9cf71f51e4d0a5ad57ab8ef7da3765f0c0cf6a1e`.
+- Awaiting a fresh CI run for the repaired branch head. No physical Android-device validation is claimed.
+
+
+## 2026-12-21 — Ambient Occlusion maps and dedicated UV2 atlas
+
+- Added an Ambient Occlusion texture channel per material slot, with independent import/remove controls and native project persistence.
+- AO map data is loaded as non-color texture data and passed to Three.js `MeshStandardMaterial.aoMap` in both primary and Array-instance rendering paths.
+- Extended native project import validation and the shared image budget to include AO map data and filenames.
+- Extended editable mesh triangulation to generate a deterministic, bounded, non-overlapping UV2 tile for every output triangle. This secondary atlas is independent of the artist-editable UV0 channel and is available in viewport geometry and GLB export.
+- GLB export now writes the UV2 attribute (TEXCOORD_1) alongside the existing UV0 channel and embeds AO maps.
+- Added a geometry regression test verifying UV2 bounds and unique triangle tiles, and Android-sized E2E coverage for AO import, persistence and removal.
+- The UV2 atlas is intentionally a generated per-triangle atlas, not an editable seam-based unwrap. AO textures should be authored or baked for this generated atlas layout; existing UV0 texture maps remain unchanged.
+- Fixed the earlier UV margin E2E strict-mode ambiguity by selecting the first matching displayed percentage in commit `5d5f7d3f79c3aae45a6290e21191beb313ef7df9`.
+- Current implementation commits include `1f4819a0f9a31f965754654208d05baa68c173e0`, `8947f065c233955c0b4f31e84d37a278fe279937`, `31956888a0d22953373b007a940bf088db0596f7`, `bcb1c5242dbef61787280ca9d9e384edb9ecf2e1` and `d8880e62133febd7e8263efc0d55a3534d747dcc`.
+- Validation is pending for the final branch head; do not mark complete until TypeScript, geometry tests, production build and Android-sized browser E2E all pass. No physical Android-device validation is claimed.
+
+- Follow-up: standard Three.js primitive geometry now receives a UV2 copy of UV0 when needed, so AO maps also have a valid second channel before conversion to editable mesh; commit `3a71e4e5185c313190debfe7b036d80e227464e9`. The generated per-triangle atlas remains specific to editable triangulated meshes.
+
+
+## 2026-12-21 — AO/UV2 browser-test follow-up
+
+- The first CI run for AO/UV2 passed TypeScript validation, all 124 unit tests and the production build. Android-sized browser E2E had 25/26 passing.
+- The sole failure was an older UV-margin assertion that expected a text node to be visible even though the responsive layout keeps that duplicate text hidden. Replaced the visibility check with a direct range-input value assertion after keyboard interaction.
+- Renamed the AO removal assertion to reflect the actual channel and retained the check that the normal map remains while AO data is removed.
+- Fix commit: `f1d5615c78fcd3697b66561f5d60e58ee489cd46`.
+- A fresh Actions run for the latest branch head is pending. AO/UV2 is not yet marked fully validated.
+
+
+## 2026-12-21 — GLB AO test correction and UV seam foundation
+
+- GitHub Actions run `50880386149` passed TypeScript validation, all 124 unit tests and the production build; 25/26 Android-sized browser tests passed.
+- The single E2E failure was in the new GLB assertion: the test imported AO into Material 2 but never assigned that slot to any face. The exporter correctly omitted the unused material slot. Updated the scenario to export AO from Material 1, which is used by the cube's face groups; this tests real exported content rather than expecting unused materials to be serialized.
+- Added optional `MeshData.seams` metadata for undirected UV seam edges, with validation that seam pairs reference real mesh edges and do not duplicate.
+- Added immutable `setEdgeSeams` and `preserveEdgeSeams` geometry helpers. The scene mutation pipeline keeps seam flags when edges survive topology edits and drops flags for edges that no longer exist. Explicit empty seam arrays allow users to clear markings.
+- Added mobile Edge-mode **Mark seam** and **Clear seam** controls, a seam count, and amber viewport highlighting. Seam metadata is stored with the native RIW project; GLB does not have a standard editable seam attribute, so seam markings are not claimed to round-trip through GLB.
+- Added geometry tests for marking, clearing, validation, immutability and preservation of surviving seams, plus Android UI visibility/disabled-state coverage.
+- Commits: `8c42d6953d84c9b5d6ef3d522cc0020e1493e0ad` (GLB E2E slot correction), `eab89741e4f62c8021dd7a321617539a4e2ef41c`, `cf5935de5dc318d0ce5e869c71c586f046f07613`, `cfee095561029c4f2f1b4e41ca71663a7246130d`, `91e71b59f9e0faf73410539b7d9d2e173d3dd7fa`, `b1f5527e6297de26809365fa471d347f29f3af01`, `d4300820681e998dce3f1585d0081e7cc2f42097`.
+- The current branch head requires a fresh complete Actions run before UV seams and the corrected AO/UV2 export assertion are marked validated. No physical Android-device test is claimed.
+
+
+## 2026-12-21 — GLB second UV channel compatibility fix
+
+- The latest Actions run passed TypeScript, all 126 unit tests and the production build; 25/26 Android-sized browser tests passed.
+- The remaining E2E assertion confirmed the GLB included the AO occlusion texture but did not expose the second UV attribute as `TEXCOORD_1`.
+- Three.js r171's GLTFExporter maps the second glTF UV set from the geometry attribute named `uv1`, while the AO material shader in this version uses `uv2`. The exporter geometry now carries the generated AO atlas under both names: `uv2` for the AO shader and `uv1` for glTF `TEXCOORD_1`. Primitive geometry's fallback UV setup also ensures both attributes exist.
+- This is a compatibility bridge, not duplicated editable UV data: both attributes are sourced from the dedicated generated AO atlas. The editable texture UV0 remains unchanged.
+- Fresh GitHub Actions validation is required before calling the AO/UV2 GLB round-trip complete.
+- Fix commit: `4da7d7d2d25b5393a6af4efec6a9fb3e282fc0ef`.
+
+
+## 2026-12-21 — Seam-aware planar UV island unwrap
+
+- Added `unwrapSeamIslands(mesh, faceIndices, margin)` to the geometry kernel.
+- Selected faces are grouped by shared manifold edges; marked UV seams break connectivity and create separate UV islands. Unmarked shared edges retain continuous UV coordinates across neighboring faces.
+- Each connected island receives a stable planar projection based on its aggregate face normal and longest projected edge, then is packed into a deterministic grid atlas with configurable padding.
+- Preserves unselected face UVs, mesh topology, face materials, and seam metadata; validates inputs and output without mutating the source.
+- Explicit limitation: this is seam-aware planar projection and packing, not Blender's angle-based/conformal unwrap. Curved or strongly non-planar islands can show projection distortion; conformal/angle-based unfolding and rotation-aware global packing remain future work.
+- Added geometry tests for continuous UVs without a seam, split islands with a marked seam, atlas bounds, immutability and invalid selections/margins.
+- Added **Unwrap seam islands** to the mobile Face edit tools, using the existing UV margin control and scene undo/history path.
+- The GLB AO/UV2 compatibility fix now supplies both `uv2` (Three.js r171 AO shader) and `uv1` (GLTFExporter `TEXCOORD_1`) from the dedicated generated AO atlas. Its E2E check still needs a fresh complete run.
+- Relevant commits: `4da7d7d2d25b5393a6af4efec6a9fb3e282fc0ef`, `ebfc9ca4a74c1a188051a5b42d635bbbb9be45b7`, `c0e3ac281f9195533acbee7f1ce11c35f084b421`, `df87cf060adbe40922776ebad7040aa6c7d09461`, `9b1d723c60725dd1b7927f116c2e0c41365d8b0a`.
+- Validation pending on the consolidated branch head. Previous run #50881659755 passed TypeScript, 126 tests and production build; its only browser failure was the missing glTF `TEXCOORD_1` attribute. No physical Android-device test is claimed.
+
+
+## 2026-12-21 — UV seam selection workflow
+
+- Added `getSeamEdgeSelection(mesh)`, which resolves seam metadata against actual mesh edges using undirected edge identity and returns the corresponding edge-selection indices.
+- Added mobile Edge-mode **Select marked seams** action. It selects every currently marked UV seam so users can quickly inspect, clear, or reuse a seam layout without manually tapping each edge.
+- Added unit coverage for reversed endpoint ordering, empty seam arrays, and meshes without seam metadata.
+- This is selection-only and does not mutate mesh topology or UV coordinates. Existing undo/history behavior is unchanged.
+- The preceding branch head passed all GitHub Actions checks, including TypeScript, 126 geometry tests, production build and Android-sized browser smoke tests. This new commit sequence requires its own fresh CI run before validation is claimed.
+- Commits: `7e973f0887be3b94e3df7dd5f9ebac9c8e0193ea`, `d5517fc4fabf9f96ea4ad10866a4be1cb31d8938`, `350c4e49443b0ed0cadaeca37730d28ecdd1dcf8`.
+
+
+## 2026-12-21 — Boundary edge selection shortcut
+
+- Added mobile Edge-mode **Select boundary edges** action using the existing topology-aware selector for edges used by exactly one face.
+- This complements **Select marked seams**: open borders can now be selected in one action, then marked as UV seams or inspected without manually tapping every edge.
+- Added Android-sized browser smoke-test assertions for both edge-selection shortcuts.
+- Selection is non-destructive and does not alter mesh topology, seam metadata or UV coordinates.
+- The preceding branch head's CI was still running when this entry was written; this latest head requires fresh validation.
+- Commits: `c7f4745f2c0155134af3a067e74b6f4c8fbb6c52`, `5f16eb3ece4909f112a9bc1994f3c7d9dc94d8c5`.

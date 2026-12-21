@@ -5,6 +5,7 @@ import {
   evaluateModifierOffsets,
   mirrorMesh,
   moveModifierInStack,
+  subdivideCatmullClark,
   type ArrayModifier,
   type BevelModifier,
   type MirrorModifier,
@@ -88,5 +89,27 @@ describe('non-destructive modifier evaluation', () => {
     expect(() => evaluateMeshModifiers(source, [bevel({ faces: [0, 2] })])).toThrow('share an edge')
     expect(() => evaluateMeshModifiers(source, [bevel({ width: .5 })])).toThrow('less than 0.49')
     expect(() => evaluateMeshModifiers(source, [bevel({ faces: [0, 0] })])).toThrow('unique')
+  })
+})
+
+describe('Catmull-Clark subdivision surface', () => {
+  it('subdivides a closed cube into 24 quads with valid topology', () => {
+    const source=createBoxMesh(), result=subdivideCatmullClark(source,1)
+    expect(source.vertices).toHaveLength(8); expect(result.vertices).toHaveLength(26); expect(result.faces).toHaveLength(24)
+    expect(result.faces.every(face=>face.vertices.length===4)).toBe(true); expect(validateMeshData(result).valid).toBe(true)
+  })
+  it('supports multiple levels and rejects unsafe levels', () => {
+    const result=subdivideCatmullClark(createBoxMesh(),2)
+    expect(result.vertices).toHaveLength(98); expect(result.faces).toHaveLength(96); expect(validateMeshData(result).valid).toBe(true)
+    expect(()=>subdivideCatmullClark(createBoxMesh(),4)).toThrow('from 1 to 3')
+  })
+  it('interpolates UVs independently for every face corner', () => {
+    const result=subdivideCatmullClark(createBoxMesh(),1)
+    expect(result.faces.every(face=>face.uvs.length===4&&face.uvs.every(uv=>uv.every(Number.isFinite)))).toBe(true)
+  })
+  it('evaluates as a non-destructive modifier', () => {
+    const source=createBoxMesh(), result=evaluateMeshModifiers(source,[{id:'subd',type:'subdivision',enabled:true,levels:1}])
+    expect(result.faces).toHaveLength(24); expect(source.faces).toHaveLength(6)
+    expect(()=>evaluateMeshModifiers(source,[{id:'subd',type:'subdivision',enabled:true,levels:4}])).toThrow('from 1 to 3')
   })
 })

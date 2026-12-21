@@ -14,11 +14,73 @@ export type MeshData = {
   vertices: Vec3[]
   edges: Edge[]
   faces: MeshFace[]
+  /** Undirected edge pairs marked as UV seams. New topology starts unmarked. */
+  seams?: Edge[]
+}
+
+/** Mark or clear selected mesh edges as UV seams without mutating the source mesh. */
+export function setEdgeSeams(mesh: MeshData, edgeIndices: number[], marked: boolean): MeshData {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot edit UV seams on invalid mesh: ${validation.errors.join('; ')}`)
+  if (!Array.isArray(edgeIndices) || edgeIndices.length === 0) throw new Error('Select at least one edge to edit UV seams')
+  if (new Set(edgeIndices).size !== edgeIndices.length || edgeIndices.some(index => !Number.isInteger(index) || index < 0 || index >= mesh.edges.length)) {
+    throw new Error('Edge selection contains duplicate or out-of-range indices')
+  }
+  const seams = new Map<string, Edge>((mesh.seams ?? []).map(([a, b]): [string, Edge] => [edgeKey(a, b), a < b ? [a, b] : [b, a]]))
+  for (const index of edgeIndices) {
+    const [a, b] = mesh.edges[index]
+    const key = edgeKey(a, b)
+    if (marked) seams.set(key, a < b ? [a, b] : [b, a])
+    else seams.delete(key)
+  }
+  const result: MeshData = {
+    ...mesh,
+    vertices: mesh.vertices.map(vertex => [...vertex] as Vec3),
+    edges: mesh.edges.map(edge => [...edge] as Edge),
+    faces: mesh.faces.map(face => ({ ...face, vertices: [...face.vertices], uvs: face.uvs.map(([u, v]) => [u, v] as Vec2) })),
+    seams: [...seams.values()],
+  }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) throw new Error(`UV seam edit produced invalid mesh data: ${resultValidation.errors.join('; ')}`)
+  return result
+}
+
+/** Keep only seam pairs that still exist after a topology operation. */
+export function preserveEdgeSeams(previous: MeshData | undefined, next: MeshData): MeshData {
+  const candidates = next.seams ?? previous?.seams ?? []
+  const available = new Set(next.edges.map(([a, b]) => edgeKey(a, b)))
+  const unique = new Map<string, Edge>()
+  for (const [a, b] of candidates) {
+    const key = edgeKey(a, b)
+    if (available.has(key)) unique.set(key, a < b ? [a, b] : [b, a])
+  }
+  return { ...next, seams: [...unique.values()] }
 }
 
 export type MeshValidation = {
   valid: boolean
   errors: string[]
+}
+
+/** Assign one existing material slot to selected faces without mutating the source mesh. */
+export function assignFaceMaterial(mesh: MeshData, faceIndices: number[], materialIndex: number): MeshData {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot assign materials on invalid mesh: ${validation.errors.join('; ')}`)
+  if (!Array.isArray(faceIndices) || faceIndices.length === 0) throw new Error('Select at least one face to assign a material')
+  if (new Set(faceIndices).size !== faceIndices.length || faceIndices.some(index => !Number.isInteger(index) || index < 0 || index >= mesh.faces.length)) {
+    throw new Error('Face selection contains duplicate or out-of-range indices')
+  }
+  if (!Number.isInteger(materialIndex) || materialIndex < 0 || materialIndex > 31) throw new Error('Material slot index must be between 0 and 31')
+  const faces = mesh.faces.map((face, index) => ({
+    ...face,
+    vertices: [...face.vertices],
+    uvs: face.uvs.map(([u, v]) => [u, v] as Vec2),
+    materialIndex: faceIndices.includes(index) ? materialIndex : face.materialIndex,
+  }))
+  const result = { ...mesh, faces }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) throw new Error(`Material assignment produced invalid mesh data: ${resultValidation.errors.join('; ')}`)
+  return result
 }
 
 const edgeKey = (a: number, b: number) => a < b ? `${a}:${b}` : `${b}:${a}`
@@ -75,6 +137,26 @@ export function validateMeshData(mesh: MeshData): MeshValidation {
     if (edgeKeys.has(key)) errors.push(`Edge ${index} duplicates an existing edge`)
     edgeKeys.add(key)
   })
+
+  const seamKeys = new Set<string>()
+  if (candidate.seams !== undefined) {
+    if (!Array.isArray(candidate.seams)) errors.push('Mesh seams must be an array')
+    else (candidate.seams as unknown[]).forEach((raw, index) => {
+      if (!Array.isArray(raw) || raw.length !== 2) {
+        errors.push(`Seam ${index} must contain two vertex indices`)
+        return
+      }
+      const [a, b] = raw
+      if (!Number.isInteger(a) || !Number.isInteger(b) || (a as number) < 0 || (b as number) < 0 || (a as number) >= vertices.length || (b as number) >= vertices.length || a === b) {
+        errors.push(`Seam ${index} has invalid vertex indices`)
+        return
+      }
+      const key = edgeKey(a as number, b as number)
+      if (seamKeys.has(key)) errors.push(`Seam ${index} duplicates an existing seam`)
+      seamKeys.add(key)
+      if (!edgeKeys.has(key)) errors.push(`Seam ${index} does not reference an existing mesh edge`)
+    })
+  }
 
   const expectedEdges = new Set<string>()
   faces.forEach((raw, faceIndex) => {
@@ -275,6 +357,53 @@ export function moveVertices(mesh: MeshData, vertexIndices: number[], delta: Vec
   return result
 }
 
+/**
+ * Move selected vertices with a smooth distance-based falloff, like Blender's
+ * proportional editing. The radius is measured in mesh-local units.
+ */
+export function moveVerticesProportionally(
+  mesh: MeshData,
+  vertexIndices: number[],
+  delta: Vec3,
+  radius: number,
+): MeshData {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot proportionally move vertices on invalid mesh: ${validation.errors.join('; ')}`)
+  if (!delta.every(Number.isFinite)) throw new Error('Vertex movement delta must contain finite values')
+  if (!Number.isFinite(radius) || radius <= 0) throw new Error('Proportional editing radius must be greater than zero')
+  if (!Array.isArray(vertexIndices) || !vertexIndices.length ||
+      vertexIndices.some(index => !Number.isInteger(index) || index < 0 || index >= mesh.vertices.length)) {
+    throw new Error('Vertex selection is empty or contains an invalid index')
+  }
+  const selected = new Set(vertexIndices)
+  if (selected.size !== vertexIndices.length) throw new Error('Vertex selection contains duplicate indices')
+  const anchors = [...selected].map(index => mesh.vertices[index])
+  const vertices = mesh.vertices.map((point, index) => {
+    let weight = selected.has(index) ? 1 : 0
+    if (!selected.has(index)) {
+      let nearest = Number.POSITIVE_INFINITY
+      for (const anchor of anchors) {
+        nearest = Math.min(nearest, Math.hypot(
+          point[0] - anchor[0], point[1] - anchor[1], point[2] - anchor[2],
+        ))
+      }
+      if (nearest < radius) {
+        const t = 1 - nearest / radius
+        weight = t * t * (3 - 2 * t)
+      }
+    }
+    return [
+      point[0] + delta[0] * weight,
+      point[1] + delta[1] * weight,
+      point[2] + delta[2] * weight,
+    ] as Vec3
+  })
+  const result: MeshData = { ...mesh, vertices }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) throw new Error(`Proportional movement produced invalid topology: ${resultValidation.errors.join('; ')}`)
+  return result
+}
+
 /** Split an existing edge by inserting a midpoint into every incident face loop. */
 export function splitEdge(mesh: MeshData, edgeIndex: number): MeshData {
   const validation = validateMeshData(mesh)
@@ -331,6 +460,139 @@ export function splitEdges(mesh: MeshData, edgeIndices: number[]): MeshData {
 }
 
 
+
+
+/**
+ * Project each selected polygon onto its own local 2D plane and pack the
+ * resulting rectangular islands into a deterministic square grid atlas.
+ * This is a per-face planar unwrap, not an angle-based global smart unwrap.
+ */
+/**
+ * Project each selected polygon onto its own local 2D plane, then pack the
+ * resulting rectangles with a deterministic, rotation-aware shelf packer.
+ * Island scale is shared, so relative texel density is consistent.
+ */
+export function planarUnwrapFaces(mesh: MeshData, faceIndices: number[], margin = 0.04): MeshData {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot unwrap invalid mesh: ${validation.errors.join('; ')}`)
+  if (!Array.isArray(faceIndices) || faceIndices.length === 0) throw new Error('Select at least one face to unwrap')
+  if (new Set(faceIndices).size !== faceIndices.length || faceIndices.some(index => !Number.isInteger(index) || index < 0 || index >= mesh.faces.length)) {
+    throw new Error('Face selection contains duplicate or out-of-range indices')
+  }
+  if (!Number.isFinite(margin) || margin < 0 || margin >= 0.25) throw new Error('UV island margin must be between 0 and 0.25')
+
+  const islands = faceIndices.map(faceIndex => {
+    const face = mesh.faces[faceIndex]
+    const points = face.vertices.map(index => mesh.vertices[index])
+    let nx = 0, ny = 0, nz = 0
+    for (let i = 0; i < points.length; i += 1) {
+      const a = points[i], b = points[(i + 1) % points.length]
+      nx += (a[1] - b[1]) * (a[2] + b[2])
+      ny += (a[2] - b[2]) * (a[0] + b[0])
+      nz += (a[0] - b[0]) * (a[1] + b[1])
+    }
+    const normalLength = Math.hypot(nx, ny, nz)
+    if (!Number.isFinite(normalLength) || normalLength < 1e-10) throw new Error(`Face ${faceIndex} is degenerate and cannot be unwrapped`)
+    nx /= normalLength; ny /= normalLength; nz /= normalLength
+
+    let tx = 0, ty = 0, tz = 0, longest = 0
+    for (let i = 0; i < points.length; i += 1) {
+      const a = points[i], b = points[(i + 1) % points.length]
+      const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2]
+      const projection = dx * nx + dy * ny + dz * nz
+      const px = dx - nx * projection, py = dy - ny * projection, pz = dz - nz * projection
+      const length = px * px + py * py + pz * pz
+      if (length > longest) { longest = length; tx = px; ty = py; tz = pz }
+    }
+    if (longest < 1e-12) throw new Error(`Face ${faceIndex} has no stable tangent for UV projection`)
+    const tangentLength = Math.sqrt(longest)
+    tx /= tangentLength; ty /= tangentLength; tz /= tangentLength
+    const bx = ny * tz - nz * ty
+    const by = nz * tx - nx * tz
+    const bz = nx * ty - ny * tx
+
+    const projected = points.map(point => [
+      point[0] * tx + point[1] * ty + point[2] * tz,
+      point[0] * bx + point[1] * by + point[2] * bz,
+    ] as Vec2)
+    const minU = Math.min(...projected.map(point => point[0]))
+    const maxU = Math.max(...projected.map(point => point[0]))
+    const minV = Math.min(...projected.map(point => point[1]))
+    const maxV = Math.max(...projected.map(point => point[1]))
+    const width = maxU - minU, height = maxV - minV
+    if (width < 1e-10 || height < 1e-10) throw new Error(`Face ${faceIndex} has zero projected area`)
+    return { faceIndex, projected, minU, maxU, minV, maxV, width, height }
+  })
+
+  type Placement = { x: number; y: number; rotated: boolean }
+  const gutter = margin
+  const ordered = [...islands].sort((a, b) =>
+    Math.max(b.width, b.height) - Math.max(a.width, a.height) ||
+    b.width * b.height - a.width * a.height ||
+    a.faceIndex - b.faceIndex,
+  )
+  const pack = (scale: number): Map<number, Placement> | null => {
+    let shelfX = 0, shelfY = 0, shelfHeight = 0
+    const placements = new Map<number, Placement>()
+    for (const island of ordered) {
+      const options = [
+        { width: island.width * scale + gutter * 2, height: island.height * scale + gutter * 2, rotated: false },
+        { width: island.height * scale + gutter * 2, height: island.width * scale + gutter * 2, rotated: true },
+      ].filter(option => option.width <= 1 + 1e-10 && option.height <= 1 + 1e-10)
+      if (!options.length) return null
+      let chosen = options
+        .filter(option => shelfX + option.width <= 1 + 1e-10)
+        .sort((a, b) => Math.max(shelfHeight, a.height) - Math.max(shelfHeight, b.height) || a.width - b.width)[0]
+      if (!chosen) {
+        if (shelfHeight > 0) shelfY += shelfHeight
+        shelfX = 0
+        shelfHeight = 0
+        chosen = [...options].sort((a, b) => a.height - b.height || a.width - b.width)[0]
+      }
+      if (shelfY + chosen.height > 1 + 1e-10) return null
+      placements.set(island.faceIndex, { x: shelfX + gutter, y: shelfY + gutter, rotated: chosen.rotated })
+      shelfX += chosen.width
+      shelfHeight = Math.max(shelfHeight, chosen.height)
+    }
+    return placements
+  }
+
+  if (!pack(0)) throw new Error('UV island margins are too large to fit the selected faces in a 0–1 atlas')
+  let low = 0, high = 1
+  for (let iteration = 0; iteration < 52; iteration += 1) {
+    const middle = (low + high) / 2
+    if (pack(middle)) low = middle
+    else high = middle
+  }
+  const placements = pack(low)
+  if (!placements) throw new Error('UV island packing failed validation')
+
+  const faces = mesh.faces.map((face, index) => ({
+    ...face,
+    vertices: [...face.vertices],
+    uvs: face.uvs.map(([u, v]) => [u, v] as Vec2),
+  }))
+  for (const island of islands) {
+    const placement = placements.get(island.faceIndex)
+    if (!placement) throw new Error(`UV island ${island.faceIndex} has no packing placement`)
+    faces[island.faceIndex].uvs = island.projected.map(([u, v]) => {
+      const localU = u - island.minU
+      const localV = v - island.minV
+      const packedU = placement.rotated
+        ? placement.x + localV * low
+        : placement.x + localU * low
+      const packedV = placement.rotated
+        ? 1 - (placement.y + (island.maxU - u) * low)
+        : 1 - (placement.y + localV * low)
+      return [packedU, packedV] as Vec2
+    })
+  }
+
+  const result = { ...mesh, faces }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) throw new Error(`UV unwrap produced invalid mesh data: ${resultValidation.errors.join('; ')}`)
+  return result
+}
 
 /** Update per-corner UV coordinates for one polygon without changing shared vertex topology. */
 export function setFaceUVs(mesh: MeshData, faceIndex: number, uvs: Vec2[]): MeshData {
@@ -535,23 +797,244 @@ export function faceIdForTriangle(faceIds: number[], triangleIndex: number): num
   return Number.isInteger(faceId) && faceId >= 0 ? faceId : null
 }
 
+export type MeshDiagnostics = {
+  boundaryEdges: number
+  nonManifoldEdges: number
+  looseVertices: number
+  degenerateFaces: number
+}
+
+/**
+ * Read-only topology and surface-integrity report for an editable mesh.
+ * Degenerate faces are detected from their 3D triangulated surface area.
+ */
+export function inspectMeshDiagnostics(mesh: MeshData): MeshDiagnostics {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot inspect invalid mesh: ${validation.errors.join('; ')}`)
+
+  const edgeUseCounts = new Map<string, number>()
+  const usedVertices = new Set<number>()
+  for (const face of mesh.faces) {
+    for (let corner = 0; corner < face.vertices.length; corner += 1) {
+      const a = face.vertices[corner]
+      const b = face.vertices[(corner + 1) % face.vertices.length]
+      const key = edgeKey(a, b)
+      edgeUseCounts.set(key, (edgeUseCounts.get(key) ?? 0) + 1)
+      usedVertices.add(a)
+    }
+  }
+
+  const boundaryEdges = [...edgeUseCounts.values()].filter(count => count === 1).length
+  const nonManifoldEdges = [...edgeUseCounts.values()].filter(count => count > 2).length
+  const looseVertices = mesh.vertices.length - usedVertices.size
+
+  const bounds = mesh.vertices.reduce((acc, vertex) => ({
+    min: acc.min.map((value, axis) => Math.min(value, vertex[axis])) as Vec3,
+    max: acc.max.map((value, axis) => Math.max(value, vertex[axis])) as Vec3,
+  }), { min: [...mesh.vertices[0]] as Vec3, max: [...mesh.vertices[0]] as Vec3 })
+  const diagonal = Math.hypot(
+    bounds.max[0] - bounds.min[0],
+    bounds.max[1] - bounds.min[1],
+    bounds.max[2] - bounds.min[2],
+  )
+  const areaEpsilon = Math.max(1e-24, diagonal * diagonal * 1e-12)
+  let degenerateFaces = 0
+
+  for (const face of mesh.faces) {
+    const origin = mesh.vertices[face.vertices[0]]
+    let doubledArea = 0
+    for (let corner = 1; corner < face.vertices.length - 1; corner += 1) {
+      const b = mesh.vertices[face.vertices[corner]]
+      const c = mesh.vertices[face.vertices[corner + 1]]
+      const ab: Vec3 = [b[0] - origin[0], b[1] - origin[1], b[2] - origin[2]]
+      const ac: Vec3 = [c[0] - origin[0], c[1] - origin[1], c[2] - origin[2]]
+      const cross: Vec3 = [
+        ab[1] * ac[2] - ab[2] * ac[1],
+        ab[2] * ac[0] - ab[0] * ac[2],
+        ab[0] * ac[1] - ab[1] * ac[0],
+      ]
+      doubledArea += Math.hypot(cross[0], cross[1], cross[2])
+    }
+    if (!Number.isFinite(doubledArea) || doubledArea <= areaEpsilon) degenerateFaces += 1
+  }
+
+  return { boundaryEdges, nonManifoldEdges, looseVertices, degenerateFaces }
+}
+
+/**
+ * Ear-clip a simple polygon after projecting it onto its dominant plane.
+ * Returned entries are source-corner indices, so UVs and winding stay aligned.
+ * Degenerate or self-intersecting polygons are rejected instead of producing
+ * overlapping triangles.
+ */
+function triangulatePolygonCorners(mesh: MeshData, face: MeshFace): number[][] {
+  const points = face.vertices.map(index => mesh.vertices[index])
+  if (points.length === 3) return [[0, 1, 2]]
+
+  const normal: Vec3 = [0, 0, 0]
+  for (let i = 0; i < points.length; i += 1) {
+    const current = points[i]
+    const next = points[(i + 1) % points.length]
+    normal[0] += (current[1] - next[1]) * (current[2] + next[2])
+    normal[1] += (current[2] - next[2]) * (current[0] + next[0])
+    normal[2] += (current[0] - next[0]) * (current[1] + next[1])
+  }
+  const magnitude = Math.hypot(...normal)
+  if (!Number.isFinite(magnitude) || magnitude <= 1e-12) {
+    throw new Error('Cannot triangulate a degenerate polygon with zero projected area')
+  }
+  const axis = Math.abs(normal[0]) >= Math.abs(normal[1]) && Math.abs(normal[0]) >= Math.abs(normal[2])
+    ? 0
+    : Math.abs(normal[1]) >= Math.abs(normal[2]) ? 1 : 2
+  const projected = points.map(point => axis === 0
+    ? [point[1], point[2]] as Vec2
+    : axis === 1 ? [point[0], point[2]] as Vec2 : [point[0], point[1]] as Vec2)
+  const extent = Math.max(
+    Math.max(...projected.map(point => point[0])) - Math.min(...projected.map(point => point[0])),
+    Math.max(...projected.map(point => point[1])) - Math.min(...projected.map(point => point[1])),
+  )
+  const epsilon = Math.max(1e-14, extent * extent * 1e-10)
+  const cross = (a: Vec2, b: Vec2, c: Vec2) =>
+    (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+  let signedArea = 0
+  for (let i = 0; i < projected.length; i += 1) {
+    const current = projected[i]
+    const next = projected[(i + 1) % projected.length]
+    signedArea += current[0] * next[1] - next[0] * current[1]
+  }
+  if (Math.abs(signedArea) <= epsilon) throw new Error('Cannot triangulate a degenerate polygon with zero projected area')
+  const orientation = Math.sign(signedArea)
+  const pointInTriangle = (point: Vec2, a: Vec2, b: Vec2, c: Vec2) =>
+    cross(a, b, point) * orientation >= -epsilon &&
+    cross(b, c, point) * orientation >= -epsilon &&
+    cross(c, a, point) * orientation >= -epsilon
+
+  const remaining = projected.map((_, index) => index)
+  const triangles: number[][] = []
+  let guard = remaining.length * remaining.length
+  while (remaining.length > 3 && guard-- > 0) {
+    let clipped = false
+    // Start at corner 1 to retain the editor's familiar fan result for convex quads.
+    for (let cursor = 1; cursor < remaining.length; cursor += 1) {
+      const previous = remaining[(cursor - 1 + remaining.length) % remaining.length]
+      const current = remaining[cursor]
+      const next = remaining[(cursor + 1) % remaining.length]
+      const a = projected[previous]
+      const b = projected[current]
+      const c = projected[next]
+      if (cross(a, b, c) * orientation <= epsilon) continue
+      let containsCorner = false
+      for (const candidate of remaining) {
+        if (candidate === previous || candidate === current || candidate === next) continue
+        if (pointInTriangle(projected[candidate], a, b, c)) {
+          containsCorner = true
+          break
+        }
+      }
+      if (containsCorner) continue
+      triangles.push([previous, current, next])
+      remaining.splice(cursor, 1)
+      clipped = true
+      break
+    }
+    if (!clipped) throw new Error('Cannot triangulate this polygon: it may be self-intersecting or degenerate')
+  }
+  if (remaining.length !== 3 || Math.abs(cross(
+    projected[remaining[0]], projected[remaining[1]], projected[remaining[2]],
+  )) <= epsilon) {
+    throw new Error('Cannot triangulate this polygon: remaining corners are degenerate')
+  }
+  triangles.push([...remaining])
+  return triangles
+}
+
+/**
+ * Triangulate only the requested polygon faces using robust ear clipping.
+ * Returns the new face indices for selection.
+ */
+export function triangulateSelectedFaces(
+  mesh: MeshData,
+  faceIndices: number[],
+): { mesh: MeshData; selectedFaceIndices: number[] } {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot triangulate invalid mesh: ${validation.errors.join('; ')}`)
+  if (!Array.isArray(faceIndices) || faceIndices.length === 0) {
+    throw new Error('Select at least one face to triangulate')
+  }
+  if (new Set(faceIndices).size !== faceIndices.length) {
+    throw new Error('Face selection contains duplicate indices')
+  }
+  for (const index of faceIndices) {
+    if (!Number.isInteger(index) || index < 0 || index >= mesh.faces.length) {
+      throw new Error('Selected face index is out of range')
+    }
+  }
+
+  const selected = new Set(faceIndices)
+  const faces: MeshFace[] = []
+  const selectedFaceIndices: number[] = []
+  mesh.faces.forEach((face, faceIndex) => {
+    if (!selected.has(faceIndex) || face.vertices.length === 3) {
+      const nextIndex = faces.length
+      faces.push({
+        vertices: [...face.vertices],
+        uvs: face.uvs.map(uv => [...uv] as Vec2),
+        materialIndex: face.materialIndex,
+      })
+      if (selected.has(faceIndex)) selectedFaceIndices.push(nextIndex)
+      return
+    }
+
+    for (const triangle of triangulatePolygonCorners(mesh, face)) {
+      selectedFaceIndices.push(faces.length)
+      faces.push({
+        vertices: triangle.map(corner => face.vertices[corner]),
+        uvs: triangle.map(corner => [...face.uvs[corner]] as Vec2),
+        materialIndex: face.materialIndex,
+      })
+    }
+  })
+
+  const result: MeshData = {
+    name: mesh.name,
+    vertices: mesh.vertices.map(vertex => [...vertex] as Vec3),
+    edges: rebuildEdges(faces),
+    faces,
+  }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) {
+    throw new Error(`Triangulation produced invalid topology: ${resultValidation.errors.join('; ')}`)
+  }
+  return { mesh: result, selectedFaceIndices }
+}
+
 /** Convert editable polygon loops into a non-indexed Three.js-friendly buffer payload. */
-export function triangulateMesh(mesh: MeshData): { positions: number[]; uvs: number[]; faceIds: number[] } {
+export function triangulateMesh(mesh: MeshData): { positions: number[]; uvs: number[]; uv2s: number[]; faceIds: number[] } {
   const validation = validateMeshData(mesh)
   if (!validation.valid) throw new Error(`Cannot triangulate invalid mesh: ${validation.errors.join('; ')}`)
   const positions: number[] = []
   const uvs: number[] = []
+  const uv2s: number[] = []
   const faceIds: number[] = []
-  mesh.faces.forEach((face, faceIndex) => {
-    for (let corner = 1; corner < face.vertices.length - 1; corner += 1) {
-      for (const index of [0, corner, corner + 1]) {
-        positions.push(...mesh.vertices[face.vertices[index]])
-        uvs.push(...face.uvs[index])
-        faceIds.push(faceIndex)
-      }
-    }
+  const triangles = mesh.faces.flatMap((face, faceIndex) => triangulatePolygonCorners(mesh, face).map(corners => ({ face, faceIndex, corners })))
+  const grid = Math.max(1, Math.ceil(Math.sqrt(triangles.length)))
+  const cell = 1 / grid
+  const padding = cell * 0.08
+  triangles.forEach(({ face, faceIndex, corners }, triangleIndex) => {
+    const column = triangleIndex % grid
+    const row = Math.floor(triangleIndex / grid)
+    const u = column * cell + padding
+    const v = row * cell + padding
+    const extent = cell - padding * 2
+    const atlasTriangle: [number, number][] = [[u, v], [u + extent, v], [u, v + extent]]
+    corners.forEach((corner, cornerIndex) => {
+      positions.push(...mesh.vertices[face.vertices[corner]])
+      uvs.push(...face.uvs[corner])
+      uv2s.push(...atlasTriangle[cornerIndex])
+      faceIds.push(faceIndex)
+    })
   })
-  return { positions, uvs, faceIds }
+  return { positions, uvs, uv2s, faceIds }
 }
 
 /** Create a shallow face bevel by insetting the polygon and offsetting its cap along the face normal. */
@@ -652,6 +1135,114 @@ export function simplifyCollinearVertices(mesh: MeshData, tolerance = 1e-7): Mes
 }
 
 
+/**
+ * Dissolve explicitly selected internal edges when their two faces can be
+ * safely represented by one convex, coplanar polygon with continuous UVs.
+ * Selection is resolved by stable endpoint identity as earlier edges merge.
+ */
+export function dissolveCoplanarEdges(mesh: MeshData, edgeIndices: number[], tolerance = 1e-6): MeshData {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot dissolve edges on invalid mesh: ${validation.errors.join('; ')}`)
+  if (!Array.isArray(edgeIndices) || edgeIndices.length === 0) throw new Error('Edge selection is empty')
+  if (edgeIndices.some(index => !Number.isInteger(index) || index < 0 || index >= mesh.edges.length)) throw new Error('Edge selection contains an out-of-range index')
+  if (new Set(edgeIndices).size !== edgeIndices.length) throw new Error('Edge selection contains duplicate indices')
+  if (!Number.isFinite(tolerance) || tolerance <= 0 || tolerance > 0.01) throw new Error('Dissolve tolerance must be between 0 and 0.01')
+
+  const selectedPairs = edgeIndices.map(index => [...mesh.edges[index]] as Edge)
+  let result: MeshData = mesh
+  for (const [edgeA, edgeB] of selectedPairs) {
+    const selectedKey = edgeKey(edgeA, edgeB)
+    if (!result.edges.some(([a, b]) => edgeKey(a, b) === selectedKey)) {
+      throw new Error('A selected edge no longer exists after the previous dissolve')
+    }
+    const incident: number[] = []
+    for (let faceIndex = 0; faceIndex < result.faces.length; faceIndex += 1) {
+      const face = result.faces[faceIndex]
+      if (face.vertices.some((vertex, corner) => edgeKey(vertex, face.vertices[(corner + 1) % face.vertices.length]) === selectedKey)) incident.push(faceIndex)
+    }
+    if (incident.length !== 2) throw new Error('Dissolve requires an internal edge shared by exactly two faces')
+    const [firstIndex, secondIndex] = incident
+    const first = result.faces[firstIndex]
+    const second = result.faces[secondIndex]
+    if (first.materialIndex !== second.materialIndex) throw new Error('Dissolve requires matching face materials')
+
+    const normal = faceNormal(result, first)
+    const secondNormal = faceNormal(result, second)
+    const normalDot = normal[0] * secondNormal[0] + normal[1] * secondNormal[1] + normal[2] * secondNormal[2]
+    if (normalDot < 1 - tolerance) throw new Error('Dissolve requires coplanar faces with matching orientation')
+    const origin = result.vertices[first.vertices[0]]
+    for (const vertexIndex of second.vertices) {
+      const point = result.vertices[vertexIndex]
+      const distance = (point[0] - origin[0]) * normal[0] + (point[1] - origin[1]) * normal[1] + (point[2] - origin[2]) * normal[2]
+      if (Math.abs(distance) > tolerance) throw new Error('Dissolve requires coplanar faces')
+    }
+
+    const uvAt = (face: MeshFace, vertex: number) => face.uvs[face.vertices.indexOf(vertex)]
+    for (const vertex of [edgeA, edgeB]) {
+      const firstUv = uvAt(first, vertex)
+      const secondUv = uvAt(second, vertex)
+      if (!firstUv || !secondUv || Math.abs(firstUv[0] - secondUv[0]) > tolerance || Math.abs(firstUv[1] - secondUv[1]) > tolerance) {
+        throw new Error('Dissolve would break a UV seam')
+      }
+    }
+
+    const boundary = new Map<number, number>()
+    const boundaryUvs = new Map<number, Vec2>()
+    for (const face of [first, second]) {
+      for (let corner = 0; corner < face.vertices.length; corner += 1) {
+        const from = face.vertices[corner]
+        const to = face.vertices[(corner + 1) % face.vertices.length]
+        if (edgeKey(from, to) === selectedKey) continue
+        if (boundary.has(from)) throw new Error('Dissolve would create a non-simple polygon boundary')
+        boundary.set(from, to)
+        boundaryUvs.set(from, [...face.uvs[corner]] as Vec2)
+      }
+    }
+    if (boundary.size < 3 || boundary.size !== boundaryUvs.size) throw new Error('Dissolve could not build a valid polygon boundary')
+    const start = Math.min(...boundary.keys())
+    const loop = [start]
+    let cursor = boundary.get(start)
+    while (cursor !== undefined && cursor !== start && loop.length <= boundary.size) {
+      if (loop.includes(cursor)) throw new Error('Dissolve would create a self-intersecting polygon boundary')
+      loop.push(cursor)
+      cursor = boundary.get(cursor)
+    }
+    if (cursor !== start || loop.length !== boundary.size) throw new Error('Dissolve requires one closed polygon boundary')
+
+    let turnSign = 0
+    for (let corner = 0; corner < loop.length; corner += 1) {
+      const p = result.vertices[loop[corner]]
+      const q = result.vertices[loop[(corner + 1) % loop.length]]
+      const r = result.vertices[loop[(corner + 2) % loop.length]]
+      const u: Vec3 = [q[0] - p[0], q[1] - p[1], q[2] - p[2]]
+      const v: Vec3 = [r[0] - q[0], r[1] - q[1], r[2] - q[2]]
+      const cross: Vec3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+      const turn = cross[0] * normal[0] + cross[1] * normal[1] + cross[2] * normal[2]
+      if (Math.abs(turn) <= tolerance) throw new Error('Dissolve requires a strictly convex polygon')
+      if (turnSign === 0) turnSign = Math.sign(turn)
+      else if (Math.sign(turn) !== turnSign) throw new Error('Dissolve requires a convex polygon')
+    }
+
+    const mergedFace: MeshFace = {
+      vertices: loop,
+      uvs: loop.map(vertex => boundaryUvs.get(vertex)!),
+      materialIndex: first.materialIndex,
+    }
+    const insertAt = Math.min(firstIndex, secondIndex)
+    const faces = result.faces.filter((_, index) => index !== firstIndex && index !== secondIndex).map(face => ({
+      vertices: [...face.vertices],
+      uvs: face.uvs.map(([u, v]) => [u, v] as Vec2),
+      materialIndex: face.materialIndex,
+    }))
+    faces.splice(insertAt, 0, mergedFace)
+    const next: MeshData = { name: result.name, vertices: result.vertices.map(point => [...point] as Vec3), edges: rebuildEdges(faces), faces }
+    const nextValidation = validateMeshData(next)
+    if (!nextValidation.valid) throw new Error(`Dissolve produced invalid topology: ${nextValidation.errors.join('; ')}`)
+    result = next
+  }
+  return result
+}
+
 /** Merge coplanar adjacent triangles into convex polygons when material and UVs agree. */
 export function mergeCoplanarTriangles(mesh: MeshData, tolerance = 1e-6): MeshData {
   const sourceValidation = validateMeshData(mesh)
@@ -715,5 +1306,706 @@ export function mergeCoplanarTriangles(mesh: MeshData, tolerance = 1e-6): MeshDa
   const result:MeshData={name:mesh.name,vertices:used.map(index=>[...mesh.vertices[index]] as Vec3),edges:rebuildEdges(compact),faces:compact}
   const validation=validateMeshData(result)
   if(!validation.valid)throw new Error(`Triangle merge produced invalid topology: ${validation.errors.join('; ')}`)
+  return result
+}
+
+
+/**
+ * Merge two or more selected vertices into their centroid.
+ * Face-corner UVs are retained for surviving corners; collapsed/degenerate
+ * polygons are removed, and the returned mesh is compact and revalidated.
+ */
+export function mergeVertices(mesh: MeshData, vertexIndices: number[]): MeshData {
+  const sourceValidation = validateMeshData(mesh)
+  if (!sourceValidation.valid) throw new Error(`Cannot merge vertices on invalid mesh: ${sourceValidation.errors.join('; ')}`)
+  if (!Array.isArray(vertexIndices) || vertexIndices.length < 2) throw new Error('Select at least two vertices to merge')
+  if (vertexIndices.some(index => !Number.isInteger(index) || index < 0 || index >= mesh.vertices.length)) {
+    throw new Error('Vertex selection contains an out-of-range index')
+  }
+  if (new Set(vertexIndices).size !== vertexIndices.length) throw new Error('Vertex selection contains duplicate indices')
+
+  const selected = new Set(vertexIndices)
+  const survivor = Math.min(...vertexIndices)
+  const center: Vec3 = [0, 0, 0]
+  for (const index of vertexIndices) {
+    const point = mesh.vertices[index]
+    center[0] += point[0] / vertexIndices.length
+    center[1] += point[1] / vertexIndices.length
+    center[2] += point[2] / vertexIndices.length
+  }
+
+  const mergedVertices = mesh.vertices.map((point, index) => index === survivor
+    ? [...center] as Vec3
+    : [...point] as Vec3)
+  const remapSelected = (index: number) => selected.has(index) ? survivor : index
+  const areaMagnitude = (indices: number[]): number => {
+    let nx = 0
+    let ny = 0
+    let nz = 0
+    for (let i = 0; i < indices.length; i += 1) {
+      const a = mergedVertices[indices[i]]
+      const b = mergedVertices[indices[(i + 1) % indices.length]]
+      nx += (a[1] - b[1]) * (a[2] + b[2])
+      ny += (a[2] - b[2]) * (a[0] + b[0])
+      nz += (a[0] - b[0]) * (a[1] + b[1])
+    }
+    return Math.hypot(nx, ny, nz)
+  }
+
+  const seenFaces = new Set<string>()
+  const faces: MeshFace[] = []
+  for (const face of mesh.faces) {
+    const corners: Array<{ vertex: number; uv: Vec2 }> = []
+    face.vertices.forEach((oldIndex, cornerIndex) => {
+      const vertex = remapSelected(oldIndex)
+      const previous = corners[corners.length - 1]
+      if (previous?.vertex !== vertex) corners.push({ vertex, uv: [...face.uvs[cornerIndex]] as Vec2 })
+    })
+    if (corners.length > 1 && corners[0].vertex === corners[corners.length - 1].vertex) corners.pop()
+
+    const uniqueCorners = corners.filter((corner, index) => corners.findIndex(candidate => candidate.vertex === corner.vertex) === index)
+    const indices = uniqueCorners.map(corner => corner.vertex)
+    if (indices.length < 3 || areaMagnitude(indices) <= 1e-10) continue
+
+    const faceKey = [...indices].sort((a, b) => a - b).join(':')
+    if (seenFaces.has(faceKey)) continue
+    seenFaces.add(faceKey)
+    faces.push({
+      vertices: indices,
+      uvs: uniqueCorners.map(corner => corner.uv),
+      materialIndex: face.materialIndex,
+    })
+  }
+
+  if (!faces.length) throw new Error('Vertex merge would remove every face')
+  const used = [...new Set(faces.flatMap(face => face.vertices))].sort((a, b) => a - b)
+  const compactIndex = new Map(used.map((oldIndex, newIndex) => [oldIndex, newIndex]))
+  const compactFaces = faces.map(face => ({
+    ...face,
+    vertices: face.vertices.map(index => compactIndex.get(index)!),
+  }))
+  const result: MeshData = {
+    name: mesh.name,
+    vertices: used.map(index => [...mergedVertices[index]] as Vec3),
+    edges: rebuildEdges(compactFaces),
+    faces: compactFaces,
+  }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) throw new Error(`Vertex merge produced invalid topology: ${resultValidation.errors.join('; ')}`)
+  return result
+}
+
+
+/**
+ * Fill one explicitly selected, closed boundary edge loop.
+ * Every selected edge must be a one-face boundary edge and the loop must be
+ * a single consistently oriented cycle. The source mesh is never mutated.
+ */
+export function fillBoundaryLoop(mesh: MeshData, edgeIndices: number[]): MeshData {
+  const sourceValidation = validateMeshData(mesh)
+  if (!sourceValidation.valid) throw new Error(`Cannot fill invalid mesh: ${sourceValidation.errors.join('; ')}`)
+  if (!Array.isArray(edgeIndices) || edgeIndices.length < 3) throw new Error('Select at least three boundary edges to fill')
+  if (edgeIndices.some(index => !Number.isInteger(index) || index < 0 || index >= mesh.edges.length)) throw new Error('Edge selection contains an out-of-range index')
+  if (new Set(edgeIndices).size !== edgeIndices.length) throw new Error('Edge selection contains duplicate indices')
+
+  const directed = new Map<number, number>()
+  const incoming = new Map<number, number>()
+  const materials = new Set<number>()
+  const selectedKeys = new Set<string>()
+  for (const edgeIndex of edgeIndices) {
+    const [a, b] = mesh.edges[edgeIndex]
+    const key = edgeKey(a, b)
+    if (selectedKeys.has(key)) throw new Error('Edge selection contains duplicate edges')
+    selectedKeys.add(key)
+    const incident: Array<{ from: number; to: number; materialIndex: number }> = []
+    for (const face of mesh.faces) {
+      for (let corner = 0; corner < face.vertices.length; corner += 1) {
+        const from = face.vertices[corner]
+        const to = face.vertices[(corner + 1) % face.vertices.length]
+        if (edgeKey(from, to) === key) incident.push({ from, to, materialIndex: face.materialIndex })
+      }
+    }
+    if (incident.length !== 1) throw new Error('Fill requires boundary edges connected to exactly one face')
+    const boundary = incident[0]
+    const from = boundary.to
+    const to = boundary.from
+    if (directed.has(from) || incoming.has(to)) throw new Error('Selected boundary edges do not form one simple loop')
+    directed.set(from, to)
+    incoming.set(to, from)
+    materials.add(boundary.materialIndex)
+  }
+  if (materials.size !== 1) throw new Error('Selected boundary edges must share one material')
+  const vertices = [...directed.keys()]
+  if (vertices.length !== edgeIndices.length || vertices.some(vertex => !directed.has(vertex) || !incoming.has(vertex))) {
+    throw new Error('Selected boundary edges do not form a closed loop')
+  }
+  const start = Math.min(...vertices)
+  const loop = [start]
+  let cursor = directed.get(start)
+  while (cursor !== undefined && cursor !== start && loop.length <= edgeIndices.length) {
+    if (loop.includes(cursor)) throw new Error('Selected boundary edges form multiple or intersecting loops')
+    loop.push(cursor)
+    cursor = directed.get(cursor)
+  }
+  if (cursor !== start || loop.length !== edgeIndices.length) throw new Error('Selected boundary edges must form exactly one closed loop')
+
+  const points = loop.map(index => mesh.vertices[index])
+  const normal: Vec3 = [0, 0, 0]
+  for (let i = 0; i < points.length; i += 1) {
+    const current = points[i]
+    const next = points[(i + 1) % points.length]
+    normal[0] += (current[1] - next[1]) * (current[2] + next[2])
+    normal[1] += (current[2] - next[2]) * (current[0] + next[0])
+    normal[2] += (current[0] - next[0]) * (current[1] + next[1])
+  }
+  const magnitude = Math.hypot(...normal)
+  if (magnitude <= 1e-10) throw new Error('Selected boundary loop has zero area')
+  const axis = Math.abs(normal[0]) >= Math.abs(normal[1]) && Math.abs(normal[0]) >= Math.abs(normal[2]) ? 0 : Math.abs(normal[1]) >= Math.abs(normal[2]) ? 1 : 2
+  const uvAxes = axis === 0 ? [1, 2] : axis === 1 ? [0, 2] : [0, 1]
+  const minU = Math.min(...points.map(point => point[uvAxes[0]]))
+  const maxU = Math.max(...points.map(point => point[uvAxes[0]]))
+  const minV = Math.min(...points.map(point => point[uvAxes[1]]))
+  const maxV = Math.max(...points.map(point => point[uvAxes[1]]))
+  const uRange = Math.max(maxU - minU, 1e-10)
+  const vRange = Math.max(maxV - minV, 1e-10)
+  const uvs = points.map(point => [
+    (point[uvAxes[0]] - minU) / uRange,
+    (point[uvAxes[1]] - minV) / vRange,
+  ] as Vec2)
+  const faces = [...mesh.faces.map(face => ({
+    vertices: [...face.vertices],
+    uvs: face.uvs.map(uv => [...uv] as Vec2),
+    materialIndex: face.materialIndex,
+  })), { vertices: loop, uvs, materialIndex: [...materials][0] }]
+  const result: MeshData = { name: mesh.name, vertices: mesh.vertices.map(point => [...point] as Vec3), edges: rebuildEdges(faces), faces }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) throw new Error(`Boundary fill produced invalid topology: ${resultValidation.errors.join('; ')}`)
+  return result
+}
+
+
+/**
+ * Bridge exactly two explicitly selected, compatible boundary loops.
+ * Both loops must be simple, equal-sized, and use one shared material.
+ * The operation creates quads only; it never inserts or moves source vertices.
+ */
+export function bridgeBoundaryLoops(mesh: MeshData, edgeIndices: number[]): MeshData {
+  const sourceValidation = validateMeshData(mesh)
+  if (!sourceValidation.valid) throw new Error(`Cannot bridge invalid mesh: ${sourceValidation.errors.join('; ')}`)
+  if (!Array.isArray(edgeIndices) || edgeIndices.length < 6) throw new Error('Select two boundary loops with at least three edges each')
+  if (edgeIndices.some(index => !Number.isInteger(index) || index < 0 || index >= mesh.edges.length)) throw new Error('Edge selection contains an out-of-range index')
+  if (new Set(edgeIndices).size !== edgeIndices.length) throw new Error('Edge selection contains duplicate indices')
+
+  const directed = new Map<number, number>()
+  const incoming = new Map<number, number>()
+  const materialByEdge = new Map<number, number>()
+  for (const edgeIndex of edgeIndices) {
+    const [a, b] = mesh.edges[edgeIndex]
+    const key = edgeKey(a, b)
+    const incident: Array<{ from: number; to: number; materialIndex: number }> = []
+    for (const face of mesh.faces) {
+      for (let corner = 0; corner < face.vertices.length; corner += 1) {
+        const from = face.vertices[corner]
+        const to = face.vertices[(corner + 1) % face.vertices.length]
+        if (edgeKey(from, to) === key) incident.push({ from, to, materialIndex: face.materialIndex })
+      }
+    }
+    if (incident.length !== 1) throw new Error('Bridge requires boundary edges connected to exactly one face')
+    const boundary = incident[0]
+    const from = boundary.to
+    const to = boundary.from
+    if (directed.has(from) || incoming.has(to)) throw new Error('Selected edges do not form simple boundary loops')
+    directed.set(from, to)
+    incoming.set(to, from)
+    materialByEdge.set(edgeIndex, boundary.materialIndex)
+  }
+
+  const adjacency = new Map<number, number[]>()
+  for (const edgeIndex of edgeIndices) {
+    const [a, b] = mesh.edges[edgeIndex]
+    adjacency.set(a, [...(adjacency.get(a) ?? []), b])
+    adjacency.set(b, [...(adjacency.get(b) ?? []), a])
+  }
+  if ([...adjacency.values()].some(neighbors => neighbors.length !== 2)) {
+    throw new Error('Each selected boundary loop must be a simple cycle')
+  }
+
+  const components: number[][] = []
+  const unseen = new Set(adjacency.keys())
+  while (unseen.size) {
+    const seed = Math.min(...unseen)
+    const stack = [seed]
+    const component: number[] = []
+    unseen.delete(seed)
+    while (stack.length) {
+      const vertex = stack.pop()!
+      component.push(vertex)
+      for (const neighbor of adjacency.get(vertex) ?? []) {
+        if (unseen.has(neighbor)) {
+          unseen.delete(neighbor)
+          stack.push(neighbor)
+        }
+      }
+    }
+    components.push(component)
+  }
+  if (components.length !== 2) throw new Error('Select exactly two separate boundary loops')
+
+  const loops = components.map(component => {
+    const start = Math.min(...component)
+    const loop = [start]
+    let cursor = directed.get(start)
+    while (cursor !== undefined && cursor !== start && loop.length <= component.length) {
+      if (loop.includes(cursor)) throw new Error('Selected boundary edges form an invalid loop')
+      loop.push(cursor)
+      cursor = directed.get(cursor)
+    }
+    if (cursor !== start || loop.length !== component.length) throw new Error('Selected edges must form two closed, consistently oriented loops')
+    return loop
+  }).sort((first, second) => first[0] - second[0])
+
+  const [first, second] = loops
+  if (first.length !== second.length) throw new Error('Bridge requires loops with the same number of vertices')
+  if (first.length < 3) throw new Error('Each boundary loop must contain at least three vertices')
+  const materials = new Set(materialByEdge.values())
+  if (materials.size !== 1) throw new Error('Both boundary loops must share one material')
+
+  // Reverse the second boundary cycle so each bridge quad follows both open
+  // boundary edges in the direction needed to oppose their existing faces.
+  const reversedSecond = [second[0], ...second.slice(1).reverse()]
+  let bestOffset = 0
+  let bestCost = Number.POSITIVE_INFINITY
+  for (let offset = 0; offset < reversedSecond.length; offset += 1) {
+    let cost = 0
+    for (let index = 0; index < first.length; index += 1) {
+      const a = mesh.vertices[first[index]]
+      const b = mesh.vertices[reversedSecond[(index + offset) % reversedSecond.length]]
+      cost += (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2
+    }
+    if (cost < bestCost) {
+      bestCost = cost
+      bestOffset = offset
+    }
+  }
+  const pairedSecond = reversedSecond.map((_, index) => reversedSecond[(index + bestOffset) % reversedSecond.length])
+  const bridgeFaces: MeshFace[] = first.map((vertex, index) => ({
+    vertices: [vertex, first[(index + 1) % first.length], pairedSecond[(index + 1) % first.length], pairedSecond[index]],
+    uvs: [[0, 0], [1, 0], [1, 1], [0, 1]],
+    materialIndex: [...materials][0],
+  }))
+  const faces = [...mesh.faces.map(face => ({
+    vertices: [...face.vertices],
+    uvs: face.uvs.map(uv => [...uv] as Vec2),
+    materialIndex: face.materialIndex,
+  })), ...bridgeFaces]
+  const result: MeshData = {
+    name: mesh.name,
+    vertices: mesh.vertices.map(vertex => [...vertex] as Vec3),
+    edges: rebuildEdges(faces),
+    faces,
+  }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) throw new Error(`Boundary bridge produced invalid topology: ${resultValidation.errors.join('; ')}`)
+  return result
+}
+
+
+/**
+ * Remove vertices that are not referenced by any face. Face loops and their
+ * corner UVs/material assignments are preserved through an index remap.
+ */
+export function removeLooseVertices(mesh: MeshData): { mesh: MeshData; removed: number[] } {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot remove loose vertices from invalid mesh: ${validation.errors.join('; ')}`)
+
+  const used = new Set<number>()
+  for (const face of mesh.faces) for (const vertex of face.vertices) used.add(vertex)
+  const removed = mesh.vertices.map((_, index) => index).filter(index => !used.has(index))
+  if (removed.length === 0) {
+    return {
+      mesh: {
+        name: mesh.name,
+        vertices: mesh.vertices.map(vertex => [...vertex] as Vec3),
+        edges: mesh.edges.map(edge => [...edge] as Edge),
+        faces: mesh.faces.map(face => ({
+          vertices: [...face.vertices],
+          uvs: face.uvs.map(uv => [...uv] as Vec2),
+          materialIndex: face.materialIndex,
+        })),
+      },
+      removed,
+    }
+  }
+
+  const remap = new Map<number, number>()
+  const vertices: Vec3[] = []
+  mesh.vertices.forEach((vertex, oldIndex) => {
+    if (!used.has(oldIndex)) return
+    remap.set(oldIndex, vertices.length)
+    vertices.push([...vertex] as Vec3)
+  })
+  const faces = mesh.faces.map(face => ({
+    vertices: face.vertices.map(index => {
+      const mapped = remap.get(index)
+      if (mapped === undefined) throw new Error('Loose-vertex cleanup encountered an unmapped face corner')
+      return mapped
+    }),
+    uvs: face.uvs.map(uv => [...uv] as Vec2),
+    materialIndex: face.materialIndex,
+  }))
+  const result: MeshData = { name: mesh.name, vertices, edges: rebuildEdges(faces), faces }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) throw new Error(`Loose-vertex cleanup produced invalid topology: ${resultValidation.errors.join('; ')}`)
+  return { mesh: result, removed }
+}
+
+
+/**
+ * Reverse the winding of selected polygon faces while keeping each UV attached
+ * to its original vertex corner. The operation is immutable and topology-safe.
+ */
+export function flipSelectedFaces(mesh: MeshData, faceIndices: readonly number[]): MeshData {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot flip faces on invalid mesh: ${validation.errors.join('; ')}`)
+  if (!faceIndices.length) throw new Error('Select at least one face to flip')
+  const selected = new Set<number>()
+  for (const index of faceIndices) {
+    if (!Number.isInteger(index) || index < 0 || index >= mesh.faces.length) {
+      throw new Error('Face selection contains an out-of-range index')
+    }
+    if (selected.has(index)) throw new Error('Face selection contains duplicate indices')
+    selected.add(index)
+  }
+  const faces = mesh.faces.map((face, index) => selected.has(index) ? ({
+    vertices: [...face.vertices].reverse(),
+    uvs: face.uvs.map(uv => [...uv] as Vec2).reverse(),
+    materialIndex: face.materialIndex,
+  }) : ({
+    vertices: [...face.vertices],
+    uvs: face.uvs.map(uv => [...uv] as Vec2),
+    materialIndex: face.materialIndex,
+  }))
+  const result: MeshData = {
+    name: mesh.name,
+    vertices: mesh.vertices.map(vertex => [...vertex] as Vec3),
+    edges: rebuildEdges(faces),
+    faces,
+  }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) throw new Error(`Face flip produced invalid topology: ${resultValidation.errors.join('; ')}`)
+  return result
+}
+
+
+/** Reorient each closed manifold component consistently and point it outward. */
+export function recalculateClosedMeshNormals(mesh: MeshData): MeshData {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot recalculate normals on invalid mesh: ${validation.errors.join('; ')}`)
+  if (mesh.faces.length === 0) throw new Error('Mesh has no faces to orient')
+
+  type EdgeUse = { faceIndex: number; forward: boolean }
+  const edgeUses = new Map<string, EdgeUse[]>()
+  mesh.faces.forEach((face, faceIndex) => {
+    for (let corner = 0; corner < face.vertices.length; corner += 1) {
+      const a = face.vertices[corner]
+      const b = face.vertices[(corner + 1) % face.vertices.length]
+      const key = edgeKey(a, b)
+      const uses = edgeUses.get(key) ?? []
+      uses.push({ faceIndex, forward: a < b })
+      edgeUses.set(key, uses)
+    }
+  })
+
+  const adjacency = mesh.faces.map(() => [] as Array<{ faceIndex: number; mustFlip: boolean }>)
+  for (const uses of edgeUses.values()) {
+    if (uses.length !== 2) {
+      throw new Error('Outward normal recalculation requires a closed two-manifold mesh (every edge must belong to exactly two faces)')
+    }
+    const [a, b] = uses
+    const mustFlip = a.forward === b.forward
+    adjacency[a.faceIndex].push({ faceIndex: b.faceIndex, mustFlip })
+    adjacency[b.faceIndex].push({ faceIndex: a.faceIndex, mustFlip })
+  }
+
+  const flips = new Array<number>(mesh.faces.length).fill(-1)
+  const components: number[][] = []
+  for (let seed = 0; seed < mesh.faces.length; seed += 1) {
+    if (flips[seed] !== -1) continue
+    flips[seed] = 0
+    const component: number[] = []
+    const queue = [seed]
+    for (let cursor = 0; cursor < queue.length; cursor += 1) {
+      const current = queue[cursor]
+      component.push(current)
+      for (const neighbor of adjacency[current]) {
+        const expected = flips[current] ^ Number(neighbor.mustFlip)
+        if (flips[neighbor.faceIndex] === -1) {
+          flips[neighbor.faceIndex] = expected
+          queue.push(neighbor.faceIndex)
+        } else if (flips[neighbor.faceIndex] !== expected) {
+          throw new Error('Mesh component is not consistently orientable')
+        }
+      }
+    }
+    components.push(component)
+  }
+
+  const orientedFaces = mesh.faces.map((face, index) => ({
+    vertices: flips[index] === 1 ? [...face.vertices].reverse() : [...face.vertices],
+    uvs: flips[index] === 1
+      ? face.uvs.map(uv => [...uv] as Vec2).reverse()
+      : face.uvs.map(uv => [...uv] as Vec2),
+    materialIndex: face.materialIndex,
+  }))
+
+  const componentVolume = (component: number[]): number => {
+    let volume = 0
+    for (const faceIndex of component) {
+      const vertices = orientedFaces[faceIndex].vertices
+      const origin = mesh.vertices[vertices[0]]
+      for (let corner = 1; corner < vertices.length - 1; corner += 1) {
+        const b = mesh.vertices[vertices[corner]]
+        const c = mesh.vertices[vertices[corner + 1]]
+        volume += (
+          origin[0] * (b[1] * c[2] - b[2] * c[1]) +
+          origin[1] * (b[2] * c[0] - b[0] * c[2]) +
+          origin[2] * (b[0] * c[1] - b[1] * c[0])
+        ) / 6
+      }
+    }
+    return volume
+  }
+
+  const bounds = mesh.vertices.reduce((acc, vertex) => ({
+    min: acc.min.map((value, axis) => Math.min(value, vertex[axis])) as Vec3,
+    max: acc.max.map((value, axis) => Math.max(value, vertex[axis])) as Vec3,
+  }), { min: [...mesh.vertices[0]] as Vec3, max: [...mesh.vertices[0]] as Vec3 })
+  const diagonal = Math.hypot(
+    bounds.max[0] - bounds.min[0],
+    bounds.max[1] - bounds.min[1],
+    bounds.max[2] - bounds.min[2],
+  )
+  const volumeEpsilon = Math.max(1e-18, diagonal ** 3 * 1e-12)
+
+  for (const component of components) {
+    const volume = componentVolume(component)
+    if (!Number.isFinite(volume) || Math.abs(volume) <= volumeEpsilon) {
+      throw new Error('Cannot determine outward direction for a zero-volume or degenerate closed component')
+    }
+    if (volume < 0) {
+      for (const faceIndex of component) {
+        orientedFaces[faceIndex] = {
+          ...orientedFaces[faceIndex],
+          vertices: [...orientedFaces[faceIndex].vertices].reverse(),
+          uvs: [...orientedFaces[faceIndex].uvs].reverse(),
+        }
+      }
+    }
+  }
+
+  const result: MeshData = {
+    name: mesh.name,
+    vertices: mesh.vertices.map(vertex => [...vertex] as Vec3),
+    edges: rebuildEdges(orientedFaces),
+    faces: orientedFaces,
+  }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) throw new Error(`Normal recalculation produced invalid topology: ${resultValidation.errors.join('; ')}`)
+  return result
+}
+
+
+export type UVTransform = {
+  offset?: Vec2
+  rotation?: number
+  scale?: number
+}
+
+/** Transform the UV coordinates of selected faces around their combined UV bounds center. */
+/**
+ * Build planar UV islands from selected faces, using marked mesh edges as cuts.
+ * Faces connected across unmarked manifold edges share one UV projection.
+ * This is seam-aware planar projection, not angle-based conformal unwrapping.
+ */
+export function unwrapSeamIslands(mesh: MeshData, faceIndices: number[], margin = 0.02): MeshData {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot unwrap invalid mesh: ${validation.errors.join('; ')}`)
+  if (!Array.isArray(faceIndices) || faceIndices.length === 0) throw new Error('Select at least one face to unwrap')
+  if (new Set(faceIndices).size !== faceIndices.length || faceIndices.some(index => !Number.isInteger(index) || index < 0 || index >= mesh.faces.length)) {
+    throw new Error('Face selection contains duplicate or out-of-range indices')
+  }
+  if (!Number.isFinite(margin) || margin < 0 || margin >= 0.25) throw new Error('UV island margin must be between 0 and 0.25')
+
+  const selected = new Set(faceIndices)
+  const seamKeys = new Set((mesh.seams ?? []).map(([a, b]) => edgeKey(a, b)))
+  const edgeFaces = new Map<string, number[]>()
+  for (const faceIndex of faceIndices) {
+    const face = mesh.faces[faceIndex]
+    for (let i = 0; i < face.vertices.length; i += 1) {
+      const key = edgeKey(face.vertices[i], face.vertices[(i + 1) % face.vertices.length])
+      const linked = edgeFaces.get(key) ?? []
+      linked.push(faceIndex)
+      edgeFaces.set(key, linked)
+    }
+  }
+
+  const adjacency = new Map<number, Set<number>>(faceIndices.map(index => [index, new Set<number>()]))
+  for (const [key, linked] of edgeFaces) {
+    if (seamKeys.has(key) || linked.length !== 2) continue
+    const [a, b] = linked
+    if (selected.has(a) && selected.has(b)) {
+      adjacency.get(a)?.add(b)
+      adjacency.get(b)?.add(a)
+    }
+  }
+
+  const islands: number[][] = []
+  const visited = new Set<number>()
+  for (const start of faceIndices) {
+    if (visited.has(start)) continue
+    const island: number[] = []
+    const queue = [start]
+    visited.add(start)
+    while (queue.length) {
+      const current = queue.shift()!
+      island.push(current)
+      for (const neighbor of adjacency.get(current) ?? []) {
+        if (!visited.has(neighbor)) {
+          visited.add(neighbor)
+          queue.push(neighbor)
+        }
+      }
+    }
+    islands.push(island.sort((a, b) => a - b))
+  }
+
+  const columns = Math.ceil(Math.sqrt(islands.length))
+  const rows = Math.ceil(islands.length / columns)
+  const tileWidth = 1 / columns
+  const tileHeight = 1 / rows
+  if (margin * 2 >= Math.min(tileWidth, tileHeight)) throw new Error('UV island margin is too large for the number of seam islands')
+
+  const faces = mesh.faces.map(face => ({
+    ...face,
+    vertices: [...face.vertices],
+    uvs: face.uvs.map(([u, v]) => [u, v] as Vec2),
+  }))
+
+  islands.forEach((faceGroup, islandIndex) => {
+    let nx = 0, ny = 0, nz = 0
+    const vertexSet = new Set<number>()
+    let tx = 0, ty = 0, tz = 0, longest = 0
+    for (const faceIndex of faceGroup) {
+      const face = mesh.faces[faceIndex]
+      const points = face.vertices.map(index => mesh.vertices[index])
+      for (const index of face.vertices) vertexSet.add(index)
+      for (let i = 0; i < points.length; i += 1) {
+        const a = points[i], b = points[(i + 1) % points.length]
+        nx += (a[1] - b[1]) * (a[2] + b[2])
+        ny += (a[2] - b[2]) * (a[0] + b[0])
+        nz += (a[0] - b[0]) * (a[1] + b[1])
+      }
+    }
+    const normalLength = Math.hypot(nx, ny, nz)
+    if (!Number.isFinite(normalLength) || normalLength < 1e-10) throw new Error(`Seam island ${islandIndex + 1} has no stable projection normal`)
+    nx /= normalLength; ny /= normalLength; nz /= normalLength
+
+    for (const faceIndex of faceGroup) {
+      const vertices = mesh.faces[faceIndex].vertices
+      for (let i = 0; i < vertices.length; i += 1) {
+        const a = mesh.vertices[vertices[i]], b = mesh.vertices[vertices[(i + 1) % vertices.length]]
+        const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2]
+        const dot = dx * nx + dy * ny + dz * nz
+        const px = dx - nx * dot, py = dy - ny * dot, pz = dz - nz * dot
+        const length = px * px + py * py + pz * pz
+        if (length > longest) { longest = length; tx = px; ty = py; tz = pz }
+      }
+    }
+    if (longest < 1e-12) throw new Error(`Seam island ${islandIndex + 1} has no stable tangent`)
+    const tangentLength = Math.sqrt(longest)
+    tx /= tangentLength; ty /= tangentLength; tz /= tangentLength
+    const bx = ny * tz - nz * ty
+    const by = nz * tx - nx * tz
+    const bz = nx * ty - ny * tx
+    const projected = new Map<number, Vec2>()
+    for (const vertexIndex of vertexSet) {
+      const point = mesh.vertices[vertexIndex]
+      projected.set(vertexIndex, [point[0] * tx + point[1] * ty + point[2] * tz, point[0] * bx + point[1] * by + point[2] * bz])
+    }
+    const coordinates = [...projected.values()]
+    const minU = Math.min(...coordinates.map(point => point[0]))
+    const maxU = Math.max(...coordinates.map(point => point[0]))
+    const minV = Math.min(...coordinates.map(point => point[1]))
+    const maxV = Math.max(...coordinates.map(point => point[1]))
+    const width = maxU - minU, height = maxV - minV
+    if (width < 1e-10 || height < 1e-10) throw new Error(`Seam island ${islandIndex + 1} has zero projected area`)
+    const availableWidth = tileWidth - margin * 2
+    const availableHeight = tileHeight - margin * 2
+    const scale = Math.min(availableWidth / width, availableHeight / height)
+    const offsetX = (tileWidth - width * scale) / 2
+    const offsetY = (tileHeight - height * scale) / 2
+    const column = islandIndex % columns
+    const row = Math.floor(islandIndex / columns)
+    for (const faceIndex of faceGroup) {
+      faces[faceIndex].uvs = mesh.faces[faceIndex].vertices.map(vertexIndex => {
+        const [u, v] = projected.get(vertexIndex)!
+        return [
+          column * tileWidth + offsetX + (u - minU) * scale,
+          1 - (row * tileHeight + offsetY + (v - minV) * scale),
+        ] as Vec2
+      })
+    }
+  })
+
+  const result = { ...mesh, faces }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) throw new Error(`Seam-aware UV unwrap produced invalid mesh data: ${resultValidation.errors.join('; ')}`)
+  return result
+}
+
+export function transformFaceUVs(mesh: MeshData, faceIndices: number[], transform: UVTransform): MeshData {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot transform UVs on invalid mesh: ${validation.errors.join('; ')}`)
+  if (!Array.isArray(faceIndices) || faceIndices.length === 0) throw new Error('Select at least one face for UV editing')
+  if (new Set(faceIndices).size !== faceIndices.length || faceIndices.some(index => !Number.isInteger(index) || index < 0 || index >= mesh.faces.length)) {
+    throw new Error('UV face selection contains duplicate or out-of-range indices')
+  }
+  const offset = transform.offset ?? [0, 0]
+  const rotation = transform.rotation ?? 0
+  const scale = transform.scale ?? 1
+  if (!Array.isArray(offset) || offset.length !== 2 || !offset.every(Number.isFinite) ||
+      !Number.isFinite(rotation) || !Number.isFinite(scale) || scale <= 0) {
+    throw new Error('UV transform values must be finite and scale must be positive')
+  }
+
+  const selected = new Set(faceIndices)
+  const points = faceIndices.flatMap(index => mesh.faces[index].uvs)
+  const minU = Math.min(...points.map(point => point[0]))
+  const maxU = Math.max(...points.map(point => point[0]))
+  const minV = Math.min(...points.map(point => point[1]))
+  const maxV = Math.max(...points.map(point => point[1]))
+  const centerU = (minU + maxU) / 2
+  const centerV = (minV + maxV) / 2
+  const cosine = Math.cos(rotation)
+  const sine = Math.sin(rotation)
+  const faces = mesh.faces.map((face, index) => selected.has(index) ? {
+    ...face,
+    vertices: [...face.vertices],
+    uvs: face.uvs.map(([u, v]) => {
+      const x = (u - centerU) * scale
+      const y = (v - centerV) * scale
+      return [
+        centerU + x * cosine - y * sine + offset[0],
+        centerV + x * sine + y * cosine + offset[1],
+      ] as Vec2
+    }),
+  } : {
+    ...face,
+    vertices: [...face.vertices],
+    uvs: face.uvs.map(([u, v]) => [u, v] as Vec2),
+  })
+  const result: MeshData = { ...mesh, vertices: mesh.vertices.map(point => [...point] as Vec3), edges: mesh.edges.map(edge => [...edge] as Edge), faces }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) throw new Error(`UV transform produced invalid mesh data: ${resultValidation.errors.join('; ')}`)
   return result
 }
