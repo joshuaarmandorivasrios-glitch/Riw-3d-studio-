@@ -172,7 +172,7 @@ describe('vertex topology filters', () => {
   })
 
   it('selects unique endpoints of all boundary edges', () => {
-    expect(getBoundaryVertexSelection(quadStripMesh)).toEqual([0, 1, 2, 4, 5])
+    expect(getBoundaryVertexSelection(quadStripMesh)).toEqual([0, 1, 2, 3, 4, 5])
     expect(getBoundaryVertexSelection({ ...quadStripMesh, faces: [] })).toEqual([])
   })
 
