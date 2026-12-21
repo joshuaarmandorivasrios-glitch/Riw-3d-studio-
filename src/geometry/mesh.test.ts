@@ -1,7 +1,27 @@
 import { describe, expect, it } from 'vitest'
-import { bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, validateMeshData, type MeshData } from './mesh'
+import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, validateMeshData, type MeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
+  it('assigns a material slot to selected faces while preserving other face data', () => {
+    const source = createBoxMesh()
+    const original = structuredClone(source)
+    const result = assignFaceMaterial(source, [1, 4], 2)
+    expect(result.faces.map(face => face.materialIndex)).toEqual([0, 2, 0, 0, 2, 0])
+    expect(result.faces[1].vertices).toEqual(source.faces[1].vertices)
+    expect(result.faces[1].uvs).toEqual(source.faces[1].uvs)
+    expect(source).toEqual(original)
+    expect(validateMeshData(result)).toEqual({ valid: true, errors: [] })
+  })
+
+  it('rejects empty, duplicate, invalid selections and unsafe material slots', () => {
+    const mesh = createBoxMesh()
+    expect(() => assignFaceMaterial(mesh, [], 1)).toThrow(/at least one face/)
+    expect(() => assignFaceMaterial(mesh, [0, 0], 1)).toThrow(/duplicate/)
+    expect(() => assignFaceMaterial(mesh, [6], 1)).toThrow(/out-of-range/)
+    expect(() => assignFaceMaterial(mesh, [0], 32)).toThrow(/between 0 and 31/)
+    expect(() => assignFaceMaterial(mesh, [0], -1)).toThrow(/between 0 and 31/)
+  })
+});
   it('creates a valid closed box with eight vertices, twelve edges and six faces', () => {
     const mesh = createBoxMesh()
     expect(mesh.vertices).toHaveLength(8)
