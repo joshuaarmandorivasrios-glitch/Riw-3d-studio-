@@ -173,6 +173,27 @@ test('mesh editing controls remain reachable in the Android-sized layout', async
   await expect(page.getByRole('region', { name: 'Face material slots' }).getByText('ao.png')).toBeVisible()
   const pbrMapsSaved = await page.evaluate(() => JSON.parse(localStorage.getItem('riw3d-scene') || '[]').some((item: any) => item.materials?.some((slot: any) => slot.roughnessMapName === 'roughness.png' && slot.metalnessMapName === 'metalness.png' && slot.normalMapName === 'normal.png' && slot.aoMapName === 'ao.png')))
   expect(pbrMapsSaved).toBe(true)
+
+  // Verify the AO map and dedicated second UV set survive the actual GLB export.
+  const glbDownloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Exportar GLB' }).last().tap()
+  const glbDownload = await glbDownloadPromise
+  const glbStream = await glbDownload.createReadStream()
+  expect(glbStream).not.toBeNull()
+  const glbChunks: Buffer[] = []
+  for await (const chunk of glbStream!) glbChunks.push(Buffer.from(chunk))
+  const glbBytes = Buffer.concat(glbChunks)
+  expect(glbBytes.readUInt32LE(0)).toBe(0x46546c67)
+  expect(glbBytes.readUInt32LE(4)).toBe(2)
+  const jsonLength = glbBytes.readUInt32LE(12)
+  expect(glbBytes.readUInt32LE(16)).toBe(0x4e4f534a)
+  const glbDocument = JSON.parse(glbBytes.subarray(20, 20 + jsonLength).toString('utf8').trim()) as {
+    materials?: Array<{ occlusionTexture?: { index: number } }>
+    meshes?: Array<{ primitives?: Array<{ attributes?: Record<string, number> }> }>
+  }
+  expect(glbDocument.materials?.some(material => material.occlusionTexture)).toBe(true)
+  expect(glbDocument.meshes?.some(mesh => mesh.primitives?.some(primitive => primitive.attributes?.TEXCOORD_1 !== undefined))).toBe(true)
+
   await page.getByRole('button', { name: 'Remove', exact: true }).last().tap()
   const aoRemoved = await page.evaluate(() => JSON.parse(localStorage.getItem('riw3d-scene') || '[]').some((item: any) => item.materials?.some((slot: any) => slot.mapName === 'checker.png' && slot.normalMapData !== undefined && slot.aoMapData === undefined)))
   expect(aoRemoved).toBe(true)
