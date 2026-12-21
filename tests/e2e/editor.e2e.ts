@@ -154,11 +154,25 @@ test('mesh editing controls remain reachable in the Android-sized layout', async
   await page.getByRole('button', { name: '+ Add slot' }).tap()
   await expect(page.getByRole('button', { name: /Material 2/ })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Assign to selected faces' })).toBeDisabled()
-  await page.getByRole('button', { name: 'Import texture' }).tap()
-  await page.locator('input[type="file"][accept="image/png,image/jpeg,image/webp"]').setInputFiles({ name: 'checker.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a5Z8AAAAASUVORK5CYII=', 'base64') })
+  await page.getByRole('button', { name: 'Import', exact: true }).first().tap()
+  await page.locator('input[type="file"][accept="image/png,image/jpeg,image/webp"]').setInputFiles({ name: 'checker.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNoaGj4DwAFhAKAjM1mJgAAAABJRU5ErkJggg==', 'base64') })
   await expect(page.getByText(/checker\.png/)).toBeVisible()
   const textureSaved = await page.evaluate(() => JSON.parse(localStorage.getItem('riw3d-scene') || '[]').some((item: any) => item.materials?.some((slot: any) => slot.mapName === 'checker.png' && slot.mapData?.startsWith('data:image/png;base64,'))))
   expect(textureSaved).toBe(true)
+  await page.getByRole('button', { name: 'Import', exact: true }).nth(1).tap()
+  await page.locator('input[type="file"][accept="image/png,image/jpeg,image/webp"]').setInputFiles({ name: 'roughness.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNoaGj4DwAFhAKAjM1mJgAAAABJRU5ErkJggg==', 'base64') })
+  await expect(page.getByText('roughness.png')).toBeVisible()
+  await page.getByRole('button', { name: 'Import', exact: true }).nth(2).tap()
+  await page.locator('input[type="file"][accept="image/png,image/jpeg,image/webp"]').setInputFiles({ name: 'metalness.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNoaGj4DwAFhAKAjM1mJgAAAABJRU5ErkJggg==', 'base64') })
+  await expect(page.getByText('metalness.png')).toBeVisible()
+  await page.getByRole('button', { name: 'Import', exact: true }).nth(3).tap()
+  await page.locator('input[type="file"][accept="image/png,image/jpeg,image/webp"]').setInputFiles({ name: 'normal.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNoaGj4DwAFhAKAjM1mJgAAAABJRU5ErkJggg==', 'base64') })
+  await expect(page.getByText('normal.png')).toBeVisible()
+  const pbrMapsSaved = await page.evaluate(() => JSON.parse(localStorage.getItem('riw3d-scene') || '[]').some((item: any) => item.materials?.some((slot: any) => slot.roughnessMapName === 'roughness.png' && slot.metalnessMapName === 'metalness.png' && slot.normalMapName === 'normal.png')))
+  expect(pbrMapsSaved).toBe(true)
+  await page.getByRole('button', { name: 'Remove', exact: true }).last().tap()
+  const normalRemoved = await page.evaluate(() => JSON.parse(localStorage.getItem('riw3d-scene') || '[]').some((item: any) => item.materials?.some((slot: any) => slot.mapName === 'checker.png' && slot.normalMapData === undefined)))
+  expect(normalRemoved).toBe(true)
   await expect(page.getByRole('slider', { name: 'UV island margin' })).toBeVisible()
   await page.getByRole('slider', { name: 'UV island margin' }).press('ArrowRight')
   await expect(page.locator('.uv-margin-control').getByText('3.0%')).toBeVisible()
@@ -304,7 +318,7 @@ test('adds a side-view image reference with its alignment preset', async ({ page
   await page.locator('input[type="file"][accept="image/png,image/jpeg,image/webp,image/gif"]').setInputFiles({
     name: 'vehicle-side.png',
     mimeType: 'image/png',
-    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a5Z8AAAAASUVORK5CYII=', 'base64'),
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNoaGj4DwAFhAKAjM1mJgAAAABJRU5ErkJggg==', 'base64'),
   })
   await expect(page.getByText('Reference · SIDE').last()).toBeVisible()
 })
