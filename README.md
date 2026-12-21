@@ -85,3 +85,8 @@ This repository is currently public for development and CI validation. Do not co
 - Expanded GitHub Actions validation to run on pushes and pull requests across all branches, including stacked feature branches.
 - Added an integration audit documenting the dependency chain, validation scope, metric limitations, outstanding Android checks and completion criteria.
 - A green workflow run and real-device Android checks are still required; this documentation does not claim those checks have passed.
+
+
+## ChatGPT connection (MCP)
+
+The initial read-only MCP bridge is documented in [`docs/MCP_CONNECTION.md`](docs/MCP_CONNECTION.md). It provides a local authenticated Streamable HTTP MCP server and a WebSocket link to the open editor. The first tools report connection status and inspect the active scene; remote ChatGPT connection still requires a trusted HTTPS tunnel and connector configuration. No write operations are exposed in this first milestone.
