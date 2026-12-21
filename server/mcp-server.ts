@@ -23,7 +23,7 @@ function authorized(req: IncomingMessage): boolean {
   return supplied.length === expected.length && timingSafeEqual(supplied, expected)
 }
 
-function askEditor(method: string): Promise<unknown> {
+function askEditor(method: string, params: Record<string, unknown> = {}): Promise<unknown> {
   if (!editor || editor.readyState !== WebSocket.OPEN) {
     throw new Error('RIW 3D Studio editor is offline. Open the editor on this device and start the local bridge.')
   }
@@ -34,7 +34,7 @@ function askEditor(method: string): Promise<unknown> {
       reject(new Error('Editor response timed out'))
     }, 8000)
     pending.set(id, { resolve, reject, timer })
-    editor!.send(JSON.stringify({ type: 'request', id, method }))
+    editor!.send(JSON.stringify({ type: 'request', id, method, params }))
   })
 }
 
@@ -47,12 +47,38 @@ function createMcpServer() {
     content: [{ type: 'text', text: JSON.stringify({ editorConnected: Boolean(editor && editor.readyState === WebSocket.OPEN) }) }],
   }))
   server.registerTool('riw3d_scene_inspect', {
-    description: 'Read the current RIW 3D Studio scene, selected object and viewport counters. Read-only.',
+    description: 'Read the current RIW 3D Studio scene, selected object and viewport counters.',
     inputSchema: z.object({}),
   }, async () => {
     const result = await askEditor('scene.inspect')
     return { content: [{ type: 'text', text: JSON.stringify(result) }] }
   })
+  const objectId = z.string().min(1).max(80)
+  const vector = z.tuple([z.number().finite().min(-100000).max(100000), z.number().finite().min(-100000).max(100000), z.number().finite().min(-100000).max(100000)])
+  server.registerTool('riw3d_object_create', {
+    description: 'Create a supported primitive in the active RIW 3D Studio scene.',
+    inputSchema: z.object({ kind: z.enum(['box', 'sphere', 'cylinder', 'cone', 'torus', 'plane']) }),
+  }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('scene.create', args)) }] }))
+  server.registerTool('riw3d_object_rename', {
+    description: 'Rename an existing scene object.',
+    inputSchema: z.object({ objectId, name: z.string().trim().min(1).max(48) }),
+  }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('scene.rename', args)) }] }))
+  server.registerTool('riw3d_object_transform', {
+    description: 'Set one or more position, rotation or scale vectors for an existing object.',
+    inputSchema: z.object({ objectId, position: vector.optional(), rotation: vector.optional(), scale: vector.optional() }).refine(args => Boolean(args.position || args.rotation || args.scale), 'At least one transform vector is required'),
+  }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('scene.transform', args)) }] }))
+  server.registerTool('riw3d_object_visibility', {
+    description: 'Set the visibility of an existing scene object.',
+    inputSchema: z.object({ objectId, visible: z.boolean() }),
+  }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('scene.visibility', args)) }] }))
+  server.registerTool('riw3d_object_duplicate', {
+    description: 'Duplicate an existing scene object.',
+    inputSchema: z.object({ objectId }),
+  }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('scene.duplicate', args)) }] }))
+  server.registerTool('riw3d_object_delete', {
+    description: 'Delete an existing scene object. The caller must explicitly pass confirm=true.',
+    inputSchema: z.object({ objectId, confirm: z.literal(true) }),
+  }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('scene.delete', args)) }] }))
   return server
 }
 
