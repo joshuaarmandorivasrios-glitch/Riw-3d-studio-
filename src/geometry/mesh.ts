@@ -600,8 +600,95 @@ export function inspectMeshDiagnostics(mesh: MeshData): MeshDiagnostics {
 }
 
 /**
- * Triangulate only the requested polygon faces using the same fan convention
- * as the viewport buffer builder. Returns the new face indices for selection.
+ * Ear-clip a simple polygon after projecting it onto its dominant plane.
+ * Returned entries are source-corner indices, so UVs and winding stay aligned.
+ * Degenerate or self-intersecting polygons are rejected instead of producing
+ * overlapping triangles.
+ */
+function triangulatePolygonCorners(mesh: MeshData, face: MeshFace): number[][] {
+  const points = face.vertices.map(index => mesh.vertices[index])
+  if (points.length === 3) return [[0, 1, 2]]
+
+  const normal: Vec3 = [0, 0, 0]
+  for (let i = 0; i < points.length; i += 1) {
+    const current = points[i]
+    const next = points[(i + 1) % points.length]
+    normal[0] += (current[1] - next[1]) * (current[2] + next[2])
+    normal[1] += (current[2] - next[2]) * (current[0] + next[0])
+    normal[2] += (current[0] - next[0]) * (current[1] + next[1])
+  }
+  const magnitude = Math.hypot(...normal)
+  if (!Number.isFinite(magnitude) || magnitude <= 1e-12) {
+    throw new Error('Cannot triangulate a degenerate polygon with zero projected area')
+  }
+  const axis = Math.abs(normal[0]) >= Math.abs(normal[1]) && Math.abs(normal[0]) >= Math.abs(normal[2])
+    ? 0
+    : Math.abs(normal[1]) >= Math.abs(normal[2]) ? 1 : 2
+  const projected = points.map(point => axis === 0
+    ? [point[1], point[2]] as Vec2
+    : axis === 1 ? [point[0], point[2]] as Vec2 : [point[0], point[1]] as Vec2)
+  const extent = Math.max(
+    Math.max(...projected.map(point => point[0])) - Math.min(...projected.map(point => point[0])),
+    Math.max(...projected.map(point => point[1])) - Math.min(...projected.map(point => point[1])),
+  )
+  const epsilon = Math.max(1e-14, extent * extent * 1e-10)
+  const cross = (a: Vec2, b: Vec2, c: Vec2) =>
+    (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+  let signedArea = 0
+  for (let i = 0; i < projected.length; i += 1) {
+    const current = projected[i]
+    const next = projected[(i + 1) % projected.length]
+    signedArea += current[0] * next[1] - next[0] * current[1]
+  }
+  if (Math.abs(signedArea) <= epsilon) throw new Error('Cannot triangulate a degenerate polygon with zero projected area')
+  const orientation = Math.sign(signedArea)
+  const pointInTriangle = (point: Vec2, a: Vec2, b: Vec2, c: Vec2) =>
+    cross(a, b, point) * orientation >= -epsilon &&
+    cross(b, c, point) * orientation >= -epsilon &&
+    cross(c, a, point) * orientation >= -epsilon
+
+  const remaining = projected.map((_, index) => index)
+  const triangles: number[][] = []
+  let guard = remaining.length * remaining.length
+  while (remaining.length > 3 && guard-- > 0) {
+    let clipped = false
+    // Start at corner 1 to retain the editor's familiar fan result for convex quads.
+    for (let cursor = 1; cursor < remaining.length; cursor += 1) {
+      const previous = remaining[(cursor - 1 + remaining.length) % remaining.length]
+      const current = remaining[cursor]
+      const next = remaining[(cursor + 1) % remaining.length]
+      const a = projected[previous]
+      const b = projected[current]
+      const c = projected[next]
+      if (cross(a, b, c) * orientation <= epsilon) continue
+      let containsCorner = false
+      for (const candidate of remaining) {
+        if (candidate === previous || candidate === current || candidate === next) continue
+        if (pointInTriangle(projected[candidate], a, b, c)) {
+          containsCorner = true
+          break
+        }
+      }
+      if (containsCorner) continue
+      triangles.push([previous, current, next])
+      remaining.splice(cursor, 1)
+      clipped = true
+      break
+    }
+    if (!clipped) throw new Error('Cannot triangulate this polygon: it may be self-intersecting or degenerate')
+  }
+  if (remaining.length !== 3 || Math.abs(cross(
+    projected[remaining[0]], projected[remaining[1]], projected[remaining[2]],
+  )) <= epsilon) {
+    throw new Error('Cannot triangulate this polygon: remaining corners are degenerate')
+  }
+  triangles.push([...remaining])
+  return triangles
+}
+
+/**
+ * Triangulate only the requested polygon faces using robust ear clipping.
+ * Returns the new face indices for selection.
  */
 export function triangulateSelectedFaces(
   mesh: MeshData,
@@ -636,15 +723,11 @@ export function triangulateSelectedFaces(
       return
     }
 
-    for (let corner = 1; corner < face.vertices.length - 1; corner += 1) {
+    for (const triangle of triangulatePolygonCorners(mesh, face)) {
       selectedFaceIndices.push(faces.length)
       faces.push({
-        vertices: [face.vertices[0], face.vertices[corner], face.vertices[corner + 1]],
-        uvs: [
-          [...face.uvs[0]] as Vec2,
-          [...face.uvs[corner]] as Vec2,
-          [...face.uvs[corner + 1]] as Vec2,
-        ],
+        vertices: triangle.map(corner => face.vertices[corner]),
+        uvs: triangle.map(corner => [...face.uvs[corner]] as Vec2),
         materialIndex: face.materialIndex,
       })
     }
@@ -671,10 +754,10 @@ export function triangulateMesh(mesh: MeshData): { positions: number[]; uvs: num
   const uvs: number[] = []
   const faceIds: number[] = []
   mesh.faces.forEach((face, faceIndex) => {
-    for (let corner = 1; corner < face.vertices.length - 1; corner += 1) {
-      for (const index of [0, corner, corner + 1]) {
-        positions.push(...mesh.vertices[face.vertices[index]])
-        uvs.push(...face.uvs[index])
+    for (const triangle of triangulatePolygonCorners(mesh, face)) {
+      for (const corner of triangle) {
+        positions.push(...mesh.vertices[face.vertices[corner]])
+        uvs.push(...face.uvs[corner])
         faceIds.push(faceIndex)
       }
     }
