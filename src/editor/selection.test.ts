@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getBoundaryEdgeSelection, getBoundaryVertexSelection, getEdgeLoopSelection, getEdgeRingSelection, getFaceNeighbors, getLooseVertexSelection, getNonManifoldEdgeSelection, getNonManifoldVertexSelection, getSharpEdgeSelection, getSimilarFaceAreaSelection, getSimilarFaceMaterialSelection, getSimilarFaceNormalSelection, getSeamEdgeSelection, getVertexValenceSelection, growFaceSelection, selectConnectedFaces, shrinkFaceSelection, toggleIndexSelection } from './selection'
+import { getBoundaryEdgeSelection, getBoundaryVertexSelection, getConnectedEdgeSelection, getConnectedVertexSelection, getEdgeLoopSelection, getEdgeRingSelection, getFaceNeighbors, getLooseVertexSelection, getNonManifoldEdgeSelection, getNonManifoldVertexSelection, getSharpEdgeSelection, getSimilarFaceAreaSelection, getSimilarFaceMaterialSelection, getSimilarFaceNormalSelection, getSeamEdgeSelection, getVertexValenceSelection, growFaceSelection, selectConnectedFaces, shrinkFaceSelection, toggleIndexSelection } from './selection'
 import type { MeshData } from '../geometry/mesh'
 
 describe('mesh selection state', () => {
@@ -273,5 +273,39 @@ describe('similar face normal and material selection', () => {
     expect(getSimilarFaceMaterialSelection(angled,[1])).toEqual([1])
     expect(getSimilarFaceMaterialSelection(angled,[0,1])).toEqual([0,1,2])
     expect(getSimilarFaceMaterialSelection(angled,[99])).toEqual([])
+  })
+})
+
+
+describe('connected vertex and edge component selection', () => {
+  it('selects vertices reachable through mesh edges, including wire components', () => {
+    const mesh: MeshData = {
+      name:'vertex-components',
+      vertices:[[0,0,0],[1,0,0],[2,0,0],[5,0,0],[6,0,0],[9,0,0]],
+      edges:[[0,1],[1,2],[3,4]],
+      faces:[],
+    }
+    expect(getConnectedVertexSelection(mesh,[1])).toEqual([0,1,2])
+    expect(getConnectedVertexSelection(mesh,[1,3])).toEqual([0,1,2,3,4])
+    expect(getConnectedVertexSelection(mesh,[5])).toEqual([5])
+    expect(getConnectedVertexSelection(mesh,[99,-1])).toEqual([])
+  })
+
+  it('selects every edge connected through shared endpoints', () => {
+    expect(getConnectedEdgeSelection(connectedMesh,[0])).toEqual([0,1,2,3,4,5,6,7])
+    expect(getConnectedEdgeSelection(connectedMesh,[8])).toEqual([8,9,10])
+    expect(getConnectedEdgeSelection(connectedMesh,[0,8])).toEqual([0,1,2,3,4,5,6,7,8,9,10])
+    expect(getConnectedEdgeSelection(connectedMesh,[99,-1])).toEqual([])
+  })
+
+  it('ignores malformed edge references without traversing invalid indices', () => {
+    const mesh: MeshData = {
+      name:'malformed-selection-input',
+      vertices:[[0,0,0],[1,0,0]],
+      edges:[[0,1],[0,99],[-1,1],[1,1]],
+      faces:[],
+    }
+    expect(getConnectedVertexSelection(mesh,[0])).toEqual([0,1])
+    expect(getConnectedEdgeSelection(mesh,[0])).toEqual([0,1,2,3])
   })
 })
