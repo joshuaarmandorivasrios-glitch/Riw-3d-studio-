@@ -322,3 +322,19 @@ test('hidden objects are removed from the viewport render tree', async ({ page }
   await expect(diagnostics.getByText('Visible', { exact: true }).locator('..').getByText('0')).toBeVisible()
   await expect(diagnostics.getByText('Hidden', { exact: true }).locator('..').getByText('1')).toBeVisible()
 })
+
+
+test('ranks the heaviest visible scene objects by estimated triangle count', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('.fps-counter').tap()
+  const panel = page.locator('.performance-panel')
+  await expect(panel.getByText('HEAVIEST VISIBLE OBJECTS')).toBeVisible()
+  await page.getByRole('button', { name: 'Create' }).tap()
+  await page.getByRole('button', { name: /Sphere/ }).click()
+  const rows = panel.locator('.complexity-row')
+  await expect(rows).toHaveCount(2)
+  await expect(rows.first()).toContainText('Sphere')
+  await expect(rows.first()).toContainText('1,536 tris')
+  await expect(rows.nth(1)).toContainText('Cube')
+  await expect(rows.nth(1)).toContainText('12 tris')
+})

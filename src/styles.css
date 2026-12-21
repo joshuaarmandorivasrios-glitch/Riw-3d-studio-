@@ -85,3 +85,13 @@
 .scene-health{grid-column:1/-1;margin-top:3px;padding:8px 9px;border:1px solid #344238;border-radius:7px;background:#1a231c}
 .scene-health>b{color:#c8f59a;font-size:8px;letter-spacing:.1em}
 .scene-health p{margin:5px 0 0;color:#9aa79b;font:8px/1.5 'DM Mono'}
+
+
+/* Per-object geometry cost breakdown */
+.complexity-list{grid-column:1/-1;display:grid;gap:5px;max-height:132px;overflow:auto}
+.complexity-row{display:grid;grid-template-columns:14px minmax(0,1fr) auto;align-items:center;gap:6px;padding:5px 6px;border:1px solid #303d33;border-radius:5px;background:#182019}
+.complexity-rank{color:#7f9181;font-size:8px}
+.complexity-name{display:grid;min-width:0;gap:2px}
+.complexity-name strong{overflow:hidden;color:#dce8dc;text-overflow:ellipsis;white-space:nowrap;font-size:9px}
+.complexity-name small{overflow:hidden;color:#778579;text-overflow:ellipsis;white-space:nowrap;font-size:7px}
+.complexity-triangles{color:#c8f59a;font-size:8px;white-space:nowrap}
