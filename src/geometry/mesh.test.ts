@@ -330,7 +330,7 @@ describe('fill selected boundary loop', () => {
 
   it('rejects open, interior, duplicate and too-short selections', () => {
     expect(() => fillBoundaryLoop(annulus, boundaryEdges.slice(0, 3))).toThrow('closed loop')
-    const interior = annulus.edges.findIndex(([a,b]) => a===0 && b===1)
+    const interior = annulus.edges.findIndex(([a,b]) => (a===1 && b===5) || (a===5 && b===1))
     expect(() => fillBoundaryLoop(annulus, [interior, ...boundaryEdges.slice(1)])).toThrow('boundary edges')
     expect(() => fillBoundaryLoop(annulus, [boundaryEdges[0], boundaryEdges[0], ...boundaryEdges.slice(1)])).toThrow('duplicate')
     expect(() => fillBoundaryLoop(annulus, [boundaryEdges[0], boundaryEdges[1]])).toThrow('at least three')
