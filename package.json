@@ -9,7 +9,8 @@
     "preview": "vite preview --host 0.0.0.0",
     "typecheck": "tsc -b --pretty false",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "mcp": "tsx server/mcp-server.ts"
   },
   "dependencies": {
     "@react-three/drei": "^9.122.0",
@@ -27,6 +28,13 @@
     "typescript": "~5.7.2",
     "vite": "^6.0.7",
     "vitest": "^2.1.8",
-    "@playwright/test": "^1.56.1"
+    "@playwright/test": "^1.56.1",
+    "@modelcontextprotocol/node": "^2.1.3",
+    "@modelcontextprotocol/server": "^2.6.0",
+    "tsx": "^4.19.2",
+    "ws": "^8.18.0",
+    "zod": "^4.1.13",
+    "@types/node": "^24.10.0",
+    "@types/ws": "^8.5.13"
   }
 }

@@ -38,7 +38,49 @@ function makeTriangleGlb(): Buffer {
   return glb
 }
 
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+
+async function dispatchMcpCommand(page: Page, method: string): Promise<unknown> {
+  return page.evaluate((command) => new Promise((resolve, reject) => {
+    window.dispatchEvent(new CustomEvent('riw3d:mcp-command', {
+      detail: {
+        method: command,
+        params: {},
+        respond: (result: unknown, error?: string) => error ? reject(new Error(error)) : resolve(result),
+      },
+    }))
+  }), method)
+}
+
+
+const MCP_TEST_TOKEN = 'riw-playwright-integration-token-2026-12-20'
+
+async function callMcpTool(name: string, args: Record<string, unknown> = {}): Promise<unknown> {
+  const response = await fetch('http://127.0.0.1:8787/mcp', {
+    method: 'POST',
+    headers: {
+      authorization: 'Bearer ' + MCP_TEST_TOKEN,
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      'mcp-protocol-version': '2025-03-26',
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name, arguments: args },
+    }),
+  })
+  expect(response.status).toBe(200)
+  const raw = await response.text()
+  const dataIndex = raw.indexOf('data:')
+  const payloadText = dataIndex >= 0 ? raw.slice(dataIndex + 5).trim() : raw
+  const rpc = JSON.parse(payloadText) as { result?: { content?: Array<{ text?: string }>; isError?: boolean } }
+  expect(rpc.result?.isError).not.toBe(true)
+  const text = rpc.result?.content?.[0]?.text
+  if (!text) throw new Error('MCP tool returned no text result')
+  return JSON.parse(text) as unknown
+}
 
 test('editor loads and creates a primitive from the create sheet', async ({ page }) => {
   await page.goto('/')
@@ -49,7 +91,7 @@ test('editor loads and creates a primitive from the create sheet', async ({ page
   await page.locator('.fps-counter').tap()
   await expect(page.locator('.performance-panel')).toBeVisible()
   await expect(page.getByText('Draw calls')).toBeVisible()
-  await expect(page.getByText('Triangles')).toBeVisible()
+  await expect(page.locator('.performance-panel').locator('span').filter({ hasText: /^Triangles/ }).first()).toBeVisible()
   await expect(page.getByText('Geometries')).toBeVisible()
   await expect(page.getByText('Textures')).toBeVisible()
   const qualityControls = page.getByRole('group', { name: 'Viewport quality' })
@@ -109,6 +151,75 @@ test('exports a binary GLB model from the Android-sized editor', async ({ page }
   await page.getByRole('button', { name: 'Exportar GLB' }).last().click()
   const download = await downloadPromise
   expect(download.suggestedFilename()).toBe('riw-model.glb')
+})
+
+
+test('real MCP HTTP tool call creates an object in the connected browser editor', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.mcp-link')).toHaveText('AI LINKED', { timeout: 10000 })
+
+  const created = await callMcpTool('riw3d_object_create', { kind: 'sphere' }) as {
+    success: boolean
+    object: { id: string; kind: string; name: string }
+  }
+  expect(created.success).toBe(true)
+  expect(created.object.kind).toBe('sphere')
+  expect(created.object.name).toBe('Sphere')
+  await expect(page.getByText('2 OBJECTS')).toBeVisible()
+
+  const inspected = await callMcpTool('riw3d_scene_inspect') as {
+    application: string
+    objectCount: number
+    objects: Array<{ id: string; name: string; kind: string }>
+  }
+  expect(inspected.application).toBe('RIW 3D Studio')
+  expect(inspected.objectCount).toBe(2)
+  expect(inspected.objects).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: created.object.id, name: 'Sphere', kind: 'sphere' }),
+  ]))
+})
+
+test('MCP project save persists the current scene and native export downloads a project file', async ({ page }) => {
+  await page.addInitScript(() => localStorage.removeItem('riw3d-scene'))
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Create' }).click()
+  await page.getByRole('button', { name: /Cube/ }).click()
+  await expect(page.getByText('2 OBJECTS')).toBeVisible()
+
+  const saved = await dispatchMcpCommand(page, 'project.save') as { success: boolean; objectCount: number }
+  expect(saved.success).toBe(true)
+  expect(saved.objectCount).toBe(2)
+  const storedCount = await page.evaluate(() => {
+    const stored = JSON.parse(localStorage.getItem('riw3d-scene') || '[]')
+    return Array.isArray(stored) ? stored.length : -1
+  })
+  expect(storedCount).toBe(2)
+
+  const downloadPromise = page.waitForEvent('download')
+  const exported = await dispatchMcpCommand(page, 'project.export') as { success: boolean; filename: string; objectCount: number }
+  const download = await downloadPromise
+  expect(exported.success).toBe(true)
+  expect(exported.objectCount).toBe(2)
+  expect(download.suggestedFilename()).toBe(exported.filename)
+  expect(download.suggestedFilename()).toMatch(/\.riw3d\.json$/)
+})
+
+test('MCP history commands undo and redo real editor scene changes', async ({ page }) => {
+  await page.addInitScript(() => localStorage.removeItem('riw3d-scene'))
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Create' }).click()
+  await page.getByRole('button', { name: /Cube/ }).click()
+  await expect(page.getByText('2 OBJECTS')).toBeVisible()
+
+  const undone = await dispatchMcpCommand(page, 'history.undo') as { success: boolean; direction: string }
+  expect(undone.success).toBe(true)
+  expect(undone.direction).toBe('undo')
+  await expect(page.getByText('1 OBJECTS')).toBeVisible()
+
+  const redone = await dispatchMcpCommand(page, 'history.redo') as { success: boolean; direction: string }
+  expect(redone.success).toBe(true)
+  expect(redone.direction).toBe('redo')
+  await expect(page.getByText('2 OBJECTS')).toBeVisible()
 })
 
 test('PWA manifest, service worker and offline app shell are available', async ({ page }) => {
@@ -297,15 +408,15 @@ test('scene analysis reports object visibility and estimated mesh complexity', a
   await page.locator('.fps-counter').tap()
   const panel = page.locator('.performance-panel')
   await expect(panel.getByText('SCENE ANALYSIS')).toBeVisible()
-  await expect(panel.getByText('Objects', { exact: true })).toBeVisible()
-  await expect(panel.getByText('Visible', { exact: true })).toBeVisible()
-  await expect(panel.getByText('Hidden', { exact: true })).toBeVisible()
-  await expect(panel.getByText('Est. triangles', { exact: true })).toBeVisible()
+  await expect(panel.locator('span').filter({ hasText: /^Objects/ }).first()).toBeVisible()
+  await expect(panel.locator('span').filter({ hasText: /^Visible/ }).first()).toBeVisible()
+  await expect(panel.locator('span').filter({ hasText: /^Hidden/ }).first()).toBeVisible()
+  await expect(panel.locator('span').filter({ hasText: /^Est\. triangles/ }).first()).toBeVisible()
   await expect(panel.getByText('SCENE LOOKS LIGHT')).toBeVisible()
   await page.getByRole('button', { name: 'Create' }).tap()
   await page.getByRole('button', { name: /Sphere/ }).click()
-  await expect(panel.getByText('Objects', { exact: true }).locator('..').getByText('2')).toBeVisible()
-  await expect(panel.getByText('Est. triangles', { exact: true }).locator('..').getByText('1548')).toBeVisible()
+  await expect(panel.locator('span').filter({ hasText: /^Objects/ }).getByText('2')).toBeVisible()
+  await expect(panel.locator('span').filter({ hasText: /^Est\. triangles/ }).getByText('1,548')).toBeVisible()
 })
 
 
@@ -319,8 +430,8 @@ test('hidden objects are removed from the viewport render tree', async ({ page }
   await page.locator('.fps-counter').tap()
   const diagnostics = page.locator('.performance-panel')
   await expect(diagnostics.getByText('SCENE ANALYSIS')).toBeVisible()
-  await expect(diagnostics.getByText('Visible', { exact: true }).locator('..').getByText('0')).toBeVisible()
-  await expect(diagnostics.getByText('Hidden', { exact: true }).locator('..').getByText('1')).toBeVisible()
+  await expect(diagnostics.locator('span').filter({ hasText: /^Visible/ }).getByText('0')).toBeVisible()
+  await expect(diagnostics.locator('span').filter({ hasText: /^Hidden/ }).getByText('1')).toBeVisible()
 })
 
 
@@ -355,11 +466,11 @@ test('shows a non-destructive optimization plan for a selected heavy object', as
   await expect(preview.getByRole('button', { name: '75% less' })).toHaveAttribute('aria-pressed', 'true')
   await expect(preview.getByText('Target budget').locator('..')).toContainText('384')
   await expect(preview.getByRole('button', { name: 'Optimize geometry' })).toBeVisible()
-  await expect(preview.getByText(/Removes only redundant collinear corners/)).toBeVisible()
+  await expect(preview.getByText(/Merges compatible coplanar triangles and removes redundant collinear corners/)).toBeVisible()
 })
 
 
-test('safe optimization leaves a curved sphere unchanged when no compatible planar reduction exists', async ({ page }) => {
+test('safe optimization preserves curved sphere triangle count while reducing compatible polygon faces', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Create' }).tap()
   await page.getByRole('button', { name: /Sphere/ }).click()
@@ -367,8 +478,16 @@ test('safe optimization leaves a curved sphere unchanged when no compatible plan
   const panel = page.locator('.performance-panel')
   await panel.locator('.complexity-row').first().tap()
   await panel.locator('.optimization-apply').tap()
-  await expect(page.getByText('No safe geometry reduction found')).toBeVisible()
-  await expect(panel.getByText('OPTIMIZATION PLAN · PREVIEW')).toBeVisible()
+  const report = page.locator('.optimization-report')
+  await expect(report.getByText('LAST OPTIMIZATION REPORT')).toBeVisible()
+  const faceCounts = await report.locator('span').filter({ hasText: /^Polygon faces/ }).innerText()
+  const triangleCounts = await report.locator('span').filter({ hasText: /^Triangulated triangles/ }).innerText()
+  const parseCounts = (value: string) => (value.match(/\d[\d,]*/g) ?? []).map(count => Number(count.replace(/,/g, '')))
+  const [facesBefore, facesAfter] = parseCounts(faceCounts)
+  const [trianglesBefore, trianglesAfter] = parseCounts(triangleCounts)
+  expect(facesAfter).toBeLessThan(facesBefore)
+  expect(trianglesAfter).toBe(trianglesBefore)
+  await expect(report.locator('span').filter({ hasText: /^Triangle reduction/ })).toContainText('0%')
 })
 
 
@@ -395,10 +514,10 @@ test('reports real mesh counts and elapsed time after safe geometry optimization
   await panel.locator('.optimization-apply').tap()
   const report = page.locator('.optimization-report')
   await expect(report.getByText('LAST OPTIMIZATION REPORT')).toBeVisible()
-  await expect(report.getByText('Polygon faces', { exact: true })).toBeVisible()
-  await expect(report.getByText('Triangulated triangles', { exact: true })).toBeVisible()
-  await expect(report.getByText('Triangle reduction', { exact: true })).toBeVisible()
-  await expect(report.getByText('Elapsed', { exact: true })).toBeVisible()
+  await expect(report.locator('span').filter({ hasText: /^Polygon faces/ }).first()).toBeVisible()
+  await expect(report.locator('span').filter({ hasText: /^Triangulated triangles/ }).first()).toBeVisible()
+  await expect(report.locator('span').filter({ hasText: /^Triangle reduction/ }).first()).toBeVisible()
+  await expect(report.locator('span').filter({ hasText: /^Elapsed/ }).first()).toBeVisible()
   await expect(report).toContainText(/\d+\.\d+ ms/)
 })
 

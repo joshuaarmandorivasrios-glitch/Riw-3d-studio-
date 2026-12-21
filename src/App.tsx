@@ -7,6 +7,7 @@ import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { bevelFaces, createBoxMesh, extrudeFaces, faceIdForTriangle, insetFaces, loopCutEdge, moveVertices, rebuildEdges, splitEdges, setFaceUVs, simplifyCollinearVertices, mergeCoplanarTriangles, triangulateMesh, validateMeshData, type MeshData, type MeshFace, type Vec2 } from './geometry/mesh'
 import { toggleIndexSelection } from './editor/selection'
+import { useRiwMcpBridge } from './ai/mcp-bridge'
 import { evaluateMeshModifiers, evaluateModifierOffsets, moveModifierInStack, type ObjectModifier } from './geometry/modifiers'
 
 type Item = { id: string; name: string; kind: string; position: [number,number,number]; rotation: [number,number,number]; scale: [number,number,number]; color: string; visible: boolean; imageData?: string; meshData?: MeshData; roughness?: number; metalness?: number; referenceView?: ReferenceView; collection?: string; modifiers?: ObjectModifier[] }
@@ -226,6 +227,7 @@ export default function App() {
   const referenceInput=useRef<HTMLInputElement>(null)
   const modelInput=useRef<HTMLInputElement>(null)
   const active=items.find(x=>x.id===selected)
+  const mcpConnected=useRiwMcpBridge({items,selected,performance})
   const collectionNames=[...new Set(items.map(item=>item.collection||'Scene'))]
   const materialControls=<div className="material-controls"><label><span>Roughness</span><b>{Math.round((active?.roughness??.62)*100)}%</b><input type="range" min="0" max="1" step="0.01" value={active?.roughness??.62} disabled={!active||active.kind==='reference'} onChange={e=>update('roughness',Number(e.target.value))}/></label><label><span>Metalness</span><b>{Math.round((active?.metalness??.12)*100)}%</b><input type="range" min="0" max="1" step="0.01" value={active?.metalness??.12} disabled={!active||active.kind==='reference'} onChange={e=>update('metalness',Number(e.target.value))}/></label><div className="material-presets"><button onClick={()=>{applyScene(items.map(x=>x.id===active?.id?{...x,roughness:.9,metalness:0}:x))}} disabled={!active||active.kind==='reference'}>Matte</button><button onClick={()=>{applyScene(items.map(x=>x.id===active?.id?{...x,roughness:.28,metalness:.82}:x))}} disabled={!active||active.kind==='reference'}>Metal</button><button onClick={()=>{applyScene(items.map(x=>x.id===active?.id?{...x,roughness:.72,metalness:0}:x))}} disabled={!active||active.kind==='reference'}>Plastic</button><button onClick={()=>{applyScene(items.map(x=>x.id===active?.id?{...x,roughness:.95,metalness:0}:x))}} disabled={!active||active.kind==='reference'}>Rubber</button></div></div>
   useEffect(()=>{setMeshEdit(false);setSelectedFaces([]);setSelectedVertices([]);setSelectedEdges([]);setMeshSelection('face')},[selected])
@@ -272,7 +274,7 @@ export default function App() {
   }
   const undo=()=>{if(historyIndex<=0)return;const next=history[historyIndex-1];setItems(next);setHistoryIndex(i=>i-1);setOptimizationReport(null);notify('Cambio deshecho')}
   const redo=()=>{if(historyIndex>=history.length-1)return;const next=history[historyIndex+1];setItems(next);setHistoryIndex(i=>i+1);setOptimizationReport(null);notify('Cambio restaurado')}
-  const notify=(s:string)=>{setToast(s);window.setTimeout(()=>setToast(''),2200)}
+  const notify=(s:string)=>{setToast(s);window.setTimeout(()=>setToast(''),4500)}
   useEffect(()=>{localStorage.setItem('riw3d-scene',JSON.stringify(items));setSaved(true)},[items])
   const addObject=(kind:string)=>{const name=kind[0].toUpperCase()+kind.slice(1);const item:Item={id:uid(),name,kind,position:[items.length%3-1,.55,Math.floor(items.length/3)],rotation:[0,0,0],scale:[1,1,1],color:'#a8b6aa',visible:true,collection:'Scene'};applyScene([...items,item]);setSelected(item.id);setShowCreate(false);setMobileTab('settings');notify(name+' añadido')}
   const addReference=(file?:File)=>{
@@ -358,6 +360,152 @@ export default function App() {
   const updateAxis=(key:'position'|'rotation'|'scale',axis:number,value:number)=>{if(!active)return;const next=[...active[key]] as [number,number,number];next[axis]=value;update(key,next)}
   const save=()=>{localStorage.setItem('riw3d-scene',JSON.stringify(items));setSaved(true);notify('Proyecto guardado en este dispositivo')}
   const remove=()=>{if(!active)return;applyScene(items.filter(x=>x.id!==active.id));setSelected(null);notify('Objeto eliminado')}
+  useEffect(()=>{
+    type McpCommandDetail={id:string;method?:string;params?:Record<string,unknown>;respond:(result:unknown,error?:string)=>void}
+    const handleMcpCommand=async(event:Event)=>{
+      const detail=(event as CustomEvent<McpCommandDetail>).detail
+      if(!detail||typeof detail.respond!=='function')return
+      const params=detail.params??{}
+      const findObject=(id:unknown)=>typeof id==='string'?items.find(item=>item.id===id):undefined
+      const validVector=(value:unknown):value is [number,number,number]=>Array.isArray(value)&&value.length===3&&value.every(part=>typeof part==='number'&&Number.isFinite(part)&&Math.abs(part)<=100000)
+      try{
+        if(detail.method==='scene.create'){
+          const kind=params.kind
+          if(!['box','sphere','cylinder','cone','torus','plane'].includes(String(kind)))throw new Error('Unsupported primitive kind')
+          const name=String(kind).charAt(0).toUpperCase()+String(kind).slice(1)
+          const item:Item={id:uid(),name,kind:String(kind),position:[items.length%3-1,.55,Math.floor(items.length/3)],rotation:[0,0,0],scale:[1,1,1],color:'#a8b6aa',visible:true,collection:'Scene'}
+          applyScene([...items,item]);setSelected(item.id);setShowCreate(false);setMobileTab('settings');notify(name+' creado por MCP');detail.respond({success:true,object:item});return
+        }
+        if(detail.method==='project.save'){
+        const serialized=JSON.stringify(items)
+        localStorage.setItem('riw3d-scene',serialized)
+        setSaved(true)
+        notify('Proyecto guardado por MCP')
+        detail.respond({success:true,storage:'localStorage',projectName,objectCount:items.length,characters:serialized.length})
+        return
+      }
+      if(detail.method==='project.export'){
+        detail.respond(exportProject())
+        return
+      }
+      if(detail.method==='project.exportGLB'){
+        const result=await exportGLB()
+        if(!result.success)throw new Error(result.error||'GLB export failed')
+        detail.respond(result)
+        return
+      }
+      if(detail.method==='history.undo'){
+        if(historyIndex<=0)throw new Error('Nothing to undo')
+        const next=history[historyIndex-1]
+        setItems(next);setHistoryIndex(index=>index-1);setOptimizationReport(null)
+        notify('Cambio deshecho por MCP')
+        detail.respond({success:true,direction:'undo',historyIndex:historyIndex-1,canUndo:historyIndex-1>0,canRedo:true})
+        return
+      }
+      if(detail.method==='history.redo'){
+        if(historyIndex>=history.length-1)throw new Error('Nothing to redo')
+        const next=history[historyIndex+1]
+        setItems(next);setHistoryIndex(index=>index+1);setOptimizationReport(null)
+        notify('Cambio restaurado por MCP')
+        detail.respond({success:true,direction:'redo',historyIndex:historyIndex+1,canUndo:true,canRedo:historyIndex+1<history.length-1})
+        return
+      }
+      const object=findObject(params.objectId)
+        if(!object)throw new Error('Object not found')
+        if(detail.method==='scene.rename'){
+          if(typeof params.name!=='string'||!params.name.trim()||params.name.trim().length>48)throw new Error('Name must contain 1–48 characters')
+          const name=params.name.trim()
+          applyScene(items.map(item=>item.id===object.id?{...item,name}:item));notify('Objeto renombrado por MCP');detail.respond({success:true,objectId:object.id,name});return
+        }
+        if(detail.method==='scene.transform'){
+          const patch:Partial<Pick<Item,'position'|'rotation'|'scale'>>={}
+          for(const key of ['position','rotation','scale'] as const){
+            if(params[key]!==undefined){if(!validVector(params[key]))throw new Error('Invalid '+key+' vector');patch[key]=params[key]}
+          }
+          if(!Object.keys(patch).length)throw new Error('No transform values supplied')
+          applyScene(items.map(item=>item.id===object.id?{...item,...patch}:item));notify('Transformación aplicada por MCP');detail.respond({success:true,objectId:object.id,...patch});return
+        }
+        if(detail.method==='scene.visibility'){
+          if(typeof params.visible!=='boolean')throw new Error('visible must be boolean')
+          applyScene(items.map(item=>item.id===object.id?{...item,visible:params.visible as boolean}:item));detail.respond({success:true,objectId:object.id,visible:params.visible});return
+        }
+        if(detail.method==='scene.duplicate'){
+          const copy:Item={...object,id:uid(),name:object.name+' copy',position:[object.position[0]+1,object.position[1],object.position[2]+1],rotation:[...object.rotation],scale:[...object.scale],meshData:object.meshData?structuredClone(object.meshData):undefined,modifiers:object.modifiers?structuredClone(object.modifiers):undefined}
+          applyScene([...items,copy]);setSelected(copy.id);notify('Objeto duplicado por MCP');detail.respond({success:true,object:copy});return
+        }
+        if(detail.method==='scene.delete'){
+          if(params.confirm!==true)throw new Error('Deletion requires confirm=true')
+          applyScene(items.filter(item=>item.id!==object.id));if(selected===object.id)setSelected(null);notify('Objeto eliminado por MCP');detail.respond({success:true,deletedObjectId:object.id});return
+        }
+        if(detail.method==='material.set'){
+          const patch:Partial<Pick<Item,'color'|'roughness'|'metalness'>>={}
+          if(params.color!==undefined){
+            if(typeof params.color!=='string'||!/^#[0-9a-fA-F]{6}$/.test(params.color))throw new Error('Material color must be a six-digit hex color')
+            patch.color=params.color
+          }
+          for(const key of ['roughness','metalness'] as const){
+            if(params[key]!==undefined){
+              if(typeof params[key]!=='number'||!Number.isFinite(params[key])||params[key]<0||params[key]>1)throw new Error(key+' must be between 0 and 1')
+              patch[key]=params[key]
+            }
+          }
+          if(!Object.keys(patch).length)throw new Error('No material properties supplied')
+          applyScene(items.map(item=>item.id===object.id?{...item,...patch}:item))
+          setSelected(object.id);setMobileTab('settings');notify('Material actualizado por MCP')
+          detail.respond({success:true,objectId:object.id,...patch});return
+        }
+        if(detail.method?.startsWith('mesh.')){
+          if(object.kind==='reference')throw new Error('Reference images cannot be edited as meshes')
+          const mesh=object.meshData??createEditableMesh(object)
+          const indexList=(value:unknown,label:string,max:number):number[]=>{
+            if(!Array.isArray(value)||value.length<1||value.length>10000||value.some(index=>!Number.isInteger(index)||index<0||index>=max))throw new Error('Invalid '+label+' selection')
+            if(new Set(value).size!==value.length)throw new Error('Duplicate '+label+' indices are not allowed')
+            return value as number[]
+          }
+          let meshData:MeshData
+          if(detail.method==='mesh.extrudeFaces'){
+            const faceIndices=indexList(params.faceIndices,'face',mesh.faces.length)
+            if(typeof params.distance!=='number'||!Number.isFinite(params.distance)||Math.abs(params.distance)>100)throw new Error('Invalid extrusion distance')
+            meshData=extrudeFaces(mesh,faceIndices,params.distance)
+          }else if(detail.method==='mesh.insetFaces'){
+            const faceIndices=indexList(params.faceIndices,'face',mesh.faces.length)
+            if(typeof params.amount!=='number'||!Number.isFinite(params.amount)||params.amount<=0||params.amount>10)throw new Error('Invalid inset amount')
+            meshData=insetFaces(mesh,faceIndices,params.amount)
+          }else if(detail.method==='mesh.bevelFaces'){
+            const faceIndices=indexList(params.faceIndices,'face',mesh.faces.length)
+            if(typeof params.width!=='number'||!Number.isFinite(params.width)||params.width<=0||params.width>.489||typeof params.depth!=='number'||!Number.isFinite(params.depth)||Math.abs(params.depth)>1000)throw new Error('Invalid bevel parameters')
+            meshData=bevelFaces(mesh,faceIndices,params.width,params.depth)
+          }else if(detail.method==='mesh.moveVertices'){
+            const vertexIndices=indexList(params.vertexIndices,'vertex',mesh.vertices.length)
+            if(!validVector(params.delta))throw new Error('Invalid vertex movement delta')
+            meshData=moveVertices(mesh,vertexIndices,params.delta)
+          }else if(detail.method==='mesh.splitEdges'){
+            const edgeIndices=indexList(params.edgeIndices,'edge',mesh.edges.length)
+            meshData=splitEdges(mesh,edgeIndices)
+          }else if(detail.method==='mesh.loopCut'){
+            if(!Number.isInteger(params.edgeIndex)||Number(params.edgeIndex)<0||Number(params.edgeIndex)>=mesh.edges.length)throw new Error('Edge index is out of range')
+            const factor=params.factor===undefined?.5:params.factor
+            if(typeof factor!=='number'||!Number.isFinite(factor)||factor<=.001||factor>=.999)throw new Error('Loop cut factor must be between 0.001 and 0.999')
+            meshData=loopCutEdge(mesh,Number(params.edgeIndex),factor)
+          }else if(detail.method==='mesh.setFaceUVs'){
+            if(!Number.isInteger(params.faceIndex)||Number(params.faceIndex)<0||Number(params.faceIndex)>=mesh.faces.length)throw new Error('Face index is out of range')
+            if(!Array.isArray(params.uvs)||params.uvs.length!==mesh.faces[Number(params.faceIndex)].vertices.length||params.uvs.some((uv:unknown)=>!Array.isArray(uv)||uv.length!==2||uv.some((value:unknown)=>typeof value!=='number'||!Number.isFinite(value)||Math.abs(value)>10000)))throw new Error('UV coordinates must be finite bounded pairs matching the face corners')
+            meshData=setFaceUVs(mesh,Number(params.faceIndex),params.uvs as Vec2[])
+          }else throw new Error('Unsupported mesh command')
+          const validation=validateMeshData(meshData)
+          if(!validation.valid)throw new Error('Mesh operation rejected: '+validation.errors.slice(0,3).join('; '))
+          applyScene(items.map(item=>item.id===object.id?{...item,meshData,modifiers:(item.modifiers??[]).filter(modifier=>modifier.type!=='bevel')}:item))
+          setSelected(object.id);setMeshEdit(true);setMobileTab('settings')
+          notify('Operación de malla aplicada por MCP')
+          detail.respond({success:true,objectId:object.id,operation:detail.method,vertices:meshData.vertices.length,edges:meshData.edges.length,faces:meshData.faces.length})
+          return
+        }
+        throw new Error('Unsupported MCP command')
+      }catch(error){detail.respond(null,error instanceof Error?error.message:'MCP command failed')}
+    }
+    window.addEventListener('riw3d:mcp-command',handleMcpCommand)
+    return ()=>window.removeEventListener('riw3d:mcp-command',handleMcpCommand)
+  },[items,selected,historyIndex,history,projectName])
   const addArrayModifier=()=>{if(!active||active.kind==='reference')return;const modifiers=active.modifiers??[];if(modifiers.some(modifier=>modifier.type==='array')){notify('Este objeto ya tiene un Array modifier');return}update('modifiers',[...modifiers,{id:uid(),type:'array',enabled:true,count:3,axis:'x',offset:1.5}])}
   const addMirrorModifier=()=>{if(!active||active.kind==='reference')return;const modifiers=active.modifiers??[];if(modifiers.some(modifier=>modifier.type==='mirror')){notify('Este objeto ya tiene un Mirror modifier');return}try{const meshData=createEditableMesh(active);applyScene(items.map(item=>item.id===active.id?{...item,meshData,modifiers:[...modifiers,{id:uid(),type:'mirror',enabled:true,axis:'x',merge:true,mergeDistance:.001}]}:item));notify('Mirror modifier añadido')}catch(error){notify(error instanceof Error?error.message:'No se pudo añadir Mirror')}}
   const addBevelModifier=()=>{if(!active?.meshData||selectedFaces.length===0){notify('Selecciona una o más caras para añadir Bevel');return}const modifiers=active.modifiers??[];if(modifiers.some(modifier=>modifier.type==='bevel')){notify('Este objeto ya tiene un Bevel modifier');return}try{bevelFaces(active.meshData,selectedFaces,.15,.08);update('modifiers',[...modifiers,{id:uid(),type:'bevel',enabled:true,faces:[...selectedFaces],width:.15,depth:.08}])}catch(error){notify(error instanceof Error?error.message:'No se pudo añadir Bevel')}}
@@ -368,7 +516,7 @@ export default function App() {
   const moveSelectedToCollection=()=>{const name=newCollectionName.trim().slice(0,48);if(!active){notify('Selecciona un objeto primero');return}if(!name){notify('Escribe un nombre de colección');return}applyScene(items.map(item=>item.id===active.id?{...item,collection:name}:item));setNewCollectionName('');notify('Movido a '+name)}
   const duplicate=()=>{if(!active)return;const copy:Item={...active,id:uid(),name:active.name+' copy',position:[active.position[0]+1,active.position[1],active.position[2]+1],rotation:[...active.rotation],scale:[...active.scale]};applyScene([...items,copy]);setSelected(copy.id);notify('Objeto duplicado')}
   const rename=(name:string)=>{if(!active||!name.trim())return;applyScene(items.map(x=>x.id===active.id?{...x,name:name.trim().slice(0,48)}:x));setRenaming(false)}
-  const exportProject=()=>{const data={format:'riw3d-project',version:1,name:projectName,createdAt:new Date().toISOString(),objects:items};const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=(projectName.toLowerCase().replace(/[^a-z0-9]+/g,'-')||'riw-project')+'.riw3d.json';a.click();URL.revokeObjectURL(url);notify('Proyecto descargado')}
+  const exportProject=()=>{const data={format:'riw3d-project',version:1,name:projectName,createdAt:new Date().toISOString(),objects:items};const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const filename=(projectName.toLowerCase().replace(/[^a-z0-9]+/g,'-')||'riw-project')+'.riw3d.json';const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url);notify('Proyecto descargado');return {success:true,format:'riw3d-project',filename,objectCount:items.length}}
   const importProject=(file?:File)=>{
     if(!file)return
     if(file.size>15*1024*1024){notify('El proyecto supera el límite de 15 MB');return}
@@ -447,10 +595,11 @@ export default function App() {
       a.click()
       URL.revokeObjectURL(url)
       notify('Modelo GLB exportado')
-    }catch{notify('No se pudo exportar el modelo')}
+      return {success:true,format:'model/gltf-binary',filename:'riw-model.glb',objectCount:items.length}
+    }catch(error){const message=error instanceof Error?error.message:'No se pudo exportar el modelo';notify(message);return {success:false,error:message}}
   }
   return <main className="app-shell">
-    <header className="topbar"><div className="brand"><div className="brand-mark">R</div><div><b>RIW <span>3D</span></b><small>STUDIO / PREVIEW</small></div></div><div className="project-name"><span className="status-dot"/>{renaming?<input className="project-name-input" value={projectName} autoFocus onChange={e=>setProjectName(e.target.value)} onBlur={()=>setRenaming(false)} onKeyDown={e=>{if(e.key==='Enter')setRenaming(false)}}/>:<button className="project-title-button" onClick={()=>setRenaming(true)}>{projectName}<Pencil size={12}/></button>}<ChevronDown size={14}/></div><div className="top-actions"><button className="icon-btn history-btn" onClick={undo} disabled={historyIndex===0} aria-label="Deshacer"><Undo2 size={17}/></button><button className="icon-btn history-btn" onClick={redo} disabled={historyIndex>=history.length-1} aria-label="Rehacer"><Redo2 size={17}/></button><button className="icon-btn" onClick={()=>fileInput.current?.click()} aria-label="Abrir proyecto"><FolderOpen size={17}/></button><button className="icon-btn" onClick={save} aria-label="Guardar"><Save size={17}/></button><button className="icon-btn" onClick={exportGLB} aria-label="Exportar GLB"><Download size={17}/></button><button className="profile">J</button></div><input ref={fileInput} type="file" accept=".json,.riw3d.json,application/json" hidden onChange={e=>{importProject(e.target.files?.[0]);e.currentTarget.value=''}}/><input ref={referenceInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={e=>{addReference(e.target.files?.[0]);e.currentTarget.value=''}}/><input ref={modelInput} type="file" accept=".glb,model/gltf-binary" hidden onChange={e=>{void importGLB(e.target.files?.[0]);e.currentTarget.value=''}}/></header>
+    <header className="topbar"><div className="brand"><div className="brand-mark">R</div><div><b>RIW <span>3D</span></b><small>STUDIO / PREVIEW</small></div></div><div className="project-name"><span className="status-dot"/>{renaming?<input className="project-name-input" value={projectName} autoFocus onChange={e=>setProjectName(e.target.value)} onBlur={()=>setRenaming(false)} onKeyDown={e=>{if(e.key==='Enter')setRenaming(false)}}/>:<button className="project-title-button" onClick={()=>setRenaming(true)}>{projectName}<Pencil size={12}/></button>}<ChevronDown size={14}/></div><span className={'mcp-link '+(mcpConnected?'connected':'')} title="Local MCP bridge"><i/>{mcpConnected?'AI LINKED':'AI OFFLINE'}</span><div className="top-actions"><button className="icon-btn history-btn" onClick={undo} disabled={historyIndex===0} aria-label="Deshacer"><Undo2 size={17}/></button><button className="icon-btn history-btn" onClick={redo} disabled={historyIndex>=history.length-1} aria-label="Rehacer"><Redo2 size={17}/></button><button className="icon-btn" onClick={()=>fileInput.current?.click()} aria-label="Abrir proyecto"><FolderOpen size={17}/></button><button className="icon-btn" onClick={save} aria-label="Guardar"><Save size={17}/></button><button className="icon-btn" onClick={exportGLB} aria-label="Exportar GLB"><Download size={17}/></button><button className="profile">J</button></div><input ref={fileInput} type="file" accept=".json,.riw3d.json,application/json" hidden onChange={e=>{importProject(e.target.files?.[0]);e.currentTarget.value=''}}/><input ref={referenceInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={e=>{addReference(e.target.files?.[0]);e.currentTarget.value=''}}/><input ref={modelInput} type="file" accept=".glb,model/gltf-binary" hidden onChange={e=>{void importGLB(e.target.files?.[0]);e.currentTarget.value=''}}/></header>
     <section className="workspace">
       <aside className="desktop-rail"><button className={tool==='select'?'active':''} onClick={()=>setTool('select')}><MousePointer2/></button><button className={tool==='translate'?'active':''} onClick={()=>setTool('translate')}><Move3D/></button><button className={tool==='rotate'?'active':''} onClick={()=>setTool('rotate')}><Rotate3D/></button><button className={tool==='scale'?'active':''} onClick={()=>setTool('scale')}><Maximize2/></button><div className="rail-spacer"/><button onClick={()=>setPanel('scene')}><Layers3/></button><button onClick={()=>setPanel('properties')}><SlidersHorizontal/></button></aside>
       <section className="viewport-wrap"><div className="viewport-head"><div><span className="eyebrow">3D VIEWPORT</span><strong>Scene editor</strong></div><div className="viewport-tools"><div className="view-presets"><button className={cameraView==='perspective'?'active':''} onClick={()=>setCameraView('perspective')}>Persp</button><button className={cameraView==='front'?'active':''} onClick={()=>setCameraView('front')}>Front</button><button className={cameraView==='side'?'active':''} onClick={()=>setCameraView('side')}>Side</button><button className={cameraView==='top'?'active':''} onClick={()=>setCameraView('top')}>Top</button></div><button className="mini-btn focus-view-btn" onClick={()=>{if(active)setCameraTarget([...active.position])}} disabled={!active} aria-label="Focus selected">Focus</button><span className="live-pill"><i/> LIVE</span><button className="mini-btn" onClick={undo} disabled={historyIndex===0} aria-label="Undo"><Undo2 size={15}/></button><button className="mini-btn" onClick={redo} disabled={historyIndex>=history.length-1} aria-label="Redo"><Redo2 size={15}/></button></div></div><div className="viewport"><Scene items={items} selected={selected} setSelected={id=>{setSelected(id);setSelectedFaces([])}} tool={tool} onTransformEnd={commitTransform} meshEdit={meshEdit} selectedFaces={selectedFaces} setSelectedFace={(face,additive)=>setSelectedFaces(current=>face===null?[]:additive?(current.includes(face)?current.filter(value=>value!==face):[...current,face]):[face])} meshSelection={meshSelection} selectedVertices={selectedVertices} selectedEdges={selectedEdges} setSelectedVertex={(vertex,additive)=>setSelectedVertices(current=>toggleIndexSelection(current,vertex,additive))} setSelectedEdge={(edge,additive)=>setSelectedEdges(current=>toggleIndexSelection(current,edge,additive))} cameraView={cameraView} cameraTarget={cameraTarget} onFpsUpdate={setPerformance} quality={viewportQuality}/><button className="fps-counter" type="button" aria-label={'Viewport performance '+performance.fps+' FPS'} aria-expanded={showPerformance} onClick={()=>setShowPerformance(value=>!value)}><span className="fps-dot"/>FPS <b>{performance.fps||'—'}</b><span className="fps-more">{showPerformance?'−':'+'}</span></button>{showPerformance&&<div className="performance-panel" aria-label="Performance diagnostics"><b>RENDER DIAGNOSTICS</b><span>Draw calls <strong>{performance.calls}</strong></span><span>Triangles <strong>{performance.triangles.toLocaleString()}</strong></span><span>Geometries <strong>{performance.geometries}</strong></span><span>Textures <strong>{performance.textures}</strong></span><small>Live renderer counters · not VRAM usage</small><b className="quality-heading">VIEWPORT QUALITY</b><div className="quality-options" role="group" aria-label="Viewport quality">{([{id:'performance',label:'FPS'},{id:'balanced',label:'Balanced'},{id:'quality',label:'Quality'}] as const).map(option=><button key={option.id} type="button" aria-pressed={viewportQuality===option.id} className={viewportQuality===option.id?'active':''} onClick={()=>setViewportQuality(option.id)}>{option.label}</button>)}</div><small>{viewportQuality==='performance'?'Lower pixel density · shadows off':viewportQuality==='quality'?'Higher pixel density · shadows on':'Balanced pixel density · shadows on'}</small><b className="quality-heading">SCENE ANALYSIS</b><span>Objects <strong>{sceneAnalysis.objects}</strong></span><span>Visible <strong>{sceneAnalysis.visible}</strong></span><span>Hidden <strong>{sceneAnalysis.hidden}</strong></span><span>Est. triangles <strong>{sceneAnalysis.estimatedTriangles.toLocaleString()}</strong></span><small>Estimated from mesh data and primitive types; not a GPU measurement.</small><div className="scene-health" role="status"><b>{sceneAnalysis.warnings.length?'OPTIMIZATION SUGGESTIONS':'SCENE LOOKS LIGHT'}</b>{sceneAnalysis.warnings.length?sceneAnalysis.warnings.map(warning=><p key={warning}>{warning}</p>):<p>No scene complexity warnings detected.</p>}</div><b className="quality-heading">HEAVIEST VISIBLE OBJECTS</b>{heaviestObjects.length?<div className="complexity-list">{heaviestObjects.map((object,index)=><button type="button" className={'complexity-row '+(optimizationPlan?.id===object.id?'selected':'')} key={object.id} onClick={()=>{setSelected(object.id);setOptimizationReport(null);setOptimizationPlan({id:object.id,reduction:50})}}><span className="complexity-rank">{index+1}</span><span className="complexity-name"><strong>{object.name}</strong><small>{object.modifiers} active modifiers · {object.kind}</small></span><strong className="complexity-triangles">{object.triangles.toLocaleString()} tris</strong></button>)}</div>:<small>No visible objects to analyze.</small>}<small>Ranking is an estimate from editable mesh data and supported primitive types; it does not measure GPU time or memory.</small>{optimizationPlan&&items.find(item=>item.id===optimizationPlan.id)&&(()=>{const target=items.find(item=>item.id===optimizationPlan.id)!;const original=estimateItemTriangles(target);const proposed=Math.ceil(original*(1-optimizationPlan.reduction/100));return <div className="optimization-preview"><b>OPTIMIZATION PLAN · PREVIEW</b><strong className="optimization-object-name">{target.name}</strong><div className="optimization-ratios">{([25,50,75] as const).map(value=><button type="button" key={value} className={optimizationPlan.reduction===value?'active':''} aria-pressed={optimizationPlan.reduction===value} onClick={()=>setOptimizationPlan({id:target.id,reduction:value})}>{value}% less</button>)}</div><div className="optimization-metrics"><span>Original estimate<strong>{original.toLocaleString()}</strong></span><span>Target budget<strong>{proposed.toLocaleString()}</strong></span><span>Potential reduction<strong>{(original-proposed).toLocaleString()}</strong></span></div><button type="button" className="optimization-apply" onClick={()=>applySafeOptimization(target.id)}>Optimize geometry</button><small>Merges compatible coplanar triangles and removes redundant collinear corners. UV seams, material boundaries and curved surfaces are protected. This applies the evaluated base mesh and clears modifiers on this object; Undo restores the full previous state.</small></div>})()}</div>}{optimizationReport&&<div className="optimization-report" role="status"><b>LAST OPTIMIZATION REPORT</b><strong>{optimizationReport.name}</strong><div><span>Vertices<strong>{optimizationReport.verticesBefore.toLocaleString()} → {optimizationReport.verticesAfter.toLocaleString()}</strong></span><span>Polygon faces<strong>{optimizationReport.facesBefore.toLocaleString()} → {optimizationReport.facesAfter.toLocaleString()}</strong></span><span>Triangulated triangles<strong>{optimizationReport.trianglesBefore.toLocaleString()} → {optimizationReport.trianglesAfter.toLocaleString()}</strong></span><span>Triangle reduction<strong>{optimizationReport.reductionPercent}%</strong></span><span>Elapsed<strong>{optimizationReport.elapsedMs.toFixed(2)} ms</strong></span></div><small>Counts are computed from mesh topology. Elapsed time covers the local optimization operation, not GPU rendering.</small></div>}<div className="view-cube"><span>TOP</span><b>Y</b><small>X&nbsp; Z</small></div><div className="viewport-hint"><MousePointer2 size={13}/> Arrastra para orbitar · Pellizca para zoom</div><div className="viewport-count">{items.length} OBJECTS</div></div><div className="viewport-footer"><span><i className="green-dot"/> {saved?'Saved':'Unsaved changes'}</span><span>Perspective&nbsp; · &nbsp;1.0x</span></div></section>
@@ -461,6 +610,6 @@ export default function App() {
     <footer className="bottom-bar"><button onClick={()=>setMobileTab('scene')} className={mobileTab==='scene'?'current':''}><Layers3/><span>Scene</span></button><button onClick={()=>{setShowCreate(true);setMobileTab('create')}} className="add-main"><Plus/><span>Create</span></button><button onClick={()=>setMobileTab('settings')} className={mobileTab==='settings'?'current':''}><SlidersHorizontal/><span>Tools</span></button><button onClick={exportProject}><FileJson/><span>Project</span></button></footer>
     {mobileTab!=='create'&&<div className="mobile-panel"><div className="mobile-panel-head"><b>{mobileTab==='scene'?'Scene hierarchy':'Object properties'}</b><div className="mobile-panel-actions">{mobileTab==='scene'&&<><button className="mini-btn" onClick={()=>fileInput.current?.click()} aria-label="Open project"><FolderOpen size={15}/></button><button className="mini-btn" onClick={exportProject} aria-label="Save project"><FileJson size={15}/></button></>}{mobileTab==='settings'&&<button className="mini-btn" onClick={exportGLB} aria-label="Exportar GLB"><Download size={15}/></button>}<button className="icon-btn" onClick={()=>setMobileTab('create')}><X size={17}/></button></div></div>{mobileTab==='scene'?<div className="mobile-scene-list"><div className="collection-create"><input aria-label="New collection name" value={newCollectionName} onChange={e=>setNewCollectionName(e.target.value)} placeholder="New collection name" maxLength={48}/><button disabled={!active||!newCollectionName.trim()} onClick={moveSelectedToCollection}>Move selected</button></div>{collectionNames.map(collection=><div className="collection-group" key={collection}><div className="collection-header"><FolderOpen size={13}/><b>{collection}</b><span>{items.filter(item=>(item.collection||'Scene')===collection).length}</span></div>{items.filter(item=>(item.collection||'Scene')===collection).map(it=><div className={'scene-row '+(selected===it.id?'selected':'')} key={it.id}><button onClick={()=>{setSelected(it.id);setMobileTab('settings')}}><Cuboid size={15}/>{it.name}</button><button className="visibility" onClick={()=>setItems(v=>v.map(x=>x.id===it.id?{...x,visible:!x.visible}:x))}>{it.visible?<Eye size={14}/>:<EyeOff size={14}/>}</button></div>)}</div>)}</div>:<>{mobileTools}<div className="properties"><div className="panel-title">MESH EDIT</div>{meshTools}{modifierControls}{active?<><div className="selected-object"><Cuboid size={17}/><b>{active.name}</b><span>{active.kind==='reference'?'Reference · '+(active.referenceView??'front').toUpperCase():'Mesh'}</span></div>{(['position','rotation','scale'] as const).map(key=><div className="axis-group" key={key}><label>{key.toUpperCase()}</label><div className="axis-fields">{active[key].map((v,i)=><label key={i}><span>{'XYZ'[i]}</span><input type="number" step={0.1} value={Number(v.toFixed(2))} onChange={e=>updateAxis(key,i,Number(e.target.value))}/></label>)}</div></div>)}<div className="panel-title material-title">MATERIAL</div><label className="color-field"><span>Base color</span><input type="color" value={active.color} onChange={e=>update('color',e.target.value)}/><code>{active.color.toUpperCase()}</code></label>{materialControls}<button className="delete-btn" onClick={remove}><Trash2 size={15}/> Delete object</button></>:<div className="empty-state">Select an object in the scene to edit it.</div>}</div></>}</div>}
     {showCreate&&<div className="sheet-backdrop" onClick={()=>setShowCreate(false)}><div className="create-sheet" onClick={e=>e.stopPropagation()}><div className="sheet-handle"/><div className="sheet-heading"><div><span className="eyebrow">ADD TO SCENE</span><h2>Create object</h2></div><button className="icon-btn" onClick={()=>setShowCreate(false)}><X/></button></div><div className="reference-view-picker"><span>REFERENCE VIEW</span>{(['front','side','rear','top','interior'] as const).map(view=><button key={view} className={referenceView===view?'active':''} onClick={()=>setReferenceView(view)}>{view[0].toUpperCase()+view.slice(1)}</button>)}</div><button className="reference-create-btn" onClick={()=>referenceInput.current?.click()}><ImagePlus size={17}/> Add image reference <span>PNG · JPG · WEBP · max 2 MB</span></button><button className="reference-create-btn" onClick={()=>modelInput.current?.click()}><Upload size={17}/> Import 3D model <span>GLB · max 50 MB · up to 100 meshes</span></button><div className="create-grid">{[{k:'box',n:'Cube',s:'Basic geometry'},{k:'sphere',n:'Sphere',s:'Smooth surface'},{k:'cylinder',n:'Cylinder',s:'Round primitive'},{k:'cone',n:'Cone',s:'Tapered shape'},{k:'torus',n:'Torus',s:'Ring geometry'},{k:'plane',n:'Plane',s:'Flat surface'}].map(o=><button className="create-card" key={o.k} onClick={()=>addObject(o.k)}><div className="primitive-icon"><Cuboid size={22}/></div><b>{o.n}</b><small>{o.s}</small></button>)}</div></div></div>}
-    {toast&&<div className="toast"><Check size={15}/>{toast}</div>}
+    {toast&&<div className="toast" role="status" aria-live="polite"><Check size={15}/>{toast}</div>}
   </main>
 }

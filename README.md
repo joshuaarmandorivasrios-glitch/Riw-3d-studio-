@@ -52,9 +52,39 @@ The GitHub Actions validation workflow runs typecheck, geometry tests, the produ
 
 ## Project status
 
+The master roadmap, user decisions, implementation history and pending work are tracked in [`PROJECT_LOG.md`](PROJECT_LOG.md). Read it before starting each new work session.
+
 The editor and geometry kernel are still under active development. The current editing milestone is not considered complete until CI passes and the interactive workflows, GLB export and mobile touch behavior are verified on an Android device.
 
-Still planned: connected-region multi-face operations, nested collections, subdivision modifiers, reusable material/texture workflows, automatic UV unwrap/seam editing, advanced glTF resource/animation import, MCP integration, shared project context, account/cloud sync, procedural vehicle and architecture workflows, general-purpose topology-preserving mesh decimation, and large-scene optimization.
+Still planned: connected-region multi-face operations, nested collections, subdivision modifiers, reusable material/texture workflows, automatic UV unwrap/seam editing, advanced glTF resource/animation import, shared project context, account/cloud sync, procedural vehicle and architecture workflows, general-purpose topology-preserving mesh decimation, and large-scene optimization. The MCP server and editor bridge are implemented and pass a GitHub Actions browser integration test; physical Android/Termux validation and remote ChatGPT connector setup are still pending.
+
+
+## Local MCP connection (experimental)
+
+The MCP server and browser bridge can run on the same device. The server requires a private random bearer token and binds to loopback by default.
+
+In Termux, from the project directory, start the MCP server in one session:
+
+```bash
+npm install
+export RIW_MCP_TOKEN="$(node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))")"
+npm run mcp
+```
+
+Keep that session running. In a second Termux session, start the editor's Vite server on loopback:
+
+```bash
+cd /ruta/a/Riw-3d-studio
+npx vite --host 127.0.0.1
+```
+
+Open `http://127.0.0.1:5173` in the browser on the same device. The editor should show `AI LINKED` once its local WebSocket bridge connects to `127.0.0.1:8787`.
+
+Security:
+- Keep the MCP server bound to `127.0.0.1`; do not bind it to a public interface.
+- Do not share the bearer token or paste it into public issues, logs or screenshots.
+- Do not expose `/bridge` or `/health` through a tunnel. For future remote access, expose only authenticated `/mcp` over HTTPS.
+- This setup is a local-device test, not a completed ChatGPT remote connector. The commands have not yet been verified on the user's physical Android device.
 
 ## AI account and context model
 
@@ -85,3 +115,8 @@ This repository is currently public for development and CI validation. Do not co
 - Expanded GitHub Actions validation to run on pushes and pull requests across all branches, including stacked feature branches.
 - Added an integration audit documenting the dependency chain, validation scope, metric limitations, outstanding Android checks and completion criteria.
 - A green workflow run and real-device Android checks are still required; this documentation does not claim those checks have passed.
+
+
+## ChatGPT connection (MCP)
+
+The initial read-only MCP bridge is documented in [`docs/MCP_CONNECTION.md`](docs/MCP_CONNECTION.md). It provides a local authenticated Streamable HTTP MCP server and a WebSocket link to the open editor. The first tools report connection status and inspect the active scene; remote ChatGPT connection still requires a trusted HTTPS tunnel and connector configuration. No write operations are exposed in this first milestone.

@@ -1,0 +1,324 @@
+# RIW 3D Studio — Project Log & Master Roadmap
+
+> This is the source of truth for project decisions, implementation progress, validation and pending work. Read this file and inspect the GitHub repository before starting each new work session.
+
+## Product vision
+
+Build **RIW 3D Studio**, a powerful mobile-first 3D creation suite for Android and desktop browsers, aiming for a broad Blender-like workflow over time. It must remain usable on Android/Termux, with performance budgets, touch-first controls and progressive delivery. “Similar to Blender” is the direction, not a claim of feature parity.
+
+## Product principles and user decisions
+
+- The project is RIW 3D Studio. Do not rename it or switch to another project.
+- Android phone + Termux + Brave are the primary development environment; avoid workflows that require a desktop PC.
+- The user accepts a large installation footprint (potentially several GB) if the application is properly optimized and remains smooth.
+- Prefer complete, coherent implementation slices. Split large phases into smaller parts and keep moving without repeatedly asking the user to restate the plan.
+- Inspect GitHub branches, pull requests, files and CI before continuing work. Keep changes on feature branches and PRs; never merge or change `main` without explicit permission.
+- Never claim a feature, connection or test works until there is direct evidence.
+- Keep mobile performance, memory use, touch ergonomics, data safety and undo/redo as first-class requirements.
+- ChatGPT ↔ RIW 3D Studio integration should use the project's own authenticated MCP bridge, allowing scene inspection and eventually controlled editing from ChatGPT.
+
+## Current architecture
+
+- React + TypeScript + Vite.
+- Three.js + React Three Fiber / Drei for the viewport.
+- PWA support and mobile-first interface.
+- Geometry kernel and editable mesh data in `src/geometry`.
+- Scene/editor state and history in `src`.
+- MCP server in `server/mcp-server.ts`, browser bridge in `src/ai/mcp-bridge.ts`.
+- Node.js 24 is the target runtime for development and MCP server; Android/Termux is the primary local environment.
+
+## Existing implementation (present in repository; still needs full CI/device verification)
+
+- Interactive touch-friendly 3D viewport, orbit/zoom and camera presets.
+- Primitive creation, selection, scene hierarchy, visibility, deletion, duplication and rename.
+- Transform gizmos and bounded undo/redo history.
+- Versioned project JSON import/export and GLB import/export.
+- Editable polygon topology for built-in primitives; vertex, edge and face selection.
+- Extrude, inset, bevel, edge subdivision and quad loop cuts.
+- Batch topology operations and mesh validation/safety guards.
+- PBR roughness/metalness controls and basic material presets.
+- Basic per-face UV preview and numeric UV editing.
+- Scene collections, Array/Mirror/Bevel modifiers, reference planes.
+- Geometry optimization for compatible coplanar triangles and redundant collinear corners, with before/after reports.
+- Performance diagnostics for viewport geometry and draw-call counters.
+- Initial read-only MCP bridge implementation on branch `feat/mcp-connection-foundation` (PR #15): local WebSocket editor bridge, authenticated Streamable HTTP endpoint, connection status and scene inspection tools. This is **not yet a live remote ChatGPT connection**.
+
+## Master roadmap
+
+Status key: `[x]` implemented in code (not necessarily fully validated), `[~]` in progress, `[ ]` pending.
+
+### Track A — Reliable foundation and ChatGPT connection
+
+- [~] A1. Stabilize MCP server dependencies and make CI validate the MCP server itself.
+- [ ] A2. Run the MCP server and editor together on Android/Termux; verify the local `AI LINKED` indicator.
+- [ ] A3. Configure a secure HTTPS tunnel and connect the remote MCP endpoint to ChatGPT.
+- [ ] A4. Verify the MCP handshake and read live scene data from ChatGPT.
+- [ ] A5. Add safe write tools: create primitive/object, rename, transform, set visibility, delete with confirmation, duplicate.
+- [ ] A6. Add mesh operations: extrude, inset, bevel, loop cut, vertex movement and modifier controls, each with schema validation and undo integration.
+- [ ] A7. Add save/export tools and operation receipts; implement undo/redo tools.
+- [ ] A8. Add automated MCP protocol tests, authorization tests, malformed-input tests and bridge-disconnect tests.
+
+### Track B — Modeling and geometry (Blender-like workflow)
+
+- [ ] B1. Complete object/edit mode architecture and robust selection tools.
+- [ ] B2. Connected-region selection, grow/shrink selection, loop/ring selection and selection filters.
+- [ ] B3. Robust mesh operations: merge/weld, dissolve, fill, bridge, inset/extrude variants, knife/cut and normals tools.
+- [ ] B4. Subdivision Surface modifier with Catmull–Clark evaluation and editable levels.
+- [ ] B5. Boolean modifier/operations (union, difference, intersection) with topology validation.
+- [ ] B6. General-purpose mesh decimation, remeshing and topology-preserving simplification.
+- [ ] B7. Sculpting foundation: brush framework, symmetry, masking and dynamic topology strategy.
+- [ ] B8. Retopology and snapping/alignment workflows.
+- [ ] B9. Mesh diagnostics: non-manifold edges, degenerate faces, normals, loose geometry and repair actions.
+
+### Track C — Modifiers and procedural modeling
+
+- [ ] C1. Complete modifier stack architecture, stable ordering, enable/disable, apply and undo.
+- [ ] C2. Solidify, subdivision, weighted normals, smooth, decimate and additional common modifiers.
+- [ ] C3. Curve-based modeling, bevel profiles, screw/revolve and procedural arrays.
+- [ ] C4. Geometry Nodes-inspired procedural graph system with reusable nodes, parameters and instancing.
+- [ ] C5. Non-destructive workflow consistency across viewport, save files and exports.
+
+### Track D — Materials, textures and UV
+
+- [ ] D1. Material datablocks, reusable materials, multiple material slots and per-face assignments.
+- [ ] D2. Texture image loading, packed/external assets, image previews and color-space controls.
+- [ ] D3. UV editor with islands, seams, pinning, packing, unwrap and projection modes.
+- [ ] D4. PBR maps: base color, roughness, metallic, normal, AO, opacity and emissive.
+- [ ] D5. Node-based material editor and procedural textures.
+
+### Track E — Animation, rigging and simulation
+
+- [ ] E1. Timeline, frame range, playback, keyframes and interpolation curves.
+- [ ] E2. Object transforms animation and Dope Sheet / Graph Editor foundations.
+- [ ] E3. Armatures, bones, skinning, weight painting and pose mode.
+- [ ] E4. glTF animation import/export and animation clips.
+- [ ] E5. Physics/simulation roadmap: rigid bodies, cloth and particles, staged by mobile feasibility.
+
+### Track F — Scene, lighting and rendering
+
+- [ ] F1. Nested collections/hierarchies, scene organization and reusable assets.
+- [ ] F2. Camera system, multiple cameras, focal length and depth of field.
+- [ ] F3. Lighting: point, spot, area and directional lights; shadows and environment lighting.
+- [ ] F4. World/background settings, HDR environment support and exposure/color management.
+- [ ] F5. Render/export pipeline with quality presets and mobile-safe limits.
+- [ ] F6. Scene instancing, linked duplicates and large-scene streaming.
+
+### Track G — Import/export and project interoperability
+
+- [ ] G1. Robust GLB/glTF import: hierarchy, materials, textures, cameras, lights, skins and animations.
+- [ ] G2. GLB/glTF export preserving supported scene data.
+- [ ] G3. OBJ, STL and other practical interchange formats, with clear capability boundaries.
+- [ ] G4. Native RIW project format with version migrations, asset references and recovery.
+- [ ] G5. Autosave, crash recovery, backups and project validation.
+
+### Track H — Mobile UX, performance and reliability
+
+- [ ] H1. Touch-first selection, transform, snapping, context menus and viewport navigation.
+- [ ] H2. Adaptive UI panels for narrow screens/tablets and desktop layouts.
+- [ ] H3. GPU/CPU profiling, memory budgets, texture limits, LOD and instancing.
+- [ ] H4. Background jobs/workers for expensive geometry and import/export tasks.
+- [ ] H5. Large-scene stress tests, low-memory handling and graceful degradation.
+- [ ] H6. Accessibility, localization and reliable keyboard/mouse support.
+- [ ] H7. PWA offline behavior and install/update reliability.
+
+### Track I — Testing, release and project operations
+
+- [ ] I1. CI must run typecheck, unit/geometry tests, production build and Android-sized E2E tests.
+- [ ] I2. Add dedicated MCP tests and ensure `server/mcp-server.ts` is included in typechecking.
+- [ ] I3. Maintain reproducible dependency installation and lockfile strategy.
+- [ ] I4. Test on the user's Android device before declaring mobile completion.
+- [ ] I5. Maintain changelog, project log, architecture notes and release checklist.
+
+## Current work session — 2026-12-20
+
+### MCP connection foundation
+
+- Created feature branch `feat/mcp-connection-foundation` from the Phase 2 integration-validation branch.
+- Opened draft PR #15: https://github.com/joshuaarmandorivasrios-glitch/Riw-3d-studio-/pull/15
+- Implemented an authenticated local Streamable HTTP MCP endpoint and a WebSocket bridge to the open editor.
+- Added initial read-only tools: `riw3d_connection_status` and `riw3d_scene_inspect`.
+- Added an editor indicator: `AI LINKED` / `AI OFFLINE`.
+- Added setup/security notes in `docs/MCP_CONNECTION.md`.
+- First CI run #50721043325 failed during dependency installation: `@modelcontextprotocol/node@^1.0.0` had no matching published version. No typecheck, geometry tests, build or E2E tests ran in that attempt.
+- Corrected dependencies to the published MCP SDK v2 package line, updated CI to Node 24, and included `server/mcp-server.ts` in TypeScript validation. A new CI run must verify these corrections.
+- No live Android test or remote ChatGPT handshake has been completed yet.
+- No PR has been merged; `main` remains untouched.
+
+### Immediate next actions
+
+1. Verify the new CI run. Fix every dependency, TypeScript, runtime, build or E2E failure before extending the bridge.
+2. Add MCP server unit/protocol tests, including auth rejection and disconnected editor behavior.
+3. Confirm local startup instructions on Android/Termux with the user; never ask them to expose a public endpoint without authentication.
+4. Establish a trusted HTTPS tunnel and configure ChatGPT's remote MCP connector, then verify a real scene inspection.
+5. Only after the read-only connection is proven, implement controlled write operations with undo and validation.
+6. Continue the roadmap in order, recording each finished part and its test evidence here.
+
+## Session log template
+
+For each implementation session, append:
+- Date:
+- Branch / PR:
+- Goal:
+- Files changed:
+- Tests run and exact result:
+- Known limitations:
+- Next action:
+
+## Completion standard
+
+A roadmap item is complete only when its implementation exists, automated checks pass where applicable, relevant interaction is verified, and limitations are documented. A green build alone does not prove correct 3D behavior or Android performance. Full project completion requires all critical workflows to work reliably, not merely a large feature checklist.
+
+
+### CI correction — WebSocket typings
+
+- Dependency installation and Chromium setup now pass on Node 24.
+- TypeScript validation exposed missing `@types/ws` declarations, causing implicit-any errors in the MCP WebSocket handlers.
+- Added `@types/ws@^8.5.13` to devDependencies. The next CI run must confirm typecheck, geometry tests, production build and mobile viewport smoke tests.
+- The failed run #50722353203 stopped at TypeScript validation; later test stages were skipped. No claim of passing build/E2E is made.
+
+
+### MCP exposure hardening
+
+- Reviewed the full MCP server and local browser bridge after CI surfaced the missing WebSocket types.
+- Added an explicit tunnel security requirement: only route `/mcp` through HTTPS; block `/bridge` and `/health` at the tunnel/proxy layer. The browser bridge must remain loopback-only on the Android device.
+- This is a documentation/security guard, not proof that a tunnel has been configured. Remote connection remains pending.
+
+## Work session — 2026-12-21 · CI and MCP verification
+
+- Reviewed the latest GitHub Actions failure on run #50727538135. TypeScript validation, all 41 geometry unit tests and the production build passed; 21 of 22 Android-sized Playwright tests passed.
+- Corrected the curved-sphere optimization E2E expectation. The safe optimizer can merge coplanar triangle pairs into polygon faces while preserving the triangulated triangle count; the previous test incorrectly expected no optimization. The updated test checks that polygon-face count decreases and triangle count stays unchanged.
+- Added `server/mcp-server.test.ts` with integration coverage for Bearer-token rejection, malformed JSON handling, MCP initialization/tool discovery, and editor WebSocket connect/disconnect status.
+- Added the MCP integration test to `tsconfig.node.json` so server-side tests are typechecked with the server.
+- Current validation must confirm the revised sphere test and MCP integration suite before this milestone is considered stable.
+- Branch remains `feat/mcp-connection-foundation`; draft PR #15 remains unmerged. `main` has not been modified.
+- No live Android/Termux run, remote tunnel, or ChatGPT MCP connector handshake has been performed yet. Those steps still require the local server to be started on the user's device and a secure HTTPS route to be configured.
+
+
+### CI milestone — read-only MCP foundation green
+
+- GitHub Actions run #50730313727 completed with conclusion **success** on commit `7bc8cdc81a4f87f739a2494193ab250360198a72`.
+- Verified successful steps: dependency installation, Chromium setup, TypeScript validation, geometry tests, production build and Android-sized browser smoke tests.
+- Fixed the sphere optimization E2E parser by correcting the numeric-count regular expression.
+- Added an MCP-to-editor bridge round-trip test: the MCP scene-inspection request is forwarded to the simulated editor bridge and the editor response is returned through MCP.
+- This is automated CI evidence only. The Android-sized browser test is not a physical-device test; no Termux startup, real Android viewport, public tunnel or remote ChatGPT connector handshake has been verified.
+- Draft PR #15 remains open and unmerged; `main` remains untouched.
+- Next implementation slice: expand the bridge from read-only inspection to validated, undo-aware write commands, starting with safe scene operations and explicit deletion confirmation.
+
+
+### MCP write-command slice — implementation submitted for CI
+
+- Expanded the local bridge protocol to forward editor commands and return command receipts/errors.
+- Added MCP tools for primitive creation, rename, bounded transforms, visibility, duplication and deletion.
+- The editor validates object IDs, supported primitive kinds, name length, finite transform vectors and the explicit deletion confirmation flag.
+- All scene edits call the editor's existing `applyScene` history path; duplicate copies mesh/modifier data and delete requires `confirm=true`.
+- Added MCP tests for the expanded tool inventory, write-command forwarding and rejection of deletion without confirmation.
+- Updated the connection guide to document the current tools and safety boundaries.
+- These changes are committed on the feature branch but are **not yet validated by a new CI run**. The earlier green run #50730313727 validates the preceding read-only milestone, not this write-command slice.
+- Next: inspect CI for this exact branch head, fix any failures, then extend tests to editor-side command handling and begin local Termux verification. No Android or remote ChatGPT connection is claimed.
+
+
+### CI milestone — controlled scene editing passed
+
+- GitHub Actions run #50731102928 completed successfully (all 8 validation steps passed) for the initial scene write-command slice.
+- Expanded MCP tools for mesh modeling: face extrusion, inset, bevel, vertex movement, edge subdivision and loop cut.
+- Editor-side mesh commands convert supported primitives to editable mesh data when needed, validate selections and numeric inputs, run existing geometry algorithms, validate resulting topology and apply changes through the editor history.
+- Added MCP schema/forwarding tests for mesh extrusion and invalid bounds.
+- Updated connection documentation with the mesh tool inventory.
+- Latest mesh-operation changes are committed but still require their own CI run; do not treat run #50731102928 as validating this newer slice.
+
+
+### CI milestone — mesh modeling passed
+
+- GitHub Actions run #50732115138 completed with conclusion **success** for commit `98f58647918e3500e1a1f787c075faad5e9b4206`.
+- All nine steps passed: dependency installation, Chromium setup, TypeScript validation, geometry tests, production build and Android-sized browser smoke tests.
+- This validates the mesh-modeling implementation in CI only. It does not establish physical Android/Termux behavior or a remote ChatGPT connection.
+- Draft PR #15 remains open and unmerged; `main` remains untouched.
+
+### MCP material and UV control — implementation submitted for CI
+
+- Added `riw3d_material_set` for an existing object's base color, roughness and metalness, with bounded schema and editor-side validation.
+- Added `riw3d_mesh_set_face_uvs` for per-corner UV editing on a selected polygon, using the existing topology validator and scene-history path.
+- Added MCP schema tests for invalid roughness and incomplete UV corner data.
+- These additions are awaiting a dedicated CI run; no pass is claimed yet.
+- Next: validate this slice, then expand material slots/texture assets only after inspecting the current material data model and persistence/export behavior.
+
+
+### CI milestone — material and UV editing passed
+
+- GitHub Actions run #50733573008 completed with conclusion **success** for the material + UV correction at the feature-branch head.
+- All relevant steps passed: dependency installation, Chromium setup, TypeScript validation, geometry tests, production build and Android-sized browser smoke tests.
+- The initial failure was a stale MCP tool-inventory expectation in the test suite; the expected inventory was updated to include `riw3d_material_set` and `riw3d_mesh_set_face_uvs`. The rerun passed.
+- Material controls set base color, roughness and metalness; UV commands set per-corner coordinates on a polygon. Both use the editor's scene update/history path.
+- CI verifies typechecking, tests, build and browser smoke behavior. It does not yet prove texture sampling from edited UVs in the live viewport, physical Android performance, Termux startup, remote tunneling or a ChatGPT MCP handshake.
+- Draft PR #15 remains open and unmerged; `main` remains untouched.
+- Next slice: inspect the existing project persistence/export and history APIs, then expose safe MCP save/export and undo/redo operations with tests. Verify UV-to-renderer behavior separately before claiming end-to-end UV texturing.
+
+
+### MCP project workflow — save, export and history implementation submitted for CI
+
+- Added `riw3d_project_save`: persists the current scene object array to the connected editor's local browser storage and returns a save receipt.
+- Added `riw3d_project_export`: triggers a local browser download of the native `.riw3d.json` project or binary `.glb` model. The MCP caller receives a structured operation receipt; the file itself remains on the editor device.
+- Added `riw3d_history_undo` and `riw3d_history_redo`, reusing the editor's existing bounded 60-state history and returning the updated history capability state.
+- GLB export requests receive a 30-second bridge timeout; ordinary editor bridge requests retain the 8-second timeout.
+- Added MCP tool inventory, bridge-forwarding and invalid-export-format tests; updated `docs/MCP_CONNECTION.md`.
+- GitHub Actions run #50734587989 completed successfully on commit `49b3577141ae710122ab4e2284041739d6895567`: TypeScript validation, geometry tests, production build and Android-sized browser smoke tests all passed.
+- The CI run validates compilation, current test suites and a browser smoke path; it does not yet provide dedicated browser E2E coverage of MCP-triggered save/download/undo/redo. Local Android/Termux and remote ChatGPT connection remain unverified.
+- Next: add focused browser E2E coverage for MCP command dispatch and the save/export/history actions, then validate GLB UV preservation.
+
+
+### MCP browser E2E coverage added — awaiting CI
+
+- Added Playwright coverage that dispatches the same editor command event used by the local MCP WebSocket bridge.
+- New E2E verifies `project.save` writes the current two-object scene to `localStorage` and returns a save receipt.
+- New E2E verifies `project.export` triggers a real browser download with the returned native project filename.
+- New E2E verifies `history.undo` and `history.redo` change the live editor object count and return matching direction receipts.
+- These tests exercise the editor-side command handler and browser effects, but do not yet start the Node MCP server and WebSocket bridge together in a browser test.
+- GitHub Actions run #50737739314 was queued for commit `2e22efce81bb33ff65b6e495930696129571850e`; no result is claimed yet.
+- Next: fix any CI failure, then add an end-to-end test that boots the MCP server and connects the browser bridge, followed by local Termux validation.
+
+
+### CI milestone — MCP editor E2E and UV-buffer regression passed
+
+- GitHub Actions run #50737820924 completed with conclusion **success** for feature-branch head `4072587686b104a4c67126b837d577852b5ddb75`.
+- All nine validation steps passed: dependency installation, Chromium setup, TypeScript validation, geometry tests, production build and Android-sized browser smoke/E2E tests.
+- The new Playwright tests verified that MCP editor-command dispatch saves the current scene to browser local storage, triggers a native RIW project download with the returned filename, and performs live editor undo/redo with matching object counts and receipts.
+- The new geometry regression test verified per-corner UV values survive mesh triangulation in the expected corner order.
+- This is automated GitHub CI evidence. It does not prove the Node MCP server and browser bridge have been booted together in one end-to-end process, nor physical Android/Termux operation or a remote ChatGPT MCP handshake.
+- Draft PR #15 remains open, draft and unmerged; `main` remains untouched.
+- Next: inspect the MCP server protocol tests and Playwright/Vite setup, then build a combined integration test that starts the real MCP server and browser editor bridge and verifies a real MCP tool call changes the live scene. After CI passes, proceed to the user's Android/Termux startup test.
+
+
+### Combined MCP server ↔ browser editor integration test added — awaiting CI
+
+- Updated Playwright to start both the production preview server and the real local MCP HTTP/WebSocket server during browser E2E runs. The MCP server is bound to loopback with a dedicated test-only Bearer token; it is not exposed publicly.
+- Added a real integration test that opens the browser editor, waits for its AI LINKED indicator, calls riw3d_object_create through authenticated HTTP /mcp, verifies the live editor's object count changes, then calls riw3d_scene_inspect through MCP and verifies the created sphere is present in the returned scene snapshot.
+- Disabled full parallel execution for this Playwright suite because the editor bridge intentionally supports one active editor WebSocket connection at a time; running multiple editor pages concurrently could replace the active connection and make the integration test nondeterministic.
+- GitHub Actions run #50738569676 passed all nine validation steps on head `6e6e3270ea9d178b0f6e9770e2ee9a304248b84b`. This includes the combined real MCP HTTP/WebSocket server + production browser editor round-trip test.
+- Next: inspect CI results and fix any confirmed issue. If green, document the combined server-to-browser round trip, then move to local Android/Termux startup and verify the real device AI LINKED state. Remote HTTPS tunneling and ChatGPT connector setup remain later steps.
+
+
+### Integration milestone — real MCP HTTP → editor round trip passed
+
+- GitHub Actions run #50738569676 completed successfully for exact head `6e6e3270ea9d178b0f6e9770e2ee9a304248b84b`.
+- All nine workflow steps passed, including TypeScript, geometry, production build, Chromium setup and Android-sized browser tests.
+- The integration E2E starts the actual MCP service and production preview together, waits for the browser editor's AI LINKED state, invokes authenticated `riw3d_object_create` over `/mcp`, verifies the editor object count updates, then calls `riw3d_scene_inspect` and verifies the created sphere in the scene response.
+- This proves the server-to-browser round trip in GitHub's automated browser environment. It does not prove operation on the user's physical Android/Termux device or remote ChatGPT access over HTTPS.
+- PR #15 remains draft and unmerged; `main` is unchanged.
+- Next phase: verify Termux-compatible startup instructions, token generation, local bind and browser/editor URL; then perform the live Android test with the user. Only after local validation, configure a secure HTTPS tunnel that exposes `/mcp` only, and establish the ChatGPT MCP connector.
+
+
+### Termux local validation preparation
+
+- Added README instructions for starting the MCP server and browser editor in two Termux sessions, generating a 256-bit random token with Node's crypto API, and opening the editor locally on loopback.
+- The instructions explicitly keep the MCP service on 127.0.0.1, warn against sharing the bearer token, and prohibit exposing /bridge or /health through a future tunnel.
+- The documented commands are preparation only; they have not been executed on the user's physical Android device. The exact local repository path is intentionally left as a placeholder for the user's checkout.
+- Next: wait for CI on the documentation update, then guide the user through the two-session Termux launch and verify AI LINKED. Remote HTTPS access and ChatGPT connector handshake remain pending.
+
+
+### CI milestone — Termux startup documentation passed
+
+- GitHub Actions run #50797880327 completed with conclusion **success** for feature-branch head `9ebc2f257838c5bf09d9b31f587fc6ab67d20474`.
+- All nine validation steps passed, including TypeScript validation, geometry tests, production build and Android-sized browser smoke tests.
+- This validates the repository after adding the two-session Termux startup and security instructions. It is not a physical Android/Termux execution and does not establish a remote ChatGPT connection.
+- Draft PR #15 remains open and unmerged; `main` remains untouched.
+- Next: start the MCP server and Vite editor on the user's Android device, verify the local `AI LINKED` indicator, and then test authenticated local MCP status before configuring any public HTTPS tunnel.
