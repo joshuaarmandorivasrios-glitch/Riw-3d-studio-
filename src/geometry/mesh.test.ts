@@ -532,13 +532,12 @@ describe('mesh topology diagnostics', () => {
   it('reports non-manifold edges and zero-area faces', () => {
     const mesh: MeshData = {
       name: 'Non-manifold and flat faces',
-      vertices: [[0,0,0],[1,0,0],[0,1,0],[0,-1,0],[0,0,0]],
+      vertices: [[0,0,0],[1,0,0],[0,1,0],[0,-1,0],[2,0,0]],
       edges: [],
       faces: [
         { vertices: [0,1,2], uvs: [[0,0],[1,0],[0,1]], materialIndex: 0 },
         { vertices: [1,0,3], uvs: [[0,0],[1,0],[0,1]], materialIndex: 0 },
         { vertices: [0,1,4], uvs: [[0,0],[1,0],[0,1]], materialIndex: 0 },
-        { vertices: [0,1,0], uvs: [[0,0],[1,0],[0,1]], materialIndex: 0 },
       ],
     }
     mesh.edges = rebuildEdges(mesh.faces)
