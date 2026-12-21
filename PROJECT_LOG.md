@@ -553,3 +553,12 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Added **Recalculate outward normals** in Face edit mode. This is a whole-mesh operation on the active editable object, not a selected-faces-only operation.
 - Added tests for repairing one reversed face, repairing a fully inverted shell, UV/topology preservation, source immutability and unsupported open/degenerate cases.
 - GitHub Actions validation is pending. No physical-device testing is claimed.
+
+
+## Work session — 2026-12-21 · Mesh topology diagnostics
+
+- Added a read-only mesh integrity report for boundary edges, non-manifold edges, loose vertices and zero-area/degenerate faces.
+- Degenerate-face detection uses 3D surface area with a scale-aware tolerance; the operation validates input and does not mutate the mesh.
+- Added unit tests for a clean closed box, an open mesh with a loose vertex, a three-face non-manifold edge, a zero-area face, invalid input and source immutability.
+- Added **Inspect mesh integrity** to Face edit mode. The report is surfaced in the editor notification without changing geometry or selection.
+- GitHub Actions validation is required for this branch head; no physical Android-device test is claimed.
