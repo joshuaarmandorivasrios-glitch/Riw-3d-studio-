@@ -275,3 +275,14 @@ A roadmap item is complete only when its implementation exists, automated checks
 - These tests exercise the editor-side command handler and browser effects, but do not yet start the Node MCP server and WebSocket bridge together in a browser test.
 - GitHub Actions run #50737739314 was queued for commit `2e22efce81bb33ff65b6e495930696129571850e`; no result is claimed yet.
 - Next: fix any CI failure, then add an end-to-end test that boots the MCP server and connects the browser bridge, followed by local Termux validation.
+
+
+### CI milestone — MCP editor E2E and UV-buffer regression passed
+
+- GitHub Actions run #50737820924 completed with conclusion **success** for feature-branch head `4072587686b104a4c67126b837d577852b5ddb75`.
+- All nine validation steps passed: dependency installation, Chromium setup, TypeScript validation, geometry tests, production build and Android-sized browser smoke/E2E tests.
+- The new Playwright tests verified that MCP editor-command dispatch saves the current scene to browser local storage, triggers a native RIW project download with the returned filename, and performs live editor undo/redo with matching object counts and receipts.
+- The new geometry regression test verified per-corner UV values survive mesh triangulation in the expected corner order.
+- This is automated GitHub CI evidence. It does not prove the Node MCP server and browser bridge have been booted together in one end-to-end process, nor physical Android/Termux operation or a remote ChatGPT MCP handshake.
+- Draft PR #15 remains open, draft and unmerged; `main` remains untouched.
+- Next: inspect the MCP server protocol tests and Playwright/Vite setup, then build a combined integration test that starts the real MCP server and browser editor bridge and verifies a real MCP tool call changes the live scene. After CI passes, proceed to the user's Android/Termux startup test.
