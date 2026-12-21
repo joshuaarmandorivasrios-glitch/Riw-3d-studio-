@@ -362,7 +362,7 @@ export default function App() {
   const remove=()=>{if(!active)return;applyScene(items.filter(x=>x.id!==active.id));setSelected(null);notify('Objeto eliminado')}
   useEffect(()=>{
     type McpCommandDetail={id:string;method?:string;params?:Record<string,unknown>;respond:(result:unknown,error?:string)=>void}
-    const handleMcpCommand=(event:Event)=>{
+    const handleMcpCommand=async(event:Event)=>{
       const detail=(event as CustomEvent<McpCommandDetail>).detail
       if(!detail||typeof detail.respond!=='function')return
       const params=detail.params??{}
@@ -376,7 +376,41 @@ export default function App() {
           const item:Item={id:uid(),name,kind:String(kind),position:[items.length%3-1,.55,Math.floor(items.length/3)],rotation:[0,0,0],scale:[1,1,1],color:'#a8b6aa',visible:true,collection:'Scene'}
           applyScene([...items,item]);setSelected(item.id);setShowCreate(false);setMobileTab('settings');notify(name+' creado por MCP');detail.respond({success:true,object:item});return
         }
-        const object=findObject(params.objectId)
+        if(detail.method==='project.save'){
+        const serialized=JSON.stringify(items)
+        localStorage.setItem('riw3d-scene',serialized)
+        setSaved(true)
+        notify('Proyecto guardado por MCP')
+        detail.respond({success:true,storage:'localStorage',projectName,objectCount:items.length,bytes:serialized.length})
+        return
+      }
+      if(detail.method==='project.export'){
+        detail.respond(exportProject())
+        return
+      }
+      if(detail.method==='project.exportGLB'){
+        const result=await exportGLB()
+        if(!result.success)throw new Error(result.error||'GLB export failed')
+        detail.respond(result)
+        return
+      }
+      if(detail.method==='history.undo'){
+        if(historyIndex<=0)throw new Error('Nothing to undo')
+        const next=history[historyIndex-1]
+        setItems(next);setHistoryIndex(index=>index-1);setOptimizationReport(null)
+        notify('Cambio deshecho por MCP')
+        detail.respond({success:true,direction:'undo',historyIndex:historyIndex-1,canUndo:historyIndex-1>0,canRedo:true})
+        return
+      }
+      if(detail.method==='history.redo'){
+        if(historyIndex>=history.length-1)throw new Error('Nothing to redo')
+        const next=history[historyIndex+1]
+        setItems(next);setHistoryIndex(index=>index+1);setOptimizationReport(null)
+        notify('Cambio restaurado por MCP')
+        detail.respond({success:true,direction:'redo',historyIndex:historyIndex+1,canUndo:true,canRedo:historyIndex+1<history.length-1})
+        return
+      }
+      const object=findObject(params.objectId)
         if(!object)throw new Error('Object not found')
         if(detail.method==='scene.rename'){
           if(typeof params.name!=='string'||!params.name.trim()||params.name.trim().length>48)throw new Error('Name must contain 1–48 characters')
@@ -482,7 +516,7 @@ export default function App() {
   const moveSelectedToCollection=()=>{const name=newCollectionName.trim().slice(0,48);if(!active){notify('Selecciona un objeto primero');return}if(!name){notify('Escribe un nombre de colección');return}applyScene(items.map(item=>item.id===active.id?{...item,collection:name}:item));setNewCollectionName('');notify('Movido a '+name)}
   const duplicate=()=>{if(!active)return;const copy:Item={...active,id:uid(),name:active.name+' copy',position:[active.position[0]+1,active.position[1],active.position[2]+1],rotation:[...active.rotation],scale:[...active.scale]};applyScene([...items,copy]);setSelected(copy.id);notify('Objeto duplicado')}
   const rename=(name:string)=>{if(!active||!name.trim())return;applyScene(items.map(x=>x.id===active.id?{...x,name:name.trim().slice(0,48)}:x));setRenaming(false)}
-  const exportProject=()=>{const data={format:'riw3d-project',version:1,name:projectName,createdAt:new Date().toISOString(),objects:items};const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=(projectName.toLowerCase().replace(/[^a-z0-9]+/g,'-')||'riw-project')+'.riw3d.json';a.click();URL.revokeObjectURL(url);notify('Proyecto descargado')}
+  const exportProject=()=>{const data={format:'riw3d-project',version:1,name:projectName,createdAt:new Date().toISOString(),objects:items};const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const filename=(projectName.toLowerCase().replace(/[^a-z0-9]+/g,'-')||'riw-project')+'.riw3d.json';const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url);notify('Proyecto descargado');return {success:true,format:'riw3d-project',filename,objectCount:items.length}}
   const importProject=(file?:File)=>{
     if(!file)return
     if(file.size>15*1024*1024){notify('El proyecto supera el límite de 15 MB');return}
@@ -561,7 +595,8 @@ export default function App() {
       a.click()
       URL.revokeObjectURL(url)
       notify('Modelo GLB exportado')
-    }catch{notify('No se pudo exportar el modelo')}
+      return {success:true,format:'model/gltf-binary',filename:'riw-model.glb',objectCount:items.length}
+    }catch(error){const message=error instanceof Error?error.message:'No se pudo exportar el modelo';notify(message);return {success:false,error:message}}
   }
   return <main className="app-shell">
     <header className="topbar"><div className="brand"><div className="brand-mark">R</div><div><b>RIW <span>3D</span></b><small>STUDIO / PREVIEW</small></div></div><div className="project-name"><span className="status-dot"/>{renaming?<input className="project-name-input" value={projectName} autoFocus onChange={e=>setProjectName(e.target.value)} onBlur={()=>setRenaming(false)} onKeyDown={e=>{if(e.key==='Enter')setRenaming(false)}}/>:<button className="project-title-button" onClick={()=>setRenaming(true)}>{projectName}<Pencil size={12}/></button>}<ChevronDown size={14}/></div><span className={'mcp-link '+(mcpConnected?'connected':'')} title="Local MCP bridge"><i/>{mcpConnected?'AI LINKED':'AI OFFLINE'}</span><div className="top-actions"><button className="icon-btn history-btn" onClick={undo} disabled={historyIndex===0} aria-label="Deshacer"><Undo2 size={17}/></button><button className="icon-btn history-btn" onClick={redo} disabled={historyIndex>=history.length-1} aria-label="Rehacer"><Redo2 size={17}/></button><button className="icon-btn" onClick={()=>fileInput.current?.click()} aria-label="Abrir proyecto"><FolderOpen size={17}/></button><button className="icon-btn" onClick={save} aria-label="Guardar"><Save size={17}/></button><button className="icon-btn" onClick={exportGLB} aria-label="Exportar GLB"><Download size={17}/></button><button className="profile">J</button></div><input ref={fileInput} type="file" accept=".json,.riw3d.json,application/json" hidden onChange={e=>{importProject(e.target.files?.[0]);e.currentTarget.value=''}}/><input ref={referenceInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={e=>{addReference(e.target.files?.[0]);e.currentTarget.value=''}}/><input ref={modelInput} type="file" accept=".glb,model/gltf-binary" hidden onChange={e=>{void importGLB(e.target.files?.[0]);e.currentTarget.value=''}}/></header>
