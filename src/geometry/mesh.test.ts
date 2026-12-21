@@ -262,3 +262,39 @@ describe('RIW editable mesh kernel', () => {
     expect(() => mergeCoplanarTriangles(createBoxMesh(),0)).toThrow('Merge tolerance')
     expect(() => mergeCoplanarTriangles(createBoxMesh(),0.1)).toThrow('Merge tolerance')
   })
+
+
+describe('merge selected vertices', () => {
+  const square: MeshData = {
+    name: 'Merge test',
+    vertices: [[0, 0, 0], [2, 0, 0], [2, 2, 0], [0, 2, 0]],
+    edges: [[0, 1], [1, 2], [2, 3], [3, 0]],
+    faces: [{ vertices: [0, 1, 2, 3], uvs: [[0, 0], [1, 0], [1, 1], [0, 1]], materialIndex: 0 }],
+  }
+
+  it('welds selected vertices at their centroid and preserves surviving corner UVs', () => {
+    const source = structuredClone(square)
+    const result = mergeVertices(source, [0, 1])
+    expect(source.vertices).toEqual(square.vertices)
+    expect(source.faces).toEqual(square.faces)
+    expect(result.vertices).toEqual([[1, 0, 0], [2, 2, 0], [0, 2, 0]])
+    expect(result.faces).toEqual([{
+      vertices: [0, 1, 2],
+      uvs: [[0, 0], [1, 1], [0, 1]],
+      materialIndex: 0,
+    }])
+    expect(result.edges).toEqual(rebuildEdges(result.faces))
+    expect(validateMeshData(result)).toEqual({ valid: true, errors: [] })
+  })
+
+  it('rejects empty, single, duplicate and out-of-range selections', () => {
+    expect(() => mergeVertices(square, [])).toThrow('at least two')
+    expect(() => mergeVertices(square, [0])).toThrow('at least two')
+    expect(() => mergeVertices(square, [0, 0])).toThrow('duplicate')
+    expect(() => mergeVertices(square, [0, 99])).toThrow('out-of-range')
+  })
+
+  it('does not return a mesh with no surviving faces', () => {
+    expect(() => mergeVertices(square, [0, 1, 2, 3])).toThrow('remove every face')
+  })
+})
