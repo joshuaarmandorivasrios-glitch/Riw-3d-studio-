@@ -406,3 +406,11 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Continue with Edge Ring only after the UX regression is verified. 
 
 - Final validation is triggered from the consolidated branch head after the sequential App and log commits; the intermediate workflow was cancelled by the follow-up documentation push.
+
+
+## Work session — 2026-12-21 · Final Android guide locator repair
+
+- Inspected the complete logs for CI run #50816223929. TypeScript, all 71 unit tests and the production build passed; 24 of 25 Android-sized browser tests passed.
+- The remaining failure was another duplicate accessible name: the guide's disabled **Extrude** action matched the real mesh-edit **Extrude** tool in Playwright strict mode.
+- Renamed only the guide action to **Try extrusion**; it still invokes the same real extrusion handler when prerequisites are met. The actual editor tool remains named **Extrude** for discoverability and test compatibility.
+- Trigger a final CI run after this log commit; no passing status is claimed until it completes.
