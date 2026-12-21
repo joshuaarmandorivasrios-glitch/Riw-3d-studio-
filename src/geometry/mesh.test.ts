@@ -1,7 +1,47 @@
 import { describe, expect, it } from 'vitest'
-import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, setEdgeSeams, preserveEdgeSeams, validateMeshData, type MeshData } from './mesh'
+import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, setEdgeSeams, preserveEdgeSeams, unwrapSeamIslands, validateMeshData, type MeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
+  it('creates separate packed UV islands at marked seams and shares UVs across uncut edges', () => {
+    const faces = [
+      { vertices: [0, 1, 4, 3], uvs: [[0, 0], [1, 0], [1, 1], [0, 1]] as [number, number][], materialIndex: 0 },
+      { vertices: [1, 2, 5, 4], uvs: [[0, 0], [1, 0], [1, 1], [0, 1]] as [number, number][], materialIndex: 0 },
+    ]
+    const source: MeshData = {
+      name: 'Two quads',
+      vertices: [[0, 0, 0], [1, 0, 0], [2, 0, 0], [0, 1, 0], [1, 1, 0], [2, 1, 0]],
+      faces,
+      edges: rebuildEdges(faces),
+    }
+    const sharedEdge = source.edges.findIndex(([a, b]) => (a === 1 && b === 4) || (a === 4 && b === 1))
+    expect(sharedEdge).toBeGreaterThanOrEqual(0)
+
+    const connected = unwrapSeamIslands(source, [0, 1])
+    expect(connected.faces[0].uvs[1]).toEqual(connected.faces[1].uvs[0])
+    expect(connected.faces[0].uvs[2]).toEqual(connected.faces[1].uvs[3])
+
+    const marked = setEdgeSeams(source, [sharedEdge], true)
+    const separated = unwrapSeamIslands(marked, [0, 1], 0.02)
+    expect(separated.faces[0].uvs[1]).not.toEqual(separated.faces[1].uvs[0])
+    expect(separated.faces[0].uvs[2]).not.toEqual(separated.faces[1].uvs[3])
+    for (const face of separated.faces) for (const [u, v] of face.uvs) {
+      expect(u).toBeGreaterThanOrEqual(0)
+      expect(u).toBeLessThanOrEqual(1)
+      expect(v).toBeGreaterThanOrEqual(0)
+      expect(v).toBeLessThanOrEqual(1)
+    }
+    expect(source.faces).toEqual(faces)
+    expect(validateMeshData(separated).valid).toBe(true)
+  })
+
+  it('rejects invalid seam-island unwrap selections and margins', () => {
+    const source = createBoxMesh()
+    expect(() => unwrapSeamIslands(source, [])).toThrow('Select at least one face')
+    expect(() => unwrapSeamIslands(source, [0, 0])).toThrow('duplicate')
+    expect(() => unwrapSeamIslands(source, [999])).toThrow('out-of-range')
+    expect(() => unwrapSeamIslands(source, [0], 0.25)).toThrow('margin')
+  })
+
   it('marks and clears selected UV seams immutably and validates seam topology', () => {
     const source = createBoxMesh()
     const original = structuredClone(source)
