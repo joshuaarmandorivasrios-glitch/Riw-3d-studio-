@@ -320,7 +320,7 @@ describe('vertex and edge selection grow/shrink', () => {
 
   it('shrinks vertex selection by removing vertices adjacent to unselected vertices', () => {
     expect(shrinkVertexSelection(regularGridMesh, [5, 6, 9, 10])).toEqual([])
-    expect(shrinkVertexSelection(regularGridMesh, regularGridMesh.vertices.map((_, index) => index))).toEqual([5, 6, 9, 10])
+    expect(shrinkVertexSelection(regularGridMesh, regularGridMesh.vertices.map((_, index) => index))).toEqual(regularGridMesh.vertices.map((_, index) => index))
     expect(shrinkVertexSelection({ name: 'isolated', vertices: [[0,0,0]], edges: [], faces: [] }, [0])).toEqual([0])
   })
 
