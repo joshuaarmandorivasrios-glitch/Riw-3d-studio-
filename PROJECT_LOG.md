@@ -562,3 +562,13 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Added unit tests for a clean closed box, an open mesh with a loose vertex, a three-face non-manifold edge, a zero-area face, invalid input and source immutability.
 - Added **Inspect mesh integrity** to Face edit mode. The report is surfaced in the editor notification without changing geometry or selection.
 - GitHub Actions validation is required for this branch head; no physical Android-device test is claimed.
+
+
+## Work session — 2026-12-21 · Selected-face triangulation
+
+- Added triangulateSelectedFaces to triangulate only selected polygon faces while leaving unselected face loops intact.
+- Preserves vertex positions, face winding, per-corner UVs, material indices and source immutability; rebuilds edges and validates the result.
+- Returns the new face indices so the editor can keep the generated triangles selected after the operation.
+- Added tests for mixed selected/unselected faces, UV/material preservation, triangle no-op, invalid/duplicate/empty selections and topology validation.
+- Added **Triangulate selected faces** to Face edit mode.
+- Uses the editor's existing fan triangulation convention; concave polygon triangulation will need a dedicated robust ear-clipping implementation before claiming general concave support.
