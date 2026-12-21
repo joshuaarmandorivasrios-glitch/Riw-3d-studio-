@@ -734,3 +734,12 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Validation is pending for the final branch head; do not mark complete until TypeScript, geometry tests, production build and Android-sized browser E2E all pass. No physical Android-device validation is claimed.
 
 - Follow-up: standard Three.js primitive geometry now receives a UV2 copy of UV0 when needed, so AO maps also have a valid second channel before conversion to editable mesh; commit `3a71e4e5185c313190debfe7b036d80e227464e9`. The generated per-triangle atlas remains specific to editable triangulated meshes.
+
+
+## 2026-12-21 — AO/UV2 browser-test follow-up
+
+- The first CI run for AO/UV2 passed TypeScript validation, all 124 unit tests and the production build. Android-sized browser E2E had 25/26 passing.
+- The sole failure was an older UV-margin assertion that expected a text node to be visible even though the responsive layout keeps that duplicate text hidden. Replaced the visibility check with a direct range-input value assertion after keyboard interaction.
+- Renamed the AO removal assertion to reflect the actual channel and retained the check that the normal map remains while AO data is removed.
+- Fix commit: `f1d5615c78fcd3697b66561f5d60e58ee489cd46`.
+- A fresh Actions run for the latest branch head is pending. AO/UV2 is not yet marked fully validated.
