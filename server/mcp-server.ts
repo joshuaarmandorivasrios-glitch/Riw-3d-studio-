@@ -138,6 +138,10 @@ function createMcpServer() {
     description: 'Perform a topology-aware loop cut from a selected edge.',
     inputSchema: z.object({ objectId, edgeIndex: z.number().int().min(0).max(100000), factor: z.number().finite().min(0.002).max(0.998).default(0.5) }),
   }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('mesh.loopCut', args)) }] }))
+  server.registerTool('riw3d_mesh_slide_edges', {
+    description: 'Slide one connected selected edge chain or closed loop across manifold quad faces. The signed amount must be non-zero and between -1 and 1.',
+    inputSchema: z.object({ objectId, edgeIndices: indices, amount: z.number().finite().min(-1).max(1).refine(value => Math.abs(value) >= 0.0000000001, 'Slide amount must be non-zero') }),
+  }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('mesh.slideEdges', args)) }] }))
   return server
 }
 
