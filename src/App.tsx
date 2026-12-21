@@ -691,6 +691,7 @@ export default function App() {
             const result=new THREE.BufferGeometry()
             result.setAttribute('position',new THREE.Float32BufferAttribute(buffers.positions,3))
             result.setAttribute('uv',new THREE.Float32BufferAttribute(buffers.uvs,2))
+            result.setAttribute('uv2',new THREE.Float32BufferAttribute(buffers.uv2s,2))
             applyMaterialGroups(result,buffers.faceIds,evaluatedMeshData,item.materials?.length??1)
             result.computeVertexNormals()
             return result
