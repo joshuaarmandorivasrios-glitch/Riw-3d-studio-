@@ -362,7 +362,8 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Added a non-mutating `mergeVertices` geometry operation that merges two or more selected vertices at their centroid.
 - The operation collapses duplicate face corners, removes degenerate/duplicate faces, compacts unused vertices, rebuilds edges and validates the resulting mesh.
 - Preserved face-corner UVs for all surviving corners and added tests for centroid placement, UV preservation, source immutability, invalid selections and all-faces-removed protection.
+- Integrated a **Merge selected vertices** action into the mobile vertex-edit panel. It uses the existing scene-history path and clears stale component selections after the topology changes.
 - Moved the face-selection test imports to the module header for consistent test organization.
-- Validation is pending for this exact commit; no CI pass or editor UI integration is claimed yet.
+- Validation is pending for the final feature-branch head; no CI pass or physical Android test is claimed.
 - Next: connect the weld operation to the edit-mode controls with undo/history, then add dissolve/fill/bridge operations and topology diagnostics.
 - ChatGPT MCP connection remains deferred while the editor's modeling capabilities are expanded.
