@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, mergeVertices, fillBoundaryLoop, rebuildEdges, splitEdge, splitEdges, setFaceUVs, triangulateMesh, validateMeshData, type MeshData } from './mesh'
+import { bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, mergeVertices, fillBoundaryLoop, bridgeBoundaryLoops, rebuildEdges, splitEdge, splitEdges, setFaceUVs, triangulateMesh, validateMeshData, type MeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
   it('creates a valid closed box with eight vertices, twelve edges and six faces', () => {
@@ -334,5 +334,56 @@ describe('fill selected boundary loop', () => {
     expect(() => fillBoundaryLoop(annulus, [interior, ...boundaryEdges.slice(1)])).toThrow('boundary edges')
     expect(() => fillBoundaryLoop(annulus, [boundaryEdges[0], boundaryEdges[0], ...boundaryEdges.slice(1)])).toThrow('duplicate')
     expect(() => fillBoundaryLoop(annulus, [boundaryEdges[0], boundaryEdges[1]])).toThrow('at least three')
+  })
+})
+
+
+describe('bridge two selected boundary loops', () => {
+  const twoOpenRings: MeshData = {
+    name: 'Bridge test',
+    vertices: [
+      [-1,-1,0],[1,-1,0],[1,1,0],[-1,1,0],
+      [-1,-1,2],[1,-1,2],[1,1,2],[-1,1,2],
+    ],
+    edges: [],
+    faces: [
+      { vertices:[0,1,2,3], uvs:[[0,0],[1,0],[1,1],[0,1]], materialIndex:0 },
+      { vertices:[4,5,6,7], uvs:[[0,0],[1,0],[1,1],[0,1]], materialIndex:0 },
+    ],
+  }
+  twoOpenRings.edges = rebuildEdges(twoOpenRings.faces)
+  const selectedBoundaryEdges = twoOpenRings.edges.map(([a,b],index)=>({a,b,index}))
+    .filter(({a,b})=>a<4&&b<4||a>=4&&b>=4).map(edge=>edge.index)
+
+  it('connects two equal boundary loops with quads and preserves the source', () => {
+    const result = bridgeBoundaryLoops(twoOpenRings, selectedBoundaryEdges)
+    expect(twoOpenRings.faces).toHaveLength(2)
+    expect(result.vertices).toEqual(twoOpenRings.vertices)
+    expect(result.faces).toHaveLength(6)
+    expect(result.faces.slice(2).every(face=>face.vertices.length===4&&face.uvs.length===4)).toBe(true)
+    expect(result.edges).toEqual(rebuildEdges(result.faces))
+    expect(validateMeshData(result).valid).toBe(true)
+  })
+
+  it('rejects open, interior, unequal, duplicate and disconnected selections', () => {
+    expect(()=>bridgeBoundaryLoops(twoOpenRings,selectedBoundaryEdges.slice(0,5))).toThrow('boundary loops')
+    const interiorMesh: MeshData = {
+      name:'Interior edge fixture',
+      vertices:[[0,0,0],[1,0,0],[1,1,0],[0,1,0],[2,0,0],[2,1,0]],
+      edges:[],
+      faces:[
+        {vertices:[0,1,2,3],uvs:[[0,0],[1,0],[1,1],[0,1]],materialIndex:0},
+        {vertices:[1,4,5,2],uvs:[[0,0],[1,0],[1,1],[0,1]],materialIndex:0},
+      ],
+    }
+    interiorMesh.edges=rebuildEdges(interiorMesh.faces)
+    expect(()=>bridgeBoundaryLoops(interiorMesh,interiorMesh.edges)).toThrow('boundary edges')
+    expect(()=>bridgeBoundaryLoops(twoOpenRings,[...selectedBoundaryEdges,selectedBoundaryEdges[0]])).toThrow('duplicate')
+    const unequal = structuredClone(twoOpenRings)
+    unequal.faces[1].vertices=[4,5,6]
+    unequal.faces[1].uvs=[[0,0],[1,0],[1,1]]
+    unequal.edges=rebuildEdges(unequal.faces)
+    const unequalSelection=unequal.edges.map(([a,b],index)=>({a,b,index})).filter(({a,b})=>a<4&&b<4||a>=4&&b>=4).map(edge=>edge.index)
+    expect(()=>bridgeBoundaryLoops(unequal,unequalSelection)).toThrow('same number')
   })
 })
