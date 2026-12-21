@@ -404,3 +404,5 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Renamed the guide actions to **Open object panel** and **Polygon mode**, avoiding those overlapping words while preserving the same editor actions.
 - A fresh CI run is required to confirm the Android-sized browser suite; no pass is claimed yet.
 - Continue with Edge Ring only after the UX regression is verified. 
+
+- Final validation is triggered from the consolidated branch head after the sequential App and log commits; the intermediate workflow was cancelled by the follow-up documentation push.
