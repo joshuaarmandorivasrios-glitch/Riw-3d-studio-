@@ -803,3 +803,91 @@ export function mergeVertices(mesh: MeshData, vertexIndices: number[]): MeshData
   if (!resultValidation.valid) throw new Error(`Vertex merge produced invalid topology: ${resultValidation.errors.join('; ')}`)
   return result
 }
+
+
+/**
+ * Fill one explicitly selected, closed boundary edge loop.
+ * Every selected edge must be a one-face boundary edge and the loop must be
+ * a single consistently oriented cycle. The source mesh is never mutated.
+ */
+export function fillBoundaryLoop(mesh: MeshData, edgeIndices: number[]): MeshData {
+  const sourceValidation = validateMeshData(mesh)
+  if (!sourceValidation.valid) throw new Error(`Cannot fill invalid mesh: ${sourceValidation.errors.join('; ')}`)
+  if (!Array.isArray(edgeIndices) || edgeIndices.length < 3) throw new Error('Select at least three boundary edges to fill')
+  if (edgeIndices.some(index => !Number.isInteger(index) || index < 0 || index >= mesh.edges.length)) throw new Error('Edge selection contains an out-of-range index')
+  if (new Set(edgeIndices).size !== edgeIndices.length) throw new Error('Edge selection contains duplicate indices')
+
+  const directed = new Map<number, number>()
+  const incoming = new Map<number, number>()
+  const materials = new Set<number>()
+  const selectedKeys = new Set<string>()
+  for (const edgeIndex of edgeIndices) {
+    const [a, b] = mesh.edges[edgeIndex]
+    const key = edgeKey(a, b)
+    if (selectedKeys.has(key)) throw new Error('Edge selection contains duplicate edges')
+    selectedKeys.add(key)
+    const incident: Array<{ from: number; to: number; materialIndex: number }> = []
+    for (const face of mesh.faces) {
+      for (let corner = 0; corner < face.vertices.length; corner += 1) {
+        const from = face.vertices[corner]
+        const to = face.vertices[(corner + 1) % face.vertices.length]
+        if (edgeKey(from, to) === key) incident.push({ from, to, materialIndex: face.materialIndex })
+      }
+    }
+    if (incident.length !== 1) throw new Error('Fill requires boundary edges connected to exactly one face')
+    const boundary = incident[0]
+    const from = boundary.to
+    const to = boundary.from
+    if (directed.has(from) || incoming.has(to)) throw new Error('Selected boundary edges do not form one simple loop')
+    directed.set(from, to)
+    incoming.set(to, from)
+    materials.add(boundary.materialIndex)
+  }
+  if (materials.size !== 1) throw new Error('Selected boundary edges must share one material')
+  const vertices = [...directed.keys()]
+  if (vertices.length !== edgeIndices.length || vertices.some(vertex => !directed.has(vertex) || !incoming.has(vertex))) {
+    throw new Error('Selected boundary edges do not form a closed loop')
+  }
+  const start = Math.min(...vertices)
+  const loop = [start]
+  let cursor = directed.get(start)
+  while (cursor !== undefined && cursor !== start && loop.length <= edgeIndices.length) {
+    if (loop.includes(cursor)) throw new Error('Selected boundary edges form multiple or intersecting loops')
+    loop.push(cursor)
+    cursor = directed.get(cursor)
+  }
+  if (cursor !== start || loop.length !== edgeIndices.length) throw new Error('Selected boundary edges must form exactly one closed loop')
+
+  const points = loop.map(index => mesh.vertices[index])
+  const normal: Vec3 = [0, 0, 0]
+  for (let i = 0; i < points.length; i += 1) {
+    const current = points[i]
+    const next = points[(i + 1) % points.length]
+    normal[0] += (current[1] - next[1]) * (current[2] + next[2])
+    normal[1] += (current[2] - next[2]) * (current[0] + next[0])
+    normal[2] += (current[0] - next[0]) * (current[1] + next[1])
+  }
+  const magnitude = Math.hypot(...normal)
+  if (magnitude <= 1e-10) throw new Error('Selected boundary loop has zero area')
+  const axis = Math.abs(normal[0]) >= Math.abs(normal[1]) && Math.abs(normal[0]) >= Math.abs(normal[2]) ? 0 : Math.abs(normal[1]) >= Math.abs(normal[2]) ? 1 : 2
+  const uvAxes = axis === 0 ? [1, 2] : axis === 1 ? [0, 2] : [0, 1]
+  const minU = Math.min(...points.map(point => point[uvAxes[0]]))
+  const maxU = Math.max(...points.map(point => point[uvAxes[0]]))
+  const minV = Math.min(...points.map(point => point[uvAxes[1]]))
+  const maxV = Math.max(...points.map(point => point[uvAxes[1]]))
+  const uRange = Math.max(maxU - minU, 1e-10)
+  const vRange = Math.max(maxV - minV, 1e-10)
+  const uvs = points.map(point => [
+    (point[uvAxes[0]] - minU) / uRange,
+    (point[uvAxes[1]] - minV) / vRange,
+  ] as Vec2)
+  const faces = [...mesh.faces.map(face => ({
+    vertices: [...face.vertices],
+    uvs: face.uvs.map(uv => [...uv] as Vec2),
+    materialIndex: face.materialIndex,
+  })), { vertices: loop, uvs, materialIndex: [...materials][0] }]
+  const result: MeshData = { name: mesh.name, vertices: mesh.vertices.map(point => [...point] as Vec3), edges: rebuildEdges(faces), faces }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) throw new Error(`Boundary fill produced invalid topology: ${resultValidation.errors.join('; ')}`)
+  return result
+}
