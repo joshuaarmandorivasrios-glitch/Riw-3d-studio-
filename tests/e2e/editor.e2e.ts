@@ -127,7 +127,7 @@ test('mesh editing controls remain reachable in the Android-sized layout', async
   await page.getByRole('button', { name: 'Edit mesh' }).click()
   await expect(page.getByRole('button', { name: 'Vertex' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Edge' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Face' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Face', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Vertex' }).click()
   await expect(page.getByText('Tap vertices to select · Tap again to remove').last()).toBeVisible()
   await expect(page.getByRole('button', { name: 'X+' })).toBeVisible()
