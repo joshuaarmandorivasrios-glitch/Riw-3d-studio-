@@ -622,3 +622,13 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Added a Face-mode action **Planar unwrap selected** and Android-sized browser E2E visibility coverage.
 - This is an initial per-face planar unwrap and grid packer, not yet Blender-style angle-based smart unwrap, seam marking, island rotation or interactive UV island editing.
 - CI validation pending for this commit.
+
+
+## Work session — 2026-12-21 · Multi-face UV island editing
+
+- Added a validated UV transform kernel for selected face sets. Translation, rotation and uniform scale operate around the combined UV bounds center, preserve unselected face UVs and never mutate the source mesh.
+- Expanded the UV editor from a single-face preview to a multi-face island preview. The editor now exposes mobile-sized U/V nudge controls, 15-degree rotation and uniform scale steps.
+- All transforms commit through the scene history pipeline, preserving undo/redo. UVs may intentionally move outside 0–1; this is useful for tiled textures and is not clamped.
+- Added geometry tests for multi-face translation, rotation, scaling, preservation of unselected faces, immutability and invalid input rejection.
+- This is a first interactive transform panel: pointer-drag island selection, packing optimization, seam-aware island grouping and freeform gizmo transforms remain future work.
+- GitHub Actions validation is pending for the consolidated branch head; no physical Android-device test is claimed.
