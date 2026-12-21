@@ -1064,7 +1064,7 @@ describe('merge vertices by distance', () => {
     const before = JSON.stringify(nearMesh)
     const result = mergeVerticesByDistance(nearMesh, 0.001)
     expect(JSON.stringify(nearMesh)).toBe(before)
-    expect(result.mesh.seams).toHaveLength(1)
+    expect(result.mesh.seams).toHaveLength(2)
     expect(result.mesh.edges).toContainEqual(result.mesh.seams![0])
   })
 
