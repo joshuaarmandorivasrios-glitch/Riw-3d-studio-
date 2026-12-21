@@ -640,6 +640,19 @@ export default function App() {
             const vertexIndices=indexList(params.vertexIndices,'vertex',mesh.vertices.length)
             if(!validVector(params.delta))throw new Error('Invalid vertex movement delta')
             meshData=moveVertices(mesh,vertexIndices,params.delta)
+          }else if(detail.method==='mesh.dissolveCoplanarEdges'){
+            const edgeIndices=indexList(params.edgeIndices,'edge',mesh.edges.length)
+            const tolerance=params.tolerance===undefined?0.000001:params.tolerance
+            if(typeof tolerance!=='number'||!Number.isFinite(tolerance)||tolerance<=0||tolerance>0.01)throw new Error('Dissolve tolerance must be greater than zero and no more than 0.01')
+            meshData=dissolveCoplanarEdges(mesh,edgeIndices,tolerance)
+          }else if(detail.method==='mesh.fillBoundaryLoop'){
+            const edgeIndices=indexList(params.edgeIndices,'edge',mesh.edges.length)
+            if(edgeIndices.length<3)throw new Error('Select at least three boundary edges to fill')
+            meshData=fillBoundaryLoop(mesh,edgeIndices)
+          }else if(detail.method==='mesh.bridgeBoundaryLoops'){
+            const edgeIndices=indexList(params.edgeIndices,'edge',mesh.edges.length)
+            if(edgeIndices.length<6)throw new Error('Select two boundary loops with at least three edges each')
+            meshData=bridgeBoundaryLoops(mesh,edgeIndices)
           }else if(detail.method==='mesh.mergeByDistance'){
             const distance=params.distance===undefined?0.001:params.distance
             if(typeof distance!=='number'||!Number.isFinite(distance)||distance<=0||distance>1)throw new Error('Merge distance must be greater than zero and no more than 1 mesh unit')
