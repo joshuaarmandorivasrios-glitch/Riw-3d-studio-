@@ -989,7 +989,7 @@ describe('sculpt brush kernel', () => {
     expect(()=>sculptMeshStroke(mesh,[[0,0,0],[1000,0,0]],0.1,0.5)).toThrow('512-sample')
   })
   it('supports inflate and smooth brushes and rejects unsafe parameters', () => {
-    const mesh=createBoxMesh('sculpt')
+    const mesh=createBoxMesh(1,1,1,'sculpt')
     expect(sculptMesh(mesh,[0,0,0],2,0.4,'inflate').vertices).not.toEqual(mesh.vertices)
     expect(sculptMesh(mesh,[0,0,0],2,0.4,'smooth').vertices).not.toEqual(mesh.vertices)
     expect(()=>sculptMesh(mesh,[0,0,0],0,0.5,'draw')).toThrow('safe limits')
