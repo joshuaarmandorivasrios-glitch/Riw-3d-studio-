@@ -54,7 +54,7 @@ Indicative track estimates (qualitative planning estimates; not additive):
 - Physics/simulation: 0%
 - Advanced rendering/compositing/nodes: 0%
 
-Recent verified milestone: merge-by-distance MCP tool added to the editor bridge. GitHub Actions push run #785 and PR run #786 both succeeded on head commit `38aded9b6c7c68c311baffb2de079c8beccbad1f1`: TypeScript validation, geometry tests, production build and Android-sized browser smoke tests. This is automated browser evidence, **not** a physical Android-device test.
+Recent verified milestones: merge-by-distance MCP tool and master roadmap were added. The latest verified Actions push run #788 and PR run #789 passed on commit `a985ccfd05159c2a2dae7cee2bce28f806ce8b57`. Three additional boundary/topology operations are now being exposed through MCP; await CI for the new head before treating them as validated. Android-sized browser tests are automated viewport tests, **not** physical Android-device evidence.
 
 ## 4. Status legend
 
@@ -88,7 +88,7 @@ A feature is not [x] merely because a button exists. It must perform real work, 
 - [x] Selected-face triangulation, concave polygon ear clipping and normal/winding tools.
 - [x] Mesh diagnostics for boundary/non-manifold edges, loose vertices and degenerate faces.
 - [x] Remove loose vertices, proportional editing and touch transform snapping.
-- [ ] Vertex/edge/face dissolve, delete modes, fill, grid fill, bridge edge loops and inset/extrude variants.
+- [~] Coplanar edge dissolve, boundary-loop fill and bridge-loop geometry kernels exist and are now exposed through the authenticated MCP bridge; full direct UI workflows, grid fill and broader delete modes remain.
 - [ ] Knife tool, bisect, boolean cuts, loop/ring cut refinements and interactive modal previews.
 - [ ] Full transform workflows: pivot modes, orientations, numeric entry, constraints, snapping targets and duplication arrays.
 - [ ] Advanced selection: shortest path, checker deselect, select similar, linked islands, sharp/material/normal criteria.
@@ -217,14 +217,14 @@ Only promote an item from this section into the core roadmap if it introduces a 
 Current stack: React, TypeScript, Vite, Three.js / React Three Fiber / Drei, PWA, geometry kernel under `src/geometry`, editor in `src`, MCP server under `server`.
 
 Current branch: `feat/uv-workflow-sculpt-batch`.  
-Current head: `38aded9b6c7c68c311baffb2de079c8beccbad1f1`.  
+Current head: pending commits for MCP topology tools (check GitHub before proceeding).  
 PR #17: open, draft, unmerged. Its current base is `feat/riw-ai-agent-foundation`.  
 Other draft PRs #15 and #16 remain open/unmerged.  
 `main` remains untouched.
 
 Latest CI evidence on current head:
-- Push run #785: success.
-- PR run #786: success.
+- Push run #788: success on previous documentation head.
+- PR run #789: success on previous documentation head.
 - TypeScript validation, geometry tests, production build and Android-sized browser smoke tests all passed.
 - This is not proof of a physical Android device test, Termux server startup or remote ChatGPT connection.
 
