@@ -1256,6 +1256,56 @@ export function bridgeBoundaryLoops(mesh: MeshData, edgeIndices: number[]): Mesh
 
 
 /**
+ * Remove vertices that are not referenced by any face. Face loops and their
+ * corner UVs/material assignments are preserved through an index remap.
+ */
+export function removeLooseVertices(mesh: MeshData): { mesh: MeshData; removed: number[] } {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot remove loose vertices from invalid mesh: ${validation.errors.join('; ')}`)
+
+  const used = new Set<number>()
+  for (const face of mesh.faces) for (const vertex of face.vertices) used.add(vertex)
+  const removed = mesh.vertices.map((_, index) => index).filter(index => !used.has(index))
+  if (removed.length === 0) {
+    return {
+      mesh: {
+        name: mesh.name,
+        vertices: mesh.vertices.map(vertex => [...vertex] as Vec3),
+        edges: mesh.edges.map(edge => [...edge] as Edge),
+        faces: mesh.faces.map(face => ({
+          vertices: [...face.vertices],
+          uvs: face.uvs.map(uv => [...uv] as Vec2),
+          materialIndex: face.materialIndex,
+        })),
+      },
+      removed,
+    }
+  }
+
+  const remap = new Map<number, number>()
+  const vertices: Vec3[] = []
+  mesh.vertices.forEach((vertex, oldIndex) => {
+    if (!used.has(oldIndex)) return
+    remap.set(oldIndex, vertices.length)
+    vertices.push([...vertex] as Vec3)
+  })
+  const faces = mesh.faces.map(face => ({
+    vertices: face.vertices.map(index => {
+      const mapped = remap.get(index)
+      if (mapped === undefined) throw new Error('Loose-vertex cleanup encountered an unmapped face corner')
+      return mapped
+    }),
+    uvs: face.uvs.map(uv => [...uv] as Vec2),
+    materialIndex: face.materialIndex,
+  }))
+  const result: MeshData = { name: mesh.name, vertices, edges: rebuildEdges(faces), faces }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) throw new Error(`Loose-vertex cleanup produced invalid topology: ${resultValidation.errors.join('; ')}`)
+  return { mesh: result, removed }
+}
+
+
+/**
  * Reverse the winding of selected polygon faces while keeping each UV attached
  * to its original vertex corner. The operation is immutable and topology-safe.
  */
