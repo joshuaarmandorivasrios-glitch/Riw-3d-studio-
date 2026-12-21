@@ -789,3 +789,13 @@ A roadmap item is complete only when its implementation exists, automated checks
 - This is selection-only and does not mutate mesh topology or UV coordinates. Existing undo/history behavior is unchanged.
 - The preceding branch head passed all GitHub Actions checks, including TypeScript, 126 geometry tests, production build and Android-sized browser smoke tests. This new commit sequence requires its own fresh CI run before validation is claimed.
 - Commits: `7e973f0887be3b94e3df7dd5f9ebac9c8e0193ea`, `d5517fc4fabf9f96ea4ad10866a4be1cb31d8938`, `350c4e49443b0ed0cadaeca37730d28ecdd1dcf8`.
+
+
+## 2026-12-21 — Boundary edge selection shortcut
+
+- Added mobile Edge-mode **Select boundary edges** action using the existing topology-aware selector for edges used by exactly one face.
+- This complements **Select marked seams**: open borders can now be selected in one action, then marked as UV seams or inspected without manually tapping every edge.
+- Added Android-sized browser smoke-test assertions for both edge-selection shortcuts.
+- Selection is non-destructive and does not alter mesh topology, seam metadata or UV coordinates.
+- The preceding branch head's CI was still running when this entry was written; this latest head requires fresh validation.
+- Commits: `c7f4745f2c0155134af3a067e74b6f4c8fbb6c52`, `5f16eb3ece4909f112a9bc1994f3c7d9dc94d8c5`.
