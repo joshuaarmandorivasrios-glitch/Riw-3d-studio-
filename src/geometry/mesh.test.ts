@@ -564,15 +564,15 @@ describe('selected-face triangulation', () => {
     const original = structuredClone(source)
     const result = triangulateSelectedFaces(source, [0, 2])
     expect(source).toEqual(original)
-    expect(result.mesh.faces).toHaveLength(10)
-    expect(result.selectedFaceIndices).toEqual([0, 1, 2, 3])
+    expect(result.mesh.faces).toHaveLength(8)
+    expect(result.selectedFaceIndices).toEqual([0, 1, 3, 4])
     expect(result.mesh.faces.slice(0, 2).map(face => face.vertices)).toEqual([
       [4, 5, 6], [4, 6, 7],
     ])
     expect(result.mesh.faces[0].uvs).toEqual([source.faces[0].uvs[0], source.faces[0].uvs[1], source.faces[0].uvs[2]])
     expect(result.mesh.faces[1].uvs).toEqual([source.faces[0].uvs[0], source.faces[0].uvs[2], source.faces[0].uvs[3]])
     expect(result.mesh.faces[0].materialIndex).toBe(3)
-    expect(result.mesh.faces[4]).toEqual(source.faces[1])
+    expect(result.mesh.faces[2]).toEqual(source.faces[1])
     expect(result.mesh.edges).toEqual(rebuildEdges(result.mesh.faces))
     expect(validateMeshData(result.mesh)).toEqual({ valid: true, errors: [] })
   })
