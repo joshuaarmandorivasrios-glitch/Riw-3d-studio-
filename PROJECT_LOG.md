@@ -414,3 +414,12 @@ A roadmap item is complete only when its implementation exists, automated checks
 - The remaining failure was another duplicate accessible name: the guide's disabled **Extrude** action matched the real mesh-edit **Extrude** tool in Playwright strict mode.
 - Renamed only the guide action to **Try extrusion**; it still invokes the same real extrusion handler when prerequisites are met. The actual editor tool remains named **Extrude** for discoverability and test compatibility.
 - Trigger a final CI run after this log commit; no passing status is claimed until it completes.
+
+
+## Work session — 2026-12-21 · Edge-ring terminology and selection correction
+
+- Rechecked the existing selection traversal against the Blender manual before adding another selection feature. The current opposite-edge traversal across quad faces matches Edge Ring semantics: it selects non-connected opposite edges continuing through a face row. It was previously exposed under the incorrect **Select edge loop** name.
+- Renamed the geometry-selection helper to `getEdgeRingSelection`, updated its tests and changed the mobile/desktop Edge edit action and notification to **Select edge ring**. The traversal still stops at boundaries, non-quad faces and non-manifold edges; it does not modify mesh geometry.
+- This corrects the feature's terminology rather than claiming a separate Edge Loop implementation. True connected edge-loop traversal remains a distinct future task.
+- Reference: Blender Manual, Select Loops — Edge Rings: https://docs.blender.org/manual/en/5.2/modeling/meshes/selecting/loops.html
+- Next: implement true connected edge-loop traversal separately, then continue with topology operations (Dissolve, Fill and Bridge).
