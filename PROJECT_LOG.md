@@ -463,3 +463,13 @@ A roadmap item is complete only when its implementation exists, automated checks
 - GitHub Actions run #50826164175 stopped at TypeScript validation: one Bridge rejection test passed `Edge[]` where `bridgeBoundaryLoops` requires selected edge indices (`number[]`).
 - Corrected the test to pass the full list of edge indices; production geometry code was not changed.
 - The correction is committed on `feat/riw-ai-agent-foundation`. A fresh CI run must validate this exact head before Bridge is considered green.
+
+
+## Work session — 2026-12-21 · Selected coplanar Edge Dissolve
+
+- Added `dissolveCoplanarEdges(mesh, edgeIndices, tolerance)` to the geometry kernel.
+- The operation resolves selected edges by stable endpoint identity, requires exactly two incident faces, matching material, coplanarity, matching orientation, continuous per-corner UVs at the shared edge, and a single strictly convex polygon boundary.
+- Each successful dissolve rebuilds the edge list and validates the resulting mesh. The input mesh remains immutable; a failure rejects the operation rather than returning a partially edited mesh.
+- Added geometry tests for a successful diagonal dissolve, UV seam rejection, non-coplanar rejection, boundary-edge rejection, and invalid selections.
+- Added the **Dissolve edges** action to edge edit mode; it uses the existing scene history path and clears the stale edge selection after success.
+- GitHub Actions for the preceding Bridge correction were superseded by these commits. Validate the final branch head after this complete slice; do not call Bridge or Dissolve green until the latest run succeeds.
