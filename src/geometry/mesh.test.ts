@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, setEdgeSeams, preserveEdgeSeams, unwrapSeamIslands, getUvIslandFaceGroups, inspectUvOverlaps, packUvIslands, projectCurvedUVs, sculptMesh, sculptMeshStroke, separateSelectedFaces, validateMeshData, type MeshData } from './mesh'
+import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, mergeVerticesByDistance, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, setEdgeSeams, preserveEdgeSeams, unwrapSeamIslands, getUvIslandFaceGroups, inspectUvOverlaps, packUvIslands, projectCurvedUVs, sculptMesh, sculptMeshStroke, separateSelectedFaces, validateMeshData, type MeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
   it('creates separate packed UV islands at marked seams and shares UVs across uncut edges', () => {
@@ -1034,5 +1034,49 @@ describe('separate selected faces into a new mesh', () => {
     expect(() => separateSelectedFaces(source, [99])).toThrow('out-of-range')
     expect(() => separateSelectedFaces(source, source.faces.map((_, index) => index))).toThrow('Keep at least one face')
     expect(() => separateSelectedFaces({ ...source, faces: [] }, [0])).toThrow('invalid mesh')
+  })
+})
+
+
+describe('merge vertices by distance', () => {
+  const nearMesh: MeshData = {
+    name: 'near-parts',
+    vertices: [[0,0,0],[1,0,0],[0,1,0],[0.0005,0,0],[1,0,1],[0,1,1]],
+    faces: [
+      { vertices:[0,1,2], uvs:[[0,0],[1,0],[0,1]], materialIndex:0 },
+      { vertices:[3,4,5], uvs:[[0.2,0.2],[0.8,0.2],[0.2,0.8]], materialIndex:1 },
+    ],
+    edges: [[0,1],[1,2],[2,0],[3,4],[4,5],[5,3]],
+    seams: [[0,1],[3,4]],
+  }
+
+  it('welds nearby vertices transitively and keeps face UVs and material slots', () => {
+    const result = mergeVerticesByDistance(nearMesh, 0.001)
+    expect(result.mergedVertices).toBe(1)
+    expect(result.mesh.vertices).toHaveLength(5)
+    expect(result.mesh.faces).toHaveLength(2)
+    expect(result.mesh.faces.map(face => face.materialIndex)).toEqual([0,1])
+    expect(result.mesh.faces[1].uvs).toEqual([[0.2,0.2],[0.8,0.2],[0.2,0.8]])
+    expect(validateMeshData(result.mesh).valid).toBe(true)
+  })
+
+  it('remaps valid seam metadata and does not mutate the source', () => {
+    const before = JSON.stringify(nearMesh)
+    const result = mergeVerticesByDistance(nearMesh, 0.001)
+    expect(JSON.stringify(nearMesh)).toBe(before)
+    expect(result.mesh.seams).toHaveLength(1)
+    expect(result.mesh.edges).toContainEqual(result.mesh.seams![0])
+  })
+
+  it('returns the original mesh when no vertices are close enough', () => {
+    const result = mergeVerticesByDistance(nearMesh, 0.0001)
+    expect(result.mergedVertices).toBe(0)
+    expect(result.mesh).toBe(nearMesh)
+  })
+
+  it('rejects unsafe thresholds and invalid input meshes', () => {
+    expect(() => mergeVerticesByDistance(nearMesh, 0)).toThrow('greater than zero')
+    expect(() => mergeVerticesByDistance(nearMesh, 2)).toThrow('no more than 1')
+    expect(() => mergeVerticesByDistance({ ...nearMesh, edges: [] }, 0.001)).toThrow('invalid mesh')
   })
 })
