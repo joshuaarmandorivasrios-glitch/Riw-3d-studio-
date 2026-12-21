@@ -905,7 +905,6 @@ export function bridgeBoundaryLoops(mesh: MeshData, edgeIndices: number[]): Mesh
   if (edgeIndices.some(index => !Number.isInteger(index) || index < 0 || index >= mesh.edges.length)) throw new Error('Edge selection contains an out-of-range index')
   if (new Set(edgeIndices).size !== edgeIndices.length) throw new Error('Edge selection contains duplicate indices')
 
-  const selected = new Set(edgeIndices)
   const directed = new Map<number, number>()
   const incoming = new Map<number, number>()
   const materialByEdge = new Map<number, number>()
