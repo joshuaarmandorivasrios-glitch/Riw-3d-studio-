@@ -188,3 +188,6 @@
 
 /* Direct-manipulation UV island viewport */
 .uv-preview{width:100%;max-width:340px;touch-action:none;user-select:none;overflow:visible;cursor:grab}.uv-preview:active{cursor:grabbing}.uv-preview polygon{outline:none;cursor:grab;vector-effect:non-scaling-stroke}.uv-preview polygon:focus-visible{stroke:#fff;stroke-width:3}.uv-editor-note{font-size:11px;line-height:1.45;color:#aab8ad;margin:7px 0 10px}
+
+
+.uv-margin-control{display:grid;gap:6px;padding:8px 10px;border:1px solid #35443a;border-radius:8px;background:#141b16;color:#c7d2c9;font-size:11px}.uv-margin-control>span{display:flex;justify-content:space-between;gap:8px}.uv-margin-control b{color:#c6f28d;font-variant-numeric:tabular-nums}.uv-margin-control input{width:100%;min-width:0;accent-color:#b9f36c}
