@@ -192,3 +192,14 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Current validation must confirm the revised sphere test and MCP integration suite before this milestone is considered stable.
 - Branch remains `feat/mcp-connection-foundation`; draft PR #15 remains unmerged. `main` has not been modified.
 - No live Android/Termux run, remote tunnel, or ChatGPT MCP connector handshake has been performed yet. Those steps still require the local server to be started on the user's device and a secure HTTPS route to be configured.
+
+
+### CI milestone — read-only MCP foundation green
+
+- GitHub Actions run #50730313727 completed with conclusion **success** on commit `7bc8cdc81a4f87f739a2494193ab250360198a72`.
+- Verified successful steps: dependency installation, Chromium setup, TypeScript validation, geometry tests, production build and Android-sized browser smoke tests.
+- Fixed the sphere optimization E2E parser by correcting the numeric-count regular expression.
+- Added an MCP-to-editor bridge round-trip test: the MCP scene-inspection request is forwarded to the simulated editor bridge and the editor response is returned through MCP.
+- This is automated CI evidence only. The Android-sized browser test is not a physical-device test; no Termux startup, real Android viewport, public tunnel or remote ChatGPT connector handshake has been verified.
+- Draft PR #15 remains open and unmerged; `main` remains untouched.
+- Next implementation slice: expand the bridge from read-only inspection to validated, undo-aware write commands, starting with safe scene operations and explicit deletion confirmation.
