@@ -21,6 +21,8 @@
 .mesh-tools button:disabled{opacity:.35;cursor:not-allowed}
 .mesh-selection-modes{display:flex;gap:4px;width:100%;padding-bottom:4px;border-bottom:1px solid #303c32}
 .mesh-selection-modes button{flex:1;text-align:center}
+.mesh-selection-actions{display:flex;gap:5px;width:100%}
+.mesh-selection-actions button{flex:1;min-width:0}
 .mesh-selection-modes button.active{border-color:#a5d578;background:#33452e;color:#d7f4b3}
 .mesh-tools span{flex:1 1 100%;font:9px 'DM Mono';color:#91a18f}
 @media(max-width:700px){.mesh-tools{margin-bottom:12px}.mesh-tools button{padding:9px 11px;font-size:11px}}
