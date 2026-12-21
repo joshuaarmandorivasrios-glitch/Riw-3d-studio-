@@ -12,7 +12,7 @@ This branch introduces the first, read-only connection milestone between the edi
 
 ## Termux setup
 
-From the project directory:
+Use Node.js 24 or newer (the MCP SDK v2 runtime requirement) and npm. From the project directory:
 
 ```sh
 npm install
