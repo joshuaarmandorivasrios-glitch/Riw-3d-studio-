@@ -10,7 +10,7 @@ RIW 3D Studio is a mobile-first 3D editor built with React, TypeScript, Three.js
 - Primitive creation, scene hierarchy, selection, visibility, deletion, duplication and renaming.
 - Hidden objects are excluded from the live viewport render tree so their disposable mesh and reference-texture resources can be released while remaining in the scene hierarchy.
 - Performance diagnostics rank the five heaviest visible objects by estimated triangle count and show active modifier counts, helping locate geometry hotspots without changing source meshes.
-- A non-destructive optimization planning preview lets users inspect hypothetical 25%, 50% and 75% triangle-budget reductions for a selected object. It is an estimate only and does not yet perform topology-preserving decimation.
+- A conservative, undoable mesh cleanup removes redundant collinear face corners only when all incident faces and interpolated UVs agree; it preserves the surface and does not claim to decimate curved geometry. The planning preview also exposes 25%, 50% and 75% target budgets as estimates, not guaranteed reductions.
 - Move, rotate and scale gizmos, with bounded undo/redo history.
 - Versioned RIW project JSON import/export with structural validation.
 - Editable polygon topology for built-in primitives, including vertex, edge and face selection.
@@ -53,7 +53,7 @@ The GitHub Actions validation workflow runs typecheck, geometry tests, the produ
 
 The editor and geometry kernel are still under active development. The current editing milestone is not considered complete until CI passes and the interactive workflows, GLB export and mobile touch behavior are verified on an Android device.
 
-Still planned: connected-region multi-face operations, nested collections, subdivision modifiers, reusable material/texture workflows, automatic UV unwrap/seam editing, advanced glTF resource/animation import, MCP integration, shared project context, account/cloud sync, procedural vehicle and architecture workflows, advanced mesh optimization and decimation, and large-scene optimization.
+Still planned: connected-region multi-face operations, nested collections, subdivision modifiers, reusable material/texture workflows, automatic UV unwrap/seam editing, advanced glTF resource/animation import, MCP integration, shared project context, account/cloud sync, procedural vehicle and architecture workflows, general-purpose topology-preserving mesh decimation, and large-scene optimization.
 
 ## AI account and context model
 

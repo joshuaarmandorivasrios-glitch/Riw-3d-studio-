@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bevelFace, bevelFaces, createBoxMesh, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, rebuildEdges, splitEdge, splitEdges, setFaceUVs, triangulateMesh, validateMeshData } from './mesh'
+import { bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, rebuildEdges, splitEdge, splitEdges, setFaceUVs, triangulateMesh, validateMeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
   it('creates a valid closed box with eight vertices, twelve edges and six faces', () => {
@@ -182,4 +182,29 @@ describe('RIW editable mesh kernel', () => {
     mesh.faces[0].vertices[0] = 999
     expect(validateMeshData(mesh).valid).toBe(false)
   })
+
+  it('removes redundant collinear edge-split vertices while preserving shape and UVs', () => {
+    const source = splitEdge(createBoxMesh(), 0)
+    const result = simplifyCollinearVertices(source)
+    expect(source.vertices).toHaveLength(9)
+    expect(result.vertices).toHaveLength(8)
+    expect(result.faces).toHaveLength(6)
+    expect(result.faces.every(face => face.vertices.length === 4)).toBe(true)
+    expect(result.edges).toEqual(rebuildEdges(result.faces))
+    expect(validateMeshData(result).valid).toBe(true)
+    expect(result.vertices).toEqual(createBoxMesh().vertices)
+  })
+
+  it('does not remove corners whose UV coordinates are not linearly interpolated', () => {
+    const split = splitEdge(createBoxMesh(), 0)
+    split.faces[0].uvs[1] = [0.25, 0.9]
+    const result = simplifyCollinearVertices(split)
+    expect(result.vertices).toHaveLength(9)
+  })
+
+  it('rejects invalid simplification tolerances', () => {
+    expect(() => simplifyCollinearVertices(createBoxMesh(), 0)).toThrow('tolerance')
+    expect(() => simplifyCollinearVertices(createBoxMesh(), 1)).toThrow('tolerance')
+  })
+
 })

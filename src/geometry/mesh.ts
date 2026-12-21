@@ -577,3 +577,76 @@ export function bevelFace(mesh: MeshData, faceIndex: number, width: number, dept
   if (!validation.valid) throw new Error(`Bevel produced invalid topology: ${validation.errors.join('; ')}`)
   return beveled
 }
+
+
+/**
+ * Remove redundant collinear face corners without moving the surface.
+ * A corner is removable only when every incident face agrees geometrically
+ * and its per-corner UV is linearly interpolated. This conservative cleanup
+ * preserves boundaries, material assignments, UV interpolation and shape.
+ */
+export function simplifyCollinearVertices(mesh: MeshData, tolerance = 1e-7): MeshData {
+  const sourceValidation = validateMeshData(mesh)
+  if (!sourceValidation.valid) throw new Error(`Cannot simplify invalid mesh: ${sourceValidation.errors.join('; ')}`)
+  if (!Number.isFinite(tolerance) || tolerance <= 0 || tolerance > 0.01) throw new Error('Simplification tolerance must be between 0 and 0.01')
+
+  let faces: MeshFace[] = mesh.faces.map(face => ({
+    vertices: [...face.vertices],
+    uvs: face.uvs.map(([u, v]) => [u, v] as Vec2),
+    materialIndex: face.materialIndex,
+  }))
+  let changed = true
+  while (changed) {
+    changed = false
+    const candidates = new Set<number>()
+    for (const face of faces) {
+      if (face.vertices.length <= 3) continue
+      for (const vertex of face.vertices) candidates.add(vertex)
+    }
+    for (const vertexIndex of candidates) {
+      const incident = faces.map((face, index) => ({ face, index, corner: face.vertices.indexOf(vertexIndex) })).filter(entry => entry.corner >= 0)
+      if (!incident.length || incident.some(({ face }) => face.vertices.length <= 3)) continue
+      const safe = incident.every(({ face, corner }) => {
+        const previous = (corner + face.vertices.length - 1) % face.vertices.length
+        const next = (corner + 1) % face.vertices.length
+        const a = mesh.vertices[face.vertices[previous]]
+        const b = mesh.vertices[vertexIndex]
+        const c = mesh.vertices[face.vertices[next]]
+        const ab: Vec3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
+        const ac: Vec3 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]
+        const lengthSquared = ac[0] ** 2 + ac[1] ** 2 + ac[2] ** 2
+        if (lengthSquared <= tolerance * tolerance) return false
+        const t = (ab[0] * ac[0] + ab[1] * ac[1] + ab[2] * ac[2]) / lengthSquared
+        if (t <= tolerance || t >= 1 - tolerance) return false
+        const distance = Math.hypot(ab[0] - ac[0] * t, ab[1] - ac[1] * t, ab[2] - ac[2] * t)
+        if (distance > tolerance) return false
+        const uvA = face.uvs[previous]
+        const uvB = face.uvs[corner]
+        const uvC = face.uvs[next]
+        return Math.abs(uvB[0] - (uvA[0] + (uvC[0] - uvA[0]) * t)) <= tolerance
+          && Math.abs(uvB[1] - (uvA[1] + (uvC[1] - uvA[1]) * t)) <= tolerance
+      })
+      if (!safe) continue
+      faces = faces.map(face => {
+        const corner = face.vertices.indexOf(vertexIndex)
+        if (corner < 0) return face
+        return {
+          ...face,
+          vertices: face.vertices.filter((_, index) => index !== corner),
+          uvs: face.uvs.filter((_, index) => index !== corner),
+        }
+      })
+      changed = true
+      break
+    }
+  }
+
+  const used = [...new Set(faces.flatMap(face => face.vertices))].sort((a, b) => a - b)
+  const remap = new Map(used.map((oldIndex, newIndex) => [oldIndex, newIndex]))
+  const vertices = used.map(index => [...mesh.vertices[index]] as Vec3)
+  faces = faces.map(face => ({ ...face, vertices: face.vertices.map(index => remap.get(index)!) }))
+  const result: MeshData = { name: mesh.name, vertices, edges: rebuildEdges(faces), faces }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) throw new Error(`Simplification produced invalid topology: ${resultValidation.errors.join('; ')}`)
+  return result
+}

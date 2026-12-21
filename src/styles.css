@@ -110,3 +110,7 @@
 .optimization-metrics{display:grid;gap:5px}
 .optimization-metrics span{display:flex;justify-content:space-between;gap:8px;color:#87978a;font-size:8px}
 .optimization-metrics strong{color:#e0eadf;font-variant-numeric:tabular-nums}
+
+
+/* Conservative, undoable mesh cleanup action */
+.optimization-apply{width:100%;padding:9px;border:1px solid #78965a;border-radius:6px;background:#293a27;color:#d5f5b1;font:9px 'DM Mono';font-weight:700;touch-action:manipulation}.optimization-apply:focus-visible{outline:2px solid #b9f36b;outline-offset:2px}
