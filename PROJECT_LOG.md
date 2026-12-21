@@ -519,3 +519,12 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Invalid seed indices and degenerate faces are ignored; the operation changes selection only and never modifies mesh geometry.
 - Added tests for matching triangles/quads, multiple seeds, relative tolerance, degenerate faces, invalid seeds and invalid tolerance values.
 - GitHub Actions validation is required for this complete slice; no physical Android-device test is claimed.
+
+
+## Work session — 2026-12-21 · Similar face normals and material selection
+
+- Added face selection by surface-normal direction with a validated 0–180° angular threshold. Opposite winding is intentionally not treated as the same normal direction.
+- Added face selection by material index, supporting one or multiple seed faces.
+- Added editor actions for a 10° similar-normal selection and same-material selection. Both actions only change selection and never mutate geometry.
+- Added tests for aligned/perpendicular normals, reversed winding, invalid seeds, threshold validation and material groups.
+- Requires GitHub Actions validation on the final branch head; no physical-device test is claimed.
