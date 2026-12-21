@@ -30,6 +30,7 @@
 - [x] Custom editable mesh rendering, topology validation on project import and GLB export
 - [x] Vertex/edge/face selection modes with touch-friendly multi-vertex/multi-edge selection, axis translation and batch edge subdivision
 - [x] Spatially hashed merge-by-distance welding with transitive clustering, compact topology, UV/material preservation and seam remapping
+- [x] Linked vertex and edge component selection with multi-seed graph traversal
 - [x] Quad edge-loop cut through connected faces with UV interpolation and undo history
 - [x] Multi-face selection with batch extrude, inset and bevel for non-adjacent faces
 - [x] Non-destructive Array and Mirror modifier stack with evaluated viewport and GLB output
