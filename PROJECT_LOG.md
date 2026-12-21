@@ -817,3 +817,8 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Made pointer-capture invocation defensive against nullable/loosely typed event targets while retaining the browser gesture flow.
 - Corrected the sculpt brush test fixture to pass explicit box dimensions and a mesh name.
 - GitHub Actions must rerun against the updated branch head; the previous run stopped at TypeScript validation before geometry, build, or browser tests.
+
+### Geometry CI follow-up — UV pack and sculpt assertions
+- Updated the UV packing test to compare the full UV coordinate; shelf packing can legitimately place separate islands on different rows while sharing the same U coordinate.
+- Increased the sculpt stroke test brush radius so the stroke actually reaches vertices on the box fixture; the earlier radius was smaller than the nearest vertex distance and correctly produced no geometry change.
+- Both failures were test expectation/fixture issues; geometry implementation was not changed by this correction. Awaiting fresh GitHub Actions validation.
