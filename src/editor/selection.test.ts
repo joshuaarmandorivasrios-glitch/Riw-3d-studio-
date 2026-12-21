@@ -57,7 +57,7 @@ describe('edge-connected face selection', () => {
 const quadStripMesh: MeshData = {
   name: 'quad-strip',
   vertices: [[0,0,0],[1,0,0],[0,1,0],[1,1,0],[0,2,0],[1,2,0]],
-  edges: [[0,1],[1,3],[3,2],[2,0],[2,3],[3,5],[5,4],[4,2]],
+  edges: [[0,1],[1,3],[2,3],[0,2],[3,5],[4,5],[2,4]],
   faces: [
     { vertices:[0,1,3,2], uvs:[[0,0],[1,0],[1,1],[0,1]], materialIndex:0 },
     { vertices:[2,3,5,4], uvs:[[0,0],[1,0],[1,1],[0,1]], materialIndex:0 },
@@ -67,7 +67,7 @@ const quadStripMesh: MeshData = {
 describe('quad edge-loop selection', () => {
   it('walks through opposite edges across connected quads', async () => {
     const { getEdgeLoopSelection } = await import('./selection')
-    expect(getEdgeLoopSelection(quadStripMesh, [0])).toEqual([0,4,6])
+    expect(getEdgeLoopSelection(quadStripMesh, [0])).toEqual([0,2,5])
   })
 
   it('keeps valid seed edges and ignores invalid indices', async () => {
@@ -85,6 +85,6 @@ describe('quad edge-loop selection', () => {
         { vertices:[2,3,5], uvs:[[0,0],[1,0],[1,1]], materialIndex:0 },
       ],
     }
-    expect(getEdgeLoopSelection(mesh, [0])).toEqual([0,4])
+    expect(getEdgeLoopSelection(mesh, [0])).toEqual([0,2])
   })
 })
