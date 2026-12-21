@@ -246,7 +246,8 @@ describe('similar face normal and material selection', () => {
   }
   it('selects faces with aligned normals and respects the angular threshold',()=>{
     expect(getSimilarFaceNormalSelection(angled,[0],5)).toEqual([0,2])
-    expect(getSimilarFaceNormalSelection(angled,[0],90)).toEqual([0,2])
+    expect(getSimilarFaceNormalSelection(angled,[0],89)).toEqual([0,2])
+    expect(getSimilarFaceNormalSelection(angled,[0],90)).toEqual([0,1,2])
     expect(getSimilarFaceNormalSelection(angled,[1],5)).toEqual([1])
   })
   it('matches normal direction, not opposite winding, and ignores invalid seeds',()=>{
