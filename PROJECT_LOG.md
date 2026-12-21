@@ -395,3 +395,12 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Repaired the guided workflow's accessible button names after the Android browser suite detected duplicate exact names (`Create` and `Face`). The guide actions now use distinct labels so existing mobile tests can target the original editor controls reliably.
 - CI run #50813168173: TypeScript validation, geometry tests and production build passed; 22 browser checks passed, while 3 Android-sized browser checks failed due to duplicate accessible button names introduced by the guide. The labels have been disambiguated in the latest source; a new CI run is required to verify the repair.
 - Next: implement a separate, well-defined edge-ring traversal and then topology operations such as dissolve, fill and bridge. Edge ring is intentionally not conflated with edge loop.
+
+
+## Work session — 2026-12-21 · Android guide locator regression
+
+- Investigated GitHub Actions run #50814169280. TypeScript, geometry tests and production build passed; 22 of 25 Android-sized browser tests passed.
+- The three browser failures shared one cause: Playwright's accessible-name matching treated the guide labels **Open create panel** and **Face mode** as matches for the existing **Create** and **Face** controls.
+- Renamed the guide actions to **Open object panel** and **Polygon mode**, avoiding those overlapping words while preserving the same editor actions.
+- A fresh CI run is required to confirm the Android-sized browser suite; no pass is claimed yet.
+- Continue with Edge Ring only after the UX regression is verified. 
