@@ -156,7 +156,7 @@ test('mesh editing controls remain reachable in the Android-sized layout', async
   await expect(page.getByRole('button', { name: 'Assign to selected faces' })).toBeDisabled()
   await page.getByRole('button', { name: 'Import', exact: true }).first().tap()
   await page.locator('input[type="file"][accept="image/png,image/jpeg,image/webp"]').setInputFiles({ name: 'checker.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNoaGj4DwAFhAKAjM1mJgAAAABJRU5ErkJggg==', 'base64') })
-  await expect(page.getByText(/checker\.png/)).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Face material slots' }).getByText('checker.png')).toBeVisible()
   const textureSaved = await page.evaluate(() => JSON.parse(localStorage.getItem('riw3d-scene') || '[]').some((item: any) => item.materials?.some((slot: any) => slot.mapName === 'checker.png' && slot.mapData?.startsWith('data:image/png;base64,'))))
   expect(textureSaved).toBe(true)
   await page.getByRole('button', { name: 'Import', exact: true }).nth(1).tap()
