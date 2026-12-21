@@ -960,14 +960,14 @@ describe('UV island selection, overlap inspection and packing', () => {
     const projected=projectCurvedUVs(octahedron,octahedron.faces.map((_,i)=>i),0.01)
     expect(validateMeshData(projected).valid).toBe(true)
     expect(projected.faces.flatMap(face=>face.uvs).every(([u,v])=>Number.isFinite(u)&&Number.isFinite(v)&&u>=0&&u<=1&&v>=0&&v<=1)).toBe(true)
-    const box=createBoxMesh('degenerate spherical charts')
+    const box=createBoxMesh(1,1,1,'degenerate spherical charts')
     expect(validateMeshData(projectCurvedUVs(box,box.faces.map((_,i)=>i),0.01)).valid).toBe(true)
   })
 })
 
 describe('sculpt brush kernel', () => {
   it('draws within a smooth bounded radius without changing the source', () => {
-    const mesh=createBoxMesh('sculpt')
+    const mesh=createBoxMesh(1,1,1,'sculpt')
     const before=JSON.stringify(mesh.vertices)
     const sculpted=sculptMesh(mesh,[0.5,0.5,0.5],2,0.5,'draw')
     expect(JSON.stringify(mesh.vertices)).toBe(before)
