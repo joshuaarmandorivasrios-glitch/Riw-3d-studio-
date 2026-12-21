@@ -92,9 +92,45 @@ describe('RIW editable mesh kernel', () => {
       uvs.flat().forEach(value => expect(value).toBeGreaterThanOrEqual(0))
       uvs.flat().forEach(value => expect(value).toBeLessThanOrEqual(1))
     })
-    const centers = islands.map(uvs => uvs.reduce((sum, uv) => [sum[0]+uv[0],sum[1]+uv[1]] as [number,number],[0,0]).map(value=>value/uvs.length))
-    expect(new Set(centers.map(center => center.map(value=>Math.floor(value*2)).join(':'))).size).toBe(3)
+    const bounds = islands.map(uvs => ({
+      minU: Math.min(...uvs.map(uv => uv[0])), maxU: Math.max(...uvs.map(uv => uv[0])),
+      minV: Math.min(...uvs.map(uv => uv[1])), maxV: Math.max(...uvs.map(uv => uv[1])),
+    }))
+    for (let i = 0; i < bounds.length; i += 1) {
+      for (let j = i + 1; j < bounds.length; j += 1) {
+        const separated = bounds[i].maxU <= bounds[j].minU + 1e-8 ||
+          bounds[j].maxU <= bounds[i].minU + 1e-8 ||
+          bounds[i].maxV <= bounds[j].minV + 1e-8 ||
+          bounds[j].maxV <= bounds[i].minV + 1e-8
+        expect(separated).toBe(true)
+      }
+    }
     expect(validateMeshData(result).valid).toBe(true)
+  })
+
+  it('packs all six box faces into a non-overlapping atlas with consistent bounds', () => {
+    const source = createBoxMesh()
+    const original = structuredClone(source)
+    const result = planarUnwrapFaces(source, [0, 1, 2, 3, 4, 5], 0.025)
+    expect(source).toEqual(original)
+    const bounds = result.faces.map(face => ({
+      minU: Math.min(...face.uvs.map(uv => uv[0])), maxU: Math.max(...face.uvs.map(uv => uv[0])),
+      minV: Math.min(...face.uvs.map(uv => uv[1])), maxV: Math.max(...face.uvs.map(uv => uv[1])),
+    }))
+    bounds.forEach(box => {
+      expect(box.minU).toBeGreaterThanOrEqual(-1e-8)
+      expect(box.minV).toBeGreaterThanOrEqual(-1e-8)
+      expect(box.maxU).toBeLessThanOrEqual(1 + 1e-8)
+      expect(box.maxV).toBeLessThanOrEqual(1 + 1e-8)
+    })
+    for (let i = 0; i < bounds.length; i += 1) {
+      for (let j = i + 1; j < bounds.length; j += 1) {
+        const gapU = Math.max(bounds[j].minU - bounds[i].maxU, bounds[i].minU - bounds[j].maxU)
+        const gapV = Math.max(bounds[j].minV - bounds[i].maxV, bounds[i].minV - bounds[j].maxV)
+        expect(Math.max(gapU, gapV)).toBeGreaterThan(0.045)
+      }
+    }
+    expect(validateMeshData(result)).toEqual({ valid: true, errors: [] })
   })
 
   it('preserves unselected UVs and rejects invalid unwrap requests', () => {
