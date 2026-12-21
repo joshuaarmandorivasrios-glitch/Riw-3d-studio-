@@ -1963,6 +1963,187 @@ export function unwrapSeamIslands(mesh: MeshData, faceIndices: number[], margin 
   return result
 }
 
+
+export type UVOverlap = { faceA: number; faceB: number; area: number }
+
+/** Return face groups whose shared edges have matching UV coordinates at both endpoints. */
+export function getUvIslandFaceGroups(mesh: MeshData, faceIndices: number[] = mesh.faces.map((_, index) => index), epsilon = 1e-7): number[][] {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot inspect UV islands on invalid mesh: ${validation.errors.join('; ')}`)
+  if (!Array.isArray(faceIndices) || faceIndices.some(index => !Number.isInteger(index) || index < 0 || index >= mesh.faces.length) || new Set(faceIndices).size !== faceIndices.length) throw new Error('UV island selection contains invalid or duplicate faces')
+  if (!Number.isFinite(epsilon) || epsilon < 0 || epsilon > 0.01) throw new Error('UV island epsilon must be between 0 and 0.01')
+  const selected = new Set(faceIndices)
+  const edgeUses = new Map<string, { face: number; a: number; b: number; uvA: Vec2; uvB: Vec2 }[]>()
+  for (const faceIndex of faceIndices) {
+    const face = mesh.faces[faceIndex]
+    for (let corner = 0; corner < face.vertices.length; corner += 1) {
+      const next = (corner + 1) % face.vertices.length
+      const a = face.vertices[corner], b = face.vertices[next]
+      const key = edgeKey(a, b)
+      const uses = edgeUses.get(key) ?? []
+      uses.push({ face: faceIndex, a, b, uvA: face.uvs[corner], uvB: face.uvs[next] })
+      edgeUses.set(key, uses)
+    }
+  }
+  const adjacency = new Map(faceIndices.map(index => [index, new Set<number>()]))
+  const same = (a: Vec2, b: Vec2) => Math.abs(a[0]-b[0]) <= epsilon && Math.abs(a[1]-b[1]) <= epsilon
+  for (const uses of edgeUses.values()) {
+    if (uses.length !== 2) continue
+    const [a,b] = uses
+    if (selected.has(a.face) && selected.has(b.face) &&
+      same(a.uvA, b.a === a.a ? b.uvA : b.uvB) &&
+      same(a.uvB, b.b === a.b ? b.uvB : b.uvA)) {
+      adjacency.get(a.face)?.add(b.face)
+      adjacency.get(b.face)?.add(a.face)
+    }
+  }
+  const groups:number[][]=[]
+  const visited=new Set<number>()
+  for(const start of faceIndices){
+    if(visited.has(start))continue
+    const group:number[]=[],queue=[start];visited.add(start)
+    while(queue.length){const current=queue.shift()!;group.push(current);for(const next of adjacency.get(current)??[]){if(!visited.has(next)){visited.add(next);queue.push(next)}}}
+    groups.push(group.sort((a,b)=>a-b))
+  }
+  return groups
+}
+
+/** Detect positive-area overlaps between UV triangles. Shared borders alone are not overlaps. */
+export function inspectUvOverlaps(mesh: MeshData, faceIndices: number[] = mesh.faces.map((_, index) => index): UVOverlap[] {
+  const validation=validateMeshData(mesh)
+  if(!validation.valid)throw new Error(`Cannot inspect UV overlaps on invalid mesh: ${validation.errors.join('; ')}`)
+  if(!Array.isArray(faceIndices)||new Set(faceIndices).size!==faceIndices.length||faceIndices.some(i=>!Number.isInteger(i)||i<0||i>=mesh.faces.length))throw new Error('UV overlap selection contains invalid or duplicate faces')
+  const selected=[...faceIndices].sort((a,b)=>a-b)
+  const triangles=selected.flatMap(faceIndex=>triangulatePolygonCorners(mesh,mesh.faces[faceIndex]).map(corners=>({face:faceIndex,points:corners.map(corner=>mesh.faces[faceIndex].uvs[corner]) as Vec2[]})))
+  if(triangles.length>2000)throw new Error('UV overlap inspection is limited to 2,000 selected triangles for safe performance')
+  const signedArea=(poly:Vec2[])=>poly.reduce((sum,p,i)=>{const q=poly[(i+1)%poly.length];return sum+p[0]*q[1]-q[0]*p[1]},0)/2
+  const cross=(a:Vec2,b:Vec2,p:Vec2)=>(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0])
+  const clip=(subject:Vec2[],clipper:Vec2[])=>{
+    let output=subject
+    const orientation=Math.sign(signedArea(clipper))||1
+    for(let i=0;i<clipper.length;i++){
+      const a=clipper[i],b=clipper[(i+1)%clipper.length],input=output;output=[]
+      if(!input.length)break
+      for(let j=0;j<input.length;j++){
+        const current=input[j],previous=input[(j+input.length-1)%input.length]
+        const ci=cross(a,b,current)*orientation>=-1e-10,pi=cross(a,b,previous)*orientation>=-1e-10
+        if(ci!==pi){const dx=current[0]-previous[0],dy=current[1]-previous[1],ex=b[0]-a[0],ey=b[1]-a[1];const den=dx*ey-dy*ex;if(Math.abs(den)>1e-14){const t=((a[0]-previous[0])*ey-(a[1]-previous[1])*ex)/den;output.push([previous[0]+t*dx,previous[1]+t*dy])}}
+        if(ci)output.push(current)
+      }
+    }
+    return output
+  }
+  const overlaps=new Map<string,UVOverlap>()
+  for(let i=0;i<triangles.length;i++)for(let j=i+1;j<triangles.length;j++){
+    const a=triangles[i],b=triangles[j]
+    if(a.face===b.face)continue
+    const intersection=clip(a.points,b.points)
+    if(intersection.length<3)continue
+    const area=Math.abs(signedArea(intersection))
+    if(area<=1e-9)continue
+    const key=`${Math.min(a.face,b.face)}:${Math.max(a.face,b.face)}`
+    const previous=overlaps.get(key)
+    overlaps.set(key,{faceA:Math.min(a.face,b.face),faceB:Math.max(a.face,b.face),area:(previous?.area??0)+area})
+  }
+  return [...overlaps.values()].sort((a,b)=>a.faceA-b.faceA||a.faceB-b.faceB)
+}
+
+/** Pack existing UV islands into a normalized 0–1 atlas using a deterministic rotated shelf packer. */
+export function packUvIslands(mesh: MeshData, faceIndices: number[] = mesh.faces.map((_, index) => index), margin = 0.015): MeshData {
+  const validation=validateMeshData(mesh)
+  if(!validation.valid)throw new Error(`Cannot pack UVs on invalid mesh: ${validation.errors.join('; ')}`)
+  if(!Number.isFinite(margin)||margin<0||margin>=0.25)throw new Error('UV packing margin must be between 0 and 0.25')
+  const groups=getUvIslandFaceGroups(mesh,faceIndices)
+  if(!groups.length)throw new Error('Select at least one UV island to pack')
+  const islands=groups.map((faces,index)=>{
+    const points=faces.flatMap(face=>mesh.faces[face].uvs)
+    const minU=Math.min(...points.map(p=>p[0])),maxU=Math.max(...points.map(p=>p[0]))
+    const minV=Math.min(...points.map(p=>p[1])),maxV=Math.max(...points.map(p=>p[1]))
+    if(maxU-minU<1e-10||maxV-minV<1e-10)throw new Error(`UV island ${index+1} has zero area`)
+    return {faces,minU,maxU,minV,maxV,width:maxU-minU,height:maxV-minV,index}
+  })
+  const ordered=[...islands].sort((a,b)=>Math.max(b.width,b.height)-Math.max(a.width,a.height)||b.width*b.height-a.width*a.height||a.index-b.index)
+  type Place={x:number;y:number;rotated:boolean}
+  const pack=(scale:number):Map<number,Place>|null=>{
+    let x=0,y=0,shelf=0;const result=new Map<number,Place>()
+    for(const island of ordered){
+      const options=[{w:island.width*scale+2*margin,h:island.height*scale+2*margin,rotated:false},{w:island.height*scale+2*margin,h:island.width*scale+2*margin,rotated:true}].filter(o=>o.w<=1+1e-10&&o.h<=1+1e-10)
+      if(!options.length)return null
+      let chosen=options.filter(o=>x+o.w<=1+1e-10).sort((a,b)=>Math.max(shelf,a.h)-Math.max(shelf,b.h)||a.w-b.w)[0]
+      if(!chosen){y+=shelf;x=0;shelf=0;chosen=[...options].sort((a,b)=>a.h-b.h||a.w-b.w)[0]}
+      if(y+chosen.h>1+1e-10)return null
+      result.set(island.index,{x:x+margin,y:y+margin,rotated:chosen.rotated});x+=chosen.w;shelf=Math.max(shelf,chosen.h)
+    }
+    return result
+  }
+  if(!pack(0))throw new Error('UV margins are too large to fit all selected islands')
+  let low=0,high=1
+  for(let i=0;i<48;i++){const mid=(low+high)/2;if(pack(mid))low=mid;else high=mid}
+  const placements=pack(low);if(!placements)throw new Error('UV packing failed')
+  const faces=mesh.faces.map(face=>({...face,vertices:[...face.vertices],uvs:face.uvs.map(([u,v])=>[u,v] as Vec2)}))
+  islands.forEach(island=>{
+    const place=placements.get(island.index)!
+    for(const faceIndex of island.faces)faces[faceIndex].uvs=mesh.faces[faceIndex].uvs.map(([u,v])=>{
+      const x=u-island.minU,y=v-island.minV
+      return place.rotated?[place.x+y*low,1-(place.y+(island.maxU-u)*low)]:[place.x+x*low,1-(place.y+y*low)]
+    })
+  })
+  const result={...mesh,faces}
+  const resultValidation=validateMeshData(result)
+  if(!resultValidation.valid)throw new Error(`UV packing produced invalid mesh: ${resultValidation.errors.join('; ')}`)
+  return result
+}
+
+/** Project selected faces with a spherical longitude/latitude map, then pack the resulting charts. */
+export function projectCurvedUVs(mesh: MeshData, faceIndices: number[], margin=0.015): MeshData {
+  const validation=validateMeshData(mesh)
+  if(!validation.valid)throw new Error(`Cannot project UVs on invalid mesh: ${validation.errors.join('; ')}`)
+  if(!Array.isArray(faceIndices)||!faceIndices.length||new Set(faceIndices).size!==faceIndices.length||faceIndices.some(i=>!Number.isInteger(i)||i<0||i>=mesh.faces.length))throw new Error('Select valid faces for curved UV projection')
+  const used=[...new Set(faceIndices.flatMap(i=>mesh.faces[i].vertices))]
+  const center:Vec3=[0,0,0]
+  for(const i of used){center[0]+=mesh.vertices[i][0]/used.length;center[1]+=mesh.vertices[i][1]/used.length;center[2]+=mesh.vertices[i][2]/used.length}
+  const faces=mesh.faces.map((face,index)=>({...face,vertices:[...face.vertices],uvs:face.uvs.map(([u,v])=>[u,v] as Vec2)}))
+  for(const faceIndex of faceIndices){
+    const face=mesh.faces[faceIndex]
+    const raw=face.vertices.map(index=>{const p=mesh.vertices[index],dx=p[0]-center[0],dy=p[1]-center[1],dz=p[2]-center[2],r=Math.hypot(dx,dy,dz);if(r<1e-10)throw new Error('Curved projection cannot map a vertex at the projection center');return [Math.atan2(dz,dx)/(2*Math.PI)+0.5,Math.asin(Math.max(-1,Math.min(1,dy/r)))/Math.PI+0.5] as Vec2})
+    const values=raw.map(p=>[...p] as Vec2)
+    if(Math.max(...values.map(p=>p[0]))-Math.min(...values.map(p=>p[0]))>0.5)for(const p of values)if(p[0]<0.5)p[0]+=1
+    faces[faceIndex].uvs=values
+  }
+  return packUvIslands({...mesh,faces},faceIndices,margin)
+}
+
+export type SculptBrush = 'draw'|'inflate'|'smooth'
+
+/** Apply a bounded, smooth-falloff sculpt brush around a local-space point. */
+export function sculptMesh(mesh: MeshData, center: Vec3, radius: number, strength: number, brush: SculptBrush='draw'): MeshData {
+  const validation=validateMeshData(mesh)
+  if(!validation.valid)throw new Error(`Cannot sculpt invalid mesh: ${validation.errors.join('; ')}`)
+  if(!Array.isArray(center)||center.length!==3||!center.every(Number.isFinite)||!Number.isFinite(radius)||radius<=0||!Number.isFinite(strength)||strength<0||strength>1)throw new Error('Sculpt center, radius and strength are outside safe limits')
+  if(!['draw','inflate','smooth'].includes(brush))throw new Error('Unknown sculpt brush')
+  const normals=mesh.vertices.map(()=>[0,0,0] as Vec3),neighbors=mesh.vertices.map(()=>new Set<number>())
+  for(const face of mesh.faces){const ids=face.vertices,origin=mesh.vertices[ids[0]];for(let i=1;i<ids.length-1;i++){const a=mesh.vertices[ids[i]],b=mesh.vertices[ids[i+1]],u:[number,number,number]=[a[0]-origin[0],a[1]-origin[1],a[2]-origin[2]],v:[number,number,number]=[b[0]-origin[0],b[1]-origin[1],b[2]-origin[2]],n:[number,number,number]=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];for(const id of ids){normals[id][0]+=n[0];normals[id][1]+=n[1];normals[id][2]+=n[2]}}for(let i=0;i<ids.length;i++){neighbors[ids[i]].add(ids[(i+1)%ids.length]);neighbors[ids[(i+1)%ids.length]].add(ids[i])}}
+  const vertices=mesh.vertices.map(([x,y,z],index)=>{
+    const dx=x-center[0],dy=y-center[1],dz=z-center[2],distance=Math.hypot(dx,dy,dz)
+    if(distance>=radius)return [x,y,z] as Vec3
+    const t=1-distance/radius,falloff=t*t*(3-2*t)
+    if(brush==='smooth'){
+      const adjacent=[...neighbors[index]]
+      if(!adjacent.length)return [x,y,z] as Vec3
+      const average:Vec3=[0,0,0];for(const id of adjacent){average[0]+=mesh.vertices[id][0]/adjacent.length;average[1]+=mesh.vertices[id][1]/adjacent.length;average[2]+=mesh.vertices[id][2]/adjacent.length}
+      return [x+(average[0]-x)*strength*falloff,y+(average[1]-y)*strength*falloff,z+(average[2]-z)*strength*falloff] as Vec3
+    }
+    const normal=normals[index],length=Math.hypot(...normal)
+    const direction=brush==='inflate'&&distance>1e-10?[dx/distance,dy/distance,dz/distance] as Vec3:length>1e-10?[normal[0]/length,normal[1]/length,normal[2]/length] as Vec3:[0,1,0] as Vec3
+    const amount=strength*radius*0.2*falloff
+    return [x+direction[0]*amount,y+direction[1]*amount,z+direction[2]*amount] as Vec3
+  })
+  const result:MeshData={...mesh,vertices,edges:mesh.edges.map(edge=>[...edge] as Edge),faces:mesh.faces.map(face=>({...face,vertices:[...face.vertices],uvs:face.uvs.map(([u,v])=>[u,v] as Vec2)}))}
+  const resultValidation=validateMeshData(result)
+  if(!resultValidation.valid)throw new Error(`Sculpt operation produced invalid mesh: ${resultValidation.errors.join('; ')}`)
+  return result
+}
+
 export function transformFaceUVs(mesh: MeshData, faceIndices: number[], transform: UVTransform): MeshData {
   const validation = validateMeshData(mesh)
   if (!validation.valid) throw new Error(`Cannot transform UVs on invalid mesh: ${validation.errors.join('; ')}`)
