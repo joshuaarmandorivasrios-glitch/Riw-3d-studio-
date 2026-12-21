@@ -32,9 +32,9 @@ function createEditableMesh(item:Item):MeshData {
   try{return geometryToMeshData(geometry,item.name)}finally{geometry.dispose()}
 }
 function ensureSecondUv(geometry:THREE.BufferGeometry) {
-  if(!geometry.getAttribute('uv2')) {
+  if(!geometry.getAttribute('uv2')||!geometry.getAttribute('uv1')) {
     const uv=geometry.getAttribute('uv')
-    if(uv)geometry.setAttribute('uv2',uv.clone())
+    if(uv){if(!geometry.getAttribute('uv2'))geometry.setAttribute('uv2',uv.clone());if(!geometry.getAttribute('uv1'))geometry.setAttribute('uv1',uv.clone())}
   }
   return geometry
 }
@@ -699,6 +699,7 @@ export default function App() {
             result.setAttribute('position',new THREE.Float32BufferAttribute(buffers.positions,3))
             result.setAttribute('uv',new THREE.Float32BufferAttribute(buffers.uvs,2))
             result.setAttribute('uv2',new THREE.Float32BufferAttribute(buffers.uv2s,2))
+            result.setAttribute('uv1',new THREE.Float32BufferAttribute(buffers.uv2s,2))
             applyMaterialGroups(result,buffers.faceIds,evaluatedMeshData,item.materials?.length??1)
             result.computeVertexNormals()
             return result
