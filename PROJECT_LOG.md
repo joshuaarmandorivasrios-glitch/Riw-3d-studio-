@@ -375,5 +375,5 @@ A roadmap item is complete only when its implementation exists, automated checks
 - UVs remain face-corner data and interpolate per face to preserve seams.
 - Added non-destructive Subdivision modifier with levels 1–3, a 100,000-face safety ceiling and editor controls.
 - Added tests for cube topology counts, multi-level evaluation, UV data, non-destructive source preservation and unsafe levels.
-- Validation is pending on the resulting commit; no passing CI or Android test is claimed yet.
+- GitHub Actions runs triggered by the per-file commits were cancelled by subsequent pushes. A final validation run is being triggered after the implementation batch; no passing CI or Android test is claimed until that run completes.
 - Next: edge loop/ring selection, Dissolve, Fill and Bridge, followed by Boolean and sculpt foundations.
