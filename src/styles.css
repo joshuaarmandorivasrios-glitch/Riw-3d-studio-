@@ -65,7 +65,7 @@
 @media(max-width:700px){.fps-counter{left:10px;top:10px;padding:5px 7px;font-size:8px}.fps-counter b{font-size:10px}}
 
 /* Expandable renderer diagnostics */
-.fps-counter{pointer-events:auto;cursor:pointer;font:inherit}
+.fps-counter{position:absolute;z-index:20;pointer-events:auto!important;cursor:pointer;font:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent;min-height:32px}
 .fps-counter:focus-visible{outline:2px solid #b9f36c;outline-offset:3px}
 .fps-more{margin-left:2px;color:#819080;font-size:11px}
 .performance-panel{position:absolute;left:14px;top:48px;z-index:3;display:grid;grid-template-columns:1fr auto;gap:7px 18px;min-width:190px;padding:11px 12px;border:1px solid #39463c;border-radius:8px;background:#111813ed;color:#aab8ac;font:9px 'DM Mono';backdrop-filter:blur(8px);pointer-events:none}
