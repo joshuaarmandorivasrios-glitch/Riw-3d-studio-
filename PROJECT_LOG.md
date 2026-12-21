@@ -61,7 +61,7 @@ Status key: `[x]` implemented in code (not necessarily fully validated), `[~]` i
 ### Track B — Modeling and geometry (Blender-like workflow)
 
 - [ ] B1. Complete object/edit mode architecture and robust selection tools.
-- [ ] B2. Connected-region selection, grow/shrink selection, loop/ring selection and selection filters.
+- [~] B2. Connected-region face selection, grow/shrink face selection implemented with tests; edge loop/ring selection and selection filters remain pending.
 - [ ] B3. Robust mesh operations: merge/weld, dissolve, fill, bridge, inset/extrude variants, knife/cut and normals tools.
 - [ ] B4. Subdivision Surface modifier with Catmull–Clark evaluation and editable levels.
 - [ ] B5. Boolean modifier/operations (union, difference, intersection) with topology validation.
@@ -342,3 +342,15 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Confirmed the RIW project is different: its current editor bridge is loopback-only (`127.0.0.1:8787`) and the browser connects to `ws://127.0.0.1:8787/bridge`. It has no hosted relay or ChatGPT connector registered in this session.
 - Therefore the Rustudio connection cannot simply be redirected to RIW. RIW needs a secure hosted relay / remote MCP deployment path, and ChatGPT custom MCP support is currently web-only for Business and Enterprise/Edu workspaces, not the user's Free Android app.
 - No token, tunnel, public endpoint, or alternate model provider was introduced. PR #15 remains open and draft; `main` remains untouched.
+
+
+## Work session — 2026-12-21 · Blender-like modeling foundation
+
+- Continued only on `feat/riw-ai-agent-foundation`; PR #15 and `main` were not modified.
+- Audited the current README, master roadmap, editor shell, geometry kernel, modifier evaluator and touch UI before selecting the next modeling slice.
+- Implemented edge-connected face adjacency based on shared mesh edges (not shared vertices), one-ring Grow, boundary Shrink and full Linked-region selection.
+- Integrated the three face-selection actions into the existing mobile mesh-edit panel.
+- Added Vitest coverage for shared-edge adjacency, vertex-only non-adjacency, grow/shrink behavior, isolated faces, connected-region traversal and invalid indices.
+- Pending validation: GitHub Actions must run on this exact feature-branch head. These operations are not marked complete until CI passes and the mobile interaction is verified.
+- Next modeling slices: edge loop/ring selection; weld/merge/dissolve/fill/bridge; mesh diagnostics; subdivision and boolean workflows; then expanded materials/UV, lights/cameras, animation, import/export, autosave/recovery and mobile performance.
+- ChatGPT connection remains deliberately deferred until the editor itself is substantially complete and a supported connection surface is available.
