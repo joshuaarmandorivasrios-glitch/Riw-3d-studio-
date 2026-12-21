@@ -404,6 +404,63 @@ export function moveVerticesProportionally(
   return result
 }
 
+
+/**
+ * Slide valence-two vertices along their local edge-chain tangent.
+ * The signed amount is a fraction of the shorter incident edge length,
+ * bounded to [-1, 1]. Topology, face-corner UVs, materials and seam metadata
+ * are retained; only selected vertex coordinates change.
+ */
+export function slideVertices(mesh: MeshData, vertexIndices: number[], amount: number): MeshData {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot slide vertices on invalid mesh: ${validation.errors.join('; ')}`)
+  if (!Array.isArray(vertexIndices) || vertexIndices.length === 0) throw new Error('Vertex slide requires at least one selected vertex')
+  if (new Set(vertexIndices).size !== vertexIndices.length) throw new Error('Vertex slide selection contains duplicate indices')
+  if (vertexIndices.some(index => !Number.isInteger(index) || index < 0 || index >= mesh.vertices.length)) throw new Error('Vertex slide selection contains an invalid index')
+  if (!Number.isFinite(amount) || amount < -1 || amount > 1) throw new Error('Vertex slide amount must be between -1 and 1')
+
+  const neighbors = mesh.vertices.map(() => new Set<number>())
+  for (const [a, b] of mesh.edges) {
+    neighbors[a].add(b)
+    neighbors[b].add(a)
+  }
+  const selected = new Set(vertexIndices)
+  const vertices = mesh.vertices.map(point => [...point] as Vec3)
+
+  for (const index of selected) {
+    const adjacent = [...neighbors[index]]
+    if (adjacent.length !== 2) {
+      throw new Error(`Vertex ${index} cannot slide: exactly two connected edges are required`)
+    }
+    const current = mesh.vertices[index]
+    const previous = mesh.vertices[adjacent[0]]
+    const next = mesh.vertices[adjacent[1]]
+    const incoming: Vec3 = [current[0] - previous[0], current[1] - previous[1], current[2] - previous[2]]
+    const outgoing: Vec3 = [next[0] - current[0], next[1] - current[1], next[2] - current[2]]
+    const incomingLength = Math.hypot(...incoming)
+    const outgoingLength = Math.hypot(...outgoing)
+    if (incomingLength <= 1e-10 || outgoingLength <= 1e-10) throw new Error(`Vertex ${index} cannot slide along a zero-length edge`)
+    const tangent: Vec3 = [
+      incoming[0] / incomingLength + outgoing[0] / outgoingLength,
+      incoming[1] / incomingLength + outgoing[1] / outgoingLength,
+      incoming[2] / incomingLength + outgoing[2] / outgoingLength,
+    ]
+    const tangentLength = Math.hypot(...tangent)
+    if (tangentLength <= 1e-10) throw new Error(`Vertex ${index} has an ambiguous slide direction`)
+    const distance = Math.min(incomingLength, outgoingLength) * amount / tangentLength
+    vertices[index] = [
+      current[0] + tangent[0] * distance,
+      current[1] + tangent[1] * distance,
+      current[2] + tangent[2] * distance,
+    ]
+  }
+
+  const result: MeshData = { ...mesh, vertices }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) throw new Error(`Vertex slide produced invalid topology: ${resultValidation.errors.join('; ')}`)
+  return result
+}
+
 /** Split an existing edge by inserting a midpoint into every incident face loop. */
 export function splitEdge(mesh: MeshData, edgeIndex: number): MeshData {
   const validation = validateMeshData(mesh)
