@@ -456,3 +456,10 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Added tests for two-loop bridging, quad/UV output, source immutability and invalid selections.
 - Added the operation to the edge-edit panel. Automated validation is pending on the consolidated branch head; no Android-device result is claimed.
 - Next: implement conservative Dissolve for selected coplanar internal edges, preserving material and UV continuity.
+
+
+## CI correction — Bridge boundary-edge test
+
+- GitHub Actions run #50826164175 stopped at TypeScript validation: one Bridge rejection test passed `Edge[]` where `bridgeBoundaryLoops` requires selected edge indices (`number[]`).
+- Corrected the test to pass the full list of edge indices; production geometry code was not changed.
+- The correction is committed on `feat/riw-ai-agent-foundation`. A fresh CI run must validate this exact head before Bridge is considered green.
