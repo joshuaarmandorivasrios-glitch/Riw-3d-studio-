@@ -153,6 +153,8 @@ test('mesh editing controls remain reachable in the Android-sized layout', async
   await expect(page.getByRole('button', { name: 'Inset' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Bevel', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Planar unwrap selected' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Unwrap seam islands' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Unwrap seam islands' })).toBeDisabled()
   await expect(page.getByRole('region', { name: 'Face material slots' })).toBeVisible()
   await page.getByRole('button', { name: '+ Add slot' }).tap()
   await expect(page.getByRole('button', { name: /Material 2/ })).toBeVisible()
