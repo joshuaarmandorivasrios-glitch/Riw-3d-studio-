@@ -234,7 +234,7 @@ export default function App() {
     const target=items.find(item=>item.id===itemId)
     if(!target)return
     try{
-      const source=createEditableMesh(target)
+      const source=target.meshData?evaluateMeshModifiers(target.meshData,target.modifiers??[]):createEditableMesh(target)
       const planarMerged=mergeCoplanarTriangles(source)
       const optimized=simplifyCollinearVertices(planarMerged)
       const before=source.faces.reduce((sum,face)=>sum+face.vertices.length-2,0)
