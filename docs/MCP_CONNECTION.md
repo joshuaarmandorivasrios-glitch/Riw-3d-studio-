@@ -38,8 +38,14 @@ Open the editor in the browser on the same Android device. The header should sho
 - `riw3d_object_visibility`: sets object visibility.
 - `riw3d_object_duplicate`: duplicates an existing object.
 - `riw3d_object_delete`: deletes an object only when the caller explicitly supplies `confirm=true`.
+- `riw3d_mesh_extrude_faces`: extrudes selected polygon faces.
+- `riw3d_mesh_inset_faces`: insets selected polygon faces.
+- `riw3d_mesh_bevel_faces`: applies a bevel operation to selected faces.
+- `riw3d_mesh_move_vertices`: moves selected vertices by an XYZ delta.
+- `riw3d_mesh_subdivide_edges`: splits selected edges at their midpoints.
+- `riw3d_mesh_loop_cut`: performs a topology-aware loop cut from an edge.
 
-Scene changes are applied by the editor through its normal scene-history path, so they participate in undo/redo. The editor validates object IDs and parameters again rather than trusting the MCP client. Mesh-editing commands, export/save, and undo/redo MCP tools are not included yet.
+Scene changes are applied by the editor through its normal scene-history path, so they participate in undo/redo. The editor validates object IDs and parameters again rather than trusting the MCP client. Mesh editing currently supports face extrude/inset/bevel, vertex movement, edge subdivision and loop cut. Export/save and undo/redo MCP tools are not included yet.
 
 ## Connecting a remote MCP client
 
