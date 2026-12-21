@@ -2213,3 +2213,56 @@ export function transformFaceUVs(mesh: MeshData, faceIndices: number[], transfor
   if (!resultValidation.valid) throw new Error(`UV transform produced invalid mesh data: ${resultValidation.errors.join('; ')}`)
   return result
 }
+
+
+/** Split selected polygon faces into a second compact mesh while preserving face-corner data. */
+export function separateSelectedFaces(mesh: MeshData, faceIndices: number[]): { remaining: MeshData; separated: MeshData } {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot separate faces from invalid mesh: ${validation.errors.join('; ')}`)
+  if (!Array.isArray(faceIndices) || faceIndices.length === 0) throw new Error('Select at least one face to separate')
+  if (new Set(faceIndices).size !== faceIndices.length || faceIndices.some(index => !Number.isInteger(index) || index < 0 || index >= mesh.faces.length)) {
+    throw new Error('Face selection contains duplicate or out-of-range indices')
+  }
+  if (faceIndices.length >= mesh.faces.length) throw new Error('Keep at least one face in the original object')
+
+  const selected = new Set(faceIndices)
+  const compact = (faces: MeshFace[], name: string): MeshData => {
+    const used = [...new Set(faces.flatMap(face => face.vertices))].sort((a, b) => a - b)
+    const remap = new Map(used.map((oldIndex, newIndex) => [oldIndex, newIndex]))
+    const mappedFaces = faces.map(face => ({
+      ...face,
+      vertices: face.vertices.map(index => {
+        const mapped = remap.get(index)
+        if (mapped === undefined) throw new Error('Face separation encountered an unmapped vertex')
+        return mapped
+      }),
+      uvs: face.uvs.map(([u, v]) => [u, v] as Vec2),
+    }))
+    const edges = rebuildEdges(mappedFaces)
+    const edgeSet = new Set(edges.map(([a, b]) => edgeKey(a, b)))
+    const seams = (mesh.seams ?? []).flatMap(([a, b]) => {
+      const mappedA = remap.get(a)
+      const mappedB = remap.get(b)
+      if (mappedA === undefined || mappedB === undefined) return []
+      const key = edgeKey(mappedA, mappedB)
+      return edgeSet.has(key) ? [[Math.min(mappedA, mappedB), Math.max(mappedA, mappedB)] as Edge] : []
+    })
+    const result: MeshData = {
+      name,
+      vertices: used.map(index => [...mesh.vertices[index]] as Vec3),
+      edges,
+      faces: mappedFaces,
+      seams,
+    }
+    const resultValidation = validateMeshData(result)
+    if (!resultValidation.valid) throw new Error(`Face separation produced invalid mesh data: ${resultValidation.errors.join('; ')}`)
+    return result
+  }
+
+  const remainingFaces = mesh.faces.filter((_, index) => !selected.has(index))
+  const separatedFaces = mesh.faces.filter((_, index) => selected.has(index))
+  return {
+    remaining: compact(remainingFaces, mesh.name),
+    separated: compact(separatedFaces, mesh.name + ' Part'),
+  }
+}
