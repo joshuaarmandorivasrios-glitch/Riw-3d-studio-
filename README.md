@@ -74,7 +74,7 @@ npm run mcp
 Keep that session running. In a second Termux session, start the editor's Vite server on loopback:
 
 ```bash
-cd ~/projects/riw-3d-studio
+cd /ruta/a/Riw-3d-studio
 npx vite --host 127.0.0.1
 ```
 
