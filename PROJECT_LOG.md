@@ -293,5 +293,15 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Updated Playwright to start both the production preview server and the real local MCP HTTP/WebSocket server during browser E2E runs. The MCP server is bound to loopback with a dedicated test-only Bearer token; it is not exposed publicly.
 - Added a real integration test that opens the browser editor, waits for its AI LINKED indicator, calls riw3d_object_create through authenticated HTTP /mcp, verifies the live editor's object count changes, then calls riw3d_scene_inspect through MCP and verifies the created sphere is present in the returned scene snapshot.
 - Disabled full parallel execution for this Playwright suite because the editor bridge intentionally supports one active editor WebSocket connection at a time; running multiple editor pages concurrently could replace the active connection and make the integration test nondeterministic.
-- GitHub Actions run #50738526815 was queued for commit 1d5d2c55b87c1bd3d1d8e459238a9483c4343631; its result is pending. The test is not considered passed until that run completes successfully.
+- GitHub Actions run #50738569676 passed all nine validation steps on head `6e6e3270ea9d178b0f6e9770e2ee9a304248b84b`. This includes the combined real MCP HTTP/WebSocket server + production browser editor round-trip test.
 - Next: inspect CI results and fix any confirmed issue. If green, document the combined server-to-browser round trip, then move to local Android/Termux startup and verify the real device AI LINKED state. Remote HTTPS tunneling and ChatGPT connector setup remain later steps.
+
+
+### Integration milestone — real MCP HTTP → editor round trip passed
+
+- GitHub Actions run #50738569676 completed successfully for exact head `6e6e3270ea9d178b0f6e9770e2ee9a304248b84b`.
+- All nine workflow steps passed, including TypeScript, geometry, production build, Chromium setup and Android-sized browser tests.
+- The integration E2E starts the actual MCP service and production preview together, waits for the browser editor's AI LINKED state, invokes authenticated `riw3d_object_create` over `/mcp`, verifies the editor object count updates, then calls `riw3d_scene_inspect` and verifies the created sphere in the scene response.
+- This proves the server-to-browser round trip in GitHub's automated browser environment. It does not prove operation on the user's physical Android/Termux device or remote ChatGPT access over HTTPS.
+- PR #15 remains draft and unmerged; `main` is unchanged.
+- Next phase: verify Termux-compatible startup instructions, token generation, local bind and browser/editor URL; then perform the live Android test with the user. Only after local validation, configure a secure HTTPS tunnel that exposes `/mcp` only, and establish the ChatGPT MCP connector.
