@@ -930,3 +930,14 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Verified latest current-head GitHub Actions: push run #785 and PR run #786 both succeeded, including TypeScript validation, geometry tests, production build and Android-sized browser smoke tests. No physical Android-device test or remote ChatGPT connection is claimed.
 - Handoff rule: every new chat must read this roadmap and the latest project log, inspect GitHub state/CI, and update the roadmap plus log after major work.
 - No PR was merged and `main` was not modified.
+
+
+## 2026-12-21 — Expose boundary topology tools to the RIW agent
+
+- Added authenticated MCP tools for coplanar edge dissolve, filling a closed boundary loop, and bridging two boundary loops.
+- Reused the existing geometry-kernel operations `dissolveCoplanarEdges`, `fillBoundaryLoop` and `bridgeBoundaryLoops`; no duplicate geometry algorithm was introduced.
+- Added strict input bounds at the MCP schema and editor command boundary. Fill requires at least three selected edges; bridge requires at least six; the geometry kernel remains responsible for verifying closed, valid boundary topology and compatible loops.
+- Each accepted operation flows through the existing scene history path and validates the resulting mesh before applying it.
+- Added all three tools to MCP tool-discovery regression coverage. Existing geometry tests already cover the underlying topology kernels; latest-head GitHub Actions must validate the bridge wiring.
+- Updated `docs/MASTER_ROADMAP.md`: these geometry kernels are now marked partial because their authenticated agent interface exists, while direct UI workflows, grid fill and broader delete modes remain outstanding.
+- No PR merge and no changes to `main`.
