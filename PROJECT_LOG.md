@@ -313,3 +313,12 @@ A roadmap item is complete only when its implementation exists, automated checks
 - The instructions explicitly keep the MCP service on 127.0.0.1, warn against sharing the bearer token, and prohibit exposing /bridge or /health through a future tunnel.
 - The documented commands are preparation only; they have not been executed on the user's physical Android device. The exact local repository path is intentionally left as a placeholder for the user's checkout.
 - Next: wait for CI on the documentation update, then guide the user through the two-session Termux launch and verify AI LINKED. Remote HTTPS access and ChatGPT connector handshake remain pending.
+
+
+### CI milestone — Termux startup documentation passed
+
+- GitHub Actions run #50797880327 completed with conclusion **success** for feature-branch head `9ebc2f257838c5bf09d9b31f587fc6ab67d20474`.
+- All nine validation steps passed, including TypeScript validation, geometry tests, production build and Android-sized browser smoke tests.
+- This validates the repository after adding the two-session Termux startup and security instructions. It is not a physical Android/Termux execution and does not establish a remote ChatGPT connection.
+- Draft PR #15 remains open and unmerged; `main` remains untouched.
+- Next: start the MCP server and Vite editor on the user's Android device, verify the local `AI LINKED` indicator, and then test authenticated local MCP status before configuring any public HTTPS tunnel.
