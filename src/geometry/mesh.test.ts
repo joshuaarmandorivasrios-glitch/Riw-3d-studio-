@@ -1,7 +1,35 @@
 import { describe, expect, it } from 'vitest'
-import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, validateMeshData, type MeshData } from './mesh'
+import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, setEdgeSeams, preserveEdgeSeams, validateMeshData, type MeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
+  it('marks and clears selected UV seams immutably and validates seam topology', () => {
+    const source = createBoxMesh()
+    const original = structuredClone(source)
+    const marked = setEdgeSeams(source, [0, 2], true)
+    expect(marked.seams).toEqual([source.edges[0], source.edges[2]])
+    expect(source).toEqual(original)
+    expect(validateMeshData(marked).valid).toBe(true)
+
+    const cleared = setEdgeSeams(marked, [0], false)
+    expect(cleared.seams).toEqual([source.edges[2]])
+    expect(marked.seams).toHaveLength(2)
+    expect(() => setEdgeSeams(source, [], true)).toThrow('Select at least one')
+    expect(() => setEdgeSeams(source, [0, 0], true)).toThrow('duplicate')
+    expect(() => setEdgeSeams(source, [999], true)).toThrow('out-of-range')
+
+    const invalid = { ...source, seams: [[0, 99] as [number, number]] }
+    expect(validateMeshData(invalid).valid).toBe(false)
+  })
+
+  it('preserves only UV seams whose edges survive topology changes', () => {
+    const source = createBoxMesh()
+    const marked = setEdgeSeams(source, [0, 1], true)
+    const next = { ...source, edges: source.edges.filter((_, index) => index !== 0) }
+    const preserved = preserveEdgeSeams(marked, next)
+    expect(preserved.seams).toEqual([source.edges[1]])
+    expect(validateMeshData(preserved).valid).toBe(true)
+  })
+
   it('generates a separate bounded UV2 atlas tile for every triangle for AO maps', () => {
     const buffers = triangulateMesh(createBoxMesh())
     expect(buffers.uv2s).toHaveLength(buffers.positions.length / 3 * 2)
