@@ -652,6 +652,114 @@ export function simplifyCollinearVertices(mesh: MeshData, tolerance = 1e-7): Mes
 }
 
 
+/**
+ * Dissolve explicitly selected internal edges when their two faces can be
+ * safely represented by one convex, coplanar polygon with continuous UVs.
+ * Selection is resolved by stable endpoint identity as earlier edges merge.
+ */
+export function dissolveCoplanarEdges(mesh: MeshData, edgeIndices: number[], tolerance = 1e-6): MeshData {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot dissolve edges on invalid mesh: ${validation.errors.join('; ')}`)
+  if (!Array.isArray(edgeIndices) || edgeIndices.length === 0) throw new Error('Edge selection is empty')
+  if (edgeIndices.some(index => !Number.isInteger(index) || index < 0 || index >= mesh.edges.length)) throw new Error('Edge selection contains an out-of-range index')
+  if (new Set(edgeIndices).size !== edgeIndices.length) throw new Error('Edge selection contains duplicate indices')
+  if (!Number.isFinite(tolerance) || tolerance <= 0 || tolerance > 0.01) throw new Error('Dissolve tolerance must be between 0 and 0.01')
+
+  const selectedPairs = edgeIndices.map(index => [...mesh.edges[index]] as Edge)
+  let result: MeshData = mesh
+  for (const [edgeA, edgeB] of selectedPairs) {
+    const selectedKey = edgeKey(edgeA, edgeB)
+    if (!result.edges.some(([a, b]) => edgeKey(a, b) === selectedKey)) {
+      throw new Error('A selected edge no longer exists after the previous dissolve')
+    }
+    const incident: number[] = []
+    for (let faceIndex = 0; faceIndex < result.faces.length; faceIndex += 1) {
+      const face = result.faces[faceIndex]
+      if (face.vertices.some((vertex, corner) => edgeKey(vertex, face.vertices[(corner + 1) % face.vertices.length]) === selectedKey)) incident.push(faceIndex)
+    }
+    if (incident.length !== 2) throw new Error('Dissolve requires an internal edge shared by exactly two faces')
+    const [firstIndex, secondIndex] = incident
+    const first = result.faces[firstIndex]
+    const second = result.faces[secondIndex]
+    if (first.materialIndex !== second.materialIndex) throw new Error('Dissolve requires matching face materials')
+
+    const normal = faceNormal(result, first)
+    const secondNormal = faceNormal(result, second)
+    const normalDot = normal[0] * secondNormal[0] + normal[1] * secondNormal[1] + normal[2] * secondNormal[2]
+    if (normalDot < 1 - tolerance) throw new Error('Dissolve requires coplanar faces with matching orientation')
+    const origin = result.vertices[first.vertices[0]]
+    for (const vertexIndex of second.vertices) {
+      const point = result.vertices[vertexIndex]
+      const distance = (point[0] - origin[0]) * normal[0] + (point[1] - origin[1]) * normal[1] + (point[2] - origin[2]) * normal[2]
+      if (Math.abs(distance) > tolerance) throw new Error('Dissolve requires coplanar faces')
+    }
+
+    const uvAt = (face: MeshFace, vertex: number) => face.uvs[face.vertices.indexOf(vertex)]
+    for (const vertex of [edgeA, edgeB]) {
+      const firstUv = uvAt(first, vertex)
+      const secondUv = uvAt(second, vertex)
+      if (!firstUv || !secondUv || Math.abs(firstUv[0] - secondUv[0]) > tolerance || Math.abs(firstUv[1] - secondUv[1]) > tolerance) {
+        throw new Error('Dissolve would break a UV seam')
+      }
+    }
+
+    const boundary = new Map<number, number>()
+    const boundaryUvs = new Map<number, Vec2>()
+    for (const face of [first, second]) {
+      for (let corner = 0; corner < face.vertices.length; corner += 1) {
+        const from = face.vertices[corner]
+        const to = face.vertices[(corner + 1) % face.vertices.length]
+        if (edgeKey(from, to) === selectedKey) continue
+        if (boundary.has(from)) throw new Error('Dissolve would create a non-simple polygon boundary')
+        boundary.set(from, to)
+        boundaryUvs.set(from, [...face.uvs[corner]] as Vec2)
+      }
+    }
+    if (boundary.size < 3 || boundary.size !== boundaryUvs.size) throw new Error('Dissolve could not build a valid polygon boundary')
+    const start = Math.min(...boundary.keys())
+    const loop = [start]
+    let cursor = boundary.get(start)
+    while (cursor !== undefined && cursor !== start && loop.length <= boundary.size) {
+      if (loop.includes(cursor)) throw new Error('Dissolve would create a self-intersecting polygon boundary')
+      loop.push(cursor)
+      cursor = boundary.get(cursor)
+    }
+    if (cursor !== start || loop.length !== boundary.size) throw new Error('Dissolve requires one closed polygon boundary')
+
+    let turnSign = 0
+    for (let corner = 0; corner < loop.length; corner += 1) {
+      const p = result.vertices[loop[corner]]
+      const q = result.vertices[loop[(corner + 1) % loop.length]]
+      const r = result.vertices[loop[(corner + 2) % loop.length]]
+      const u: Vec3 = [q[0] - p[0], q[1] - p[1], q[2] - p[2]]
+      const v: Vec3 = [r[0] - q[0], r[1] - q[1], r[2] - q[2]]
+      const cross: Vec3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+      const turn = cross[0] * normal[0] + cross[1] * normal[1] + cross[2] * normal[2]
+      if (Math.abs(turn) <= tolerance) throw new Error('Dissolve requires a strictly convex polygon')
+      if (turnSign === 0) turnSign = Math.sign(turn)
+      else if (Math.sign(turn) !== turnSign) throw new Error('Dissolve requires a convex polygon')
+    }
+
+    const mergedFace: MeshFace = {
+      vertices: loop,
+      uvs: loop.map(vertex => boundaryUvs.get(vertex)!),
+      materialIndex: first.materialIndex,
+    }
+    const insertAt = Math.min(firstIndex, secondIndex)
+    const faces = result.faces.filter((_, index) => index !== firstIndex && index !== secondIndex).map(face => ({
+      vertices: [...face.vertices],
+      uvs: face.uvs.map(([u, v]) => [u, v] as Vec2),
+      materialIndex: face.materialIndex,
+    }))
+    faces.splice(insertAt, 0, mergedFace)
+    const next: MeshData = { name: result.name, vertices: result.vertices.map(point => [...point] as Vec3), edges: rebuildEdges(faces), faces }
+    const nextValidation = validateMeshData(next)
+    if (!nextValidation.valid) throw new Error(`Dissolve produced invalid topology: ${nextValidation.errors.join('; ')}`)
+    result = next
+  }
+  return result
+}
+
 /** Merge coplanar adjacent triangles into convex polygons when material and UVs agree. */
 export function mergeCoplanarTriangles(mesh: MeshData, tolerance = 1e-6): MeshData {
   const sourceValidation = validateMeshData(mesh)
