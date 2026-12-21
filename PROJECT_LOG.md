@@ -528,3 +528,5 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Added editor actions for a 10° similar-normal selection and same-material selection. Both actions only change selection and never mutate geometry.
 - Added tests for aligned/perpendicular normals, reversed winding, invalid seeds, threshold validation and material groups.
 - Requires GitHub Actions validation on the final branch head; no physical-device test is claimed.
+
+- Test refinement: explicitly verifies that a perpendicular face is excluded at 89° and included at the 90° boundary, matching the inclusive angular threshold.
