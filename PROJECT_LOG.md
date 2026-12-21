@@ -839,3 +839,11 @@ A roadmap item is complete only when its implementation exists, automated checks
 - The first latest-head run passed TypeScript and 139/140 tests; one new assertion expected eight vertices for the separated pair of adjacent cube faces.
 - The operation correctly compacted that selected region to six unique vertices. Corrected the fixture expectation to six; the remaining four cube faces continue to use all eight source vertices.
 - This is a test expectation correction, not a relaxation of mesh validation. A fresh full Actions run is required.
+
+
+## 2026-12-21 — Modifier seam preservation
+
+- Fixed Mirror evaluation to carry marked UV seam edges onto the reflected topology while retaining original seam metadata and validating every remapped edge.
+- Fixed Catmull–Clark Subdivision to split each marked seam into its two child edges at every subdivision level. Per-face-corner UV interpolation remains independent, so the seam does not get welded by subdivision.
+- Added regression tests for Mirror seam reflection and Subdivision seam propagation over two levels, including topology validation.
+- This is a geometry-kernel correctness improvement; no claim of full Blender crease/sharp-edge weighting is made. Full latest-head GitHub Actions validation is required.
