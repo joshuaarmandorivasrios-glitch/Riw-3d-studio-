@@ -62,7 +62,7 @@ Status key: `[x]` implemented in code (not necessarily fully validated), `[~]` i
 
 - [ ] B1. Complete object/edit mode architecture and robust selection tools.
 - [~] B2. Connected-region face selection, grow/shrink face selection implemented with tests; edge loop/ring selection and selection filters remain pending.
-- [ ] B3. Robust mesh operations: merge/weld, dissolve, fill, bridge, inset/extrude variants, knife/cut and normals tools.
+- [~] B3. Initial merge/weld vertex operation implemented in the geometry kernel with UV-preserving face cleanup and tests; dissolve, fill, bridge, knife/cut and normals tools remain pending.
 - [ ] B4. Subdivision Surface modifier with Catmull–Clark evaluation and editable levels.
 - [ ] B5. Boolean modifier/operations (union, difference, intersection) with topology validation.
 - [ ] B6. General-purpose mesh decimation, remeshing and topology-preserving simplification.
@@ -354,3 +354,15 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Pending validation: GitHub Actions must run on this exact feature-branch head. These operations are not marked complete until CI passes and the mobile interaction is verified.
 - Next modeling slices: edge loop/ring selection; weld/merge/dissolve/fill/bridge; mesh diagnostics; subdivision and boolean workflows; then expanded materials/UV, lights/cameras, animation, import/export, autosave/recovery and mobile performance.
 - ChatGPT connection remains deliberately deferred until the editor itself is substantially complete and a supported connection surface is available.
+
+
+## Work session — 2026-12-21 · Vertex merge / weld foundation
+
+- Continued on `feat/riw-ai-agent-foundation` only. The branch head before this slice was `77cdf50efe1a1ce3e297655bc7d36e345c0c9ded`; `main` and draft PR #15 were not changed.
+- Added a non-mutating `mergeVertices` geometry operation that merges two or more selected vertices at their centroid.
+- The operation collapses duplicate face corners, removes degenerate/duplicate faces, compacts unused vertices, rebuilds edges and validates the resulting mesh.
+- Preserved face-corner UVs for all surviving corners and added tests for centroid placement, UV preservation, source immutability, invalid selections and all-faces-removed protection.
+- Moved the face-selection test imports to the module header for consistent test organization.
+- Validation is pending for this exact commit; no CI pass or editor UI integration is claimed yet.
+- Next: connect the weld operation to the edit-mode controls with undo/history, then add dissolve/fill/bridge operations and topology diagnostics.
+- ChatGPT MCP connection remains deferred while the editor's modeling capabilities are expanded.
