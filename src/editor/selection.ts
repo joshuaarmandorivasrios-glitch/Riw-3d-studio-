@@ -220,6 +220,36 @@ export function getEdgeLoopSelection(mesh: MeshData, seedEdgeIndices: readonly n
 }
 
 
+/** Select faces whose 3D surface area is similar to the selected seed faces. */
+export function getSimilarFaceAreaSelection(mesh: MeshData, seedFaceIndices: readonly number[], tolerance = 0.01): number[] {
+  if (!Number.isFinite(tolerance) || tolerance < 0 || tolerance >= 1) {
+    throw new RangeError('Face-area tolerance must be between 0 (inclusive) and 1 (exclusive)')
+  }
+  const areaOf = (faceIndex: number): number => {
+    const face = mesh.faces[faceIndex]
+    if (!face || face.vertices.length < 3) return 0
+    const origin = mesh.vertices[face.vertices[0]]
+    if (!origin) return 0
+    let area = 0
+    for (let corner = 1; corner < face.vertices.length - 1; corner += 1) {
+      const a = mesh.vertices[face.vertices[corner]], b = mesh.vertices[face.vertices[corner + 1]]
+      if (!a || !b) return 0
+      const ax=a[0]-origin[0], ay=a[1]-origin[1], az=a[2]-origin[2]
+      const bx=b[0]-origin[0], by=b[1]-origin[1], bz=b[2]-origin[2]
+      area += Math.hypot(ay*bz-az*by, az*bx-ax*bz, ax*by-ay*bx) * 0.5
+    }
+    return Number.isFinite(area) ? area : 0
+  }
+  const seeds = [...new Set(seedFaceIndices.filter(index => Number.isInteger(index) && index >= 0 && index < mesh.faces.length))]
+    .map(areaOf).filter(area => area > 1e-12)
+  if (!seeds.length) return []
+  return mesh.faces.flatMap((_, index) => {
+    const area = areaOf(index)
+    if (area <= 1e-12) return []
+    return seeds.some(seedArea => Math.abs(area - seedArea) / Math.max(area, seedArea) <= tolerance) ? [index] : []
+  })
+}
+
 /** Select vertices by the number of unique incident mesh edges (topological valence). */
 export function getVertexValenceSelection(mesh: MeshData, minimum: number, maximum = minimum): number[] {
   if (!Number.isInteger(minimum) || !Number.isInteger(maximum) || minimum < 0 || maximum < minimum) {
