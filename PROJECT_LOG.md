@@ -483,3 +483,12 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Added **Select boundary** and **Select non-manifold** actions to Edge edit mode. These are selection-only operations; they do not modify geometry and can be followed by existing modeling operations where valid.
 - Added tests for open quad-strip boundaries, a deliberately three-face non-manifold edge, and empty-result cases.
 - GitHub Actions run #50827376742 passed on the preceding branch head, including the Bridge and Dissolve validation. This new selection slice requires its own CI validation.
+
+
+## Work session — 2026-12-21 · Sharp edge selection by angle
+
+- Added `getSharpEdgeSelection(mesh, angleDegrees)` to select manifold edges based on the angle between adjacent polygon normals.
+- The UI uses a 30-degree threshold; boundary and non-manifold edges remain covered by their dedicated filters. Degenerate face normals are skipped, and invalid thresholds outside 0–180 degrees are rejected.
+- Added tests for folded faces, coplanar faces, threshold changes, invalid thresholds, and non-manifold exclusion.
+- Added **Select sharp · 30°** to Edge edit mode. This is a selection-only operation and does not alter geometry.
+- GitHub Actions must validate this complete slice before it is considered finished.
