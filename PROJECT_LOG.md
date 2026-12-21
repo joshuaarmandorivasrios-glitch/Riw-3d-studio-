@@ -919,3 +919,14 @@ A roadmap item is complete only when its implementation exists, automated checks
 - The MCP response reports resulting vertex/edge/face counts and the exact number of merged vertices. If no vertices are close enough, the geometry operation returns the original mesh without inventing a change.
 - Added MCP tool discovery and bridge-forwarding regression coverage. The existing Android UI action and geometry implementation are reused; no duplicate weld algorithm was introduced.
 - Await fresh GitHub Actions validation for TypeScript, tests, production build and Android-sized browser smoke tests.
+
+
+## 2026-12-21 — Master roadmap and mobile hardware targets
+
+- Added `docs/MASTER_ROADMAP.md` as the durable handoff and product-scope source of truth: Blender-like core capabilities, completed/partial/pending status, recommended implementation order, mobile performance gates and release requirements.
+- Separated core parity work from visual/interface-only requests in an explicit **Extra UI tasks** section. Moving buttons or rearranging panels does not affect the core parity estimate.
+- Recorded the user's target tiers as design goals: minimum Android 4 GB RAM, baseline 6 GB RAM, and high-tier 8–12 GB+; approximately 10 GB free storage is an initial allowance for projects/assets/cache, not the installed app size. These targets are not yet device-validated.
+- Current conservative global parity estimate remains approximately 19%; this is a planning estimate, not code coverage. Track estimates and missing major disciplines are documented in the roadmap.
+- Verified latest current-head GitHub Actions: push run #785 and PR run #786 both succeeded, including TypeScript validation, geometry tests, production build and Android-sized browser smoke tests. No physical Android-device test or remote ChatGPT connection is claimed.
+- Handoff rule: every new chat must read this roadmap and the latest project log, inspect GitHub state/CI, and update the roadmap plus log after major work.
+- No PR was merged and `main` was not modified.
