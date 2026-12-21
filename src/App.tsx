@@ -403,6 +403,48 @@ export default function App() {
           if(params.confirm!==true)throw new Error('Deletion requires confirm=true')
           applyScene(items.filter(item=>item.id!==object.id));if(selected===object.id)setSelected(null);notify('Objeto eliminado por MCP');detail.respond({success:true,deletedObjectId:object.id});return
         }
+        if(detail.method?.startsWith('mesh.')){
+          if(object.kind==='reference')throw new Error('Reference images cannot be edited as meshes')
+          const mesh=object.meshData??createEditableMesh(object)
+          const indexList=(value:unknown,label:string,max:number):number[]=>{
+            if(!Array.isArray(value)||value.length<1||value.length>10000||value.some(index=>!Number.isInteger(index)||index<0||index>=max))throw new Error('Invalid '+label+' selection')
+            if(new Set(value).size!==value.length)throw new Error('Duplicate '+label+' indices are not allowed')
+            return value as number[]
+          }
+          let meshData:MeshData
+          if(detail.method==='mesh.extrudeFaces'){
+            const faceIndices=indexList(params.faceIndices,'face',mesh.faces.length)
+            if(typeof params.distance!=='number'||!Number.isFinite(params.distance)||Math.abs(params.distance)>100)throw new Error('Invalid extrusion distance')
+            meshData=extrudeFaces(mesh,faceIndices,params.distance)
+          }else if(detail.method==='mesh.insetFaces'){
+            const faceIndices=indexList(params.faceIndices,'face',mesh.faces.length)
+            if(typeof params.amount!=='number'||!Number.isFinite(params.amount)||params.amount<=0||params.amount>10)throw new Error('Invalid inset amount')
+            meshData=insetFaces(mesh,faceIndices,params.amount)
+          }else if(detail.method==='mesh.bevelFaces'){
+            const faceIndices=indexList(params.faceIndices,'face',mesh.faces.length)
+            if(typeof params.width!=='number'||!Number.isFinite(params.width)||params.width<=0||params.width>.489||typeof params.depth!=='number'||!Number.isFinite(params.depth)||Math.abs(params.depth)>1000)throw new Error('Invalid bevel parameters')
+            meshData=bevelFaces(mesh,faceIndices,params.width,params.depth)
+          }else if(detail.method==='mesh.moveVertices'){
+            const vertexIndices=indexList(params.vertexIndices,'vertex',mesh.vertices.length)
+            if(!validVector(params.delta))throw new Error('Invalid vertex movement delta')
+            meshData=moveVertices(mesh,vertexIndices,params.delta)
+          }else if(detail.method==='mesh.splitEdges'){
+            const edgeIndices=indexList(params.edgeIndices,'edge',mesh.edges.length)
+            meshData=splitEdges(mesh,edgeIndices)
+          }else if(detail.method==='mesh.loopCut'){
+            if(!Number.isInteger(params.edgeIndex)||Number(params.edgeIndex)<0||Number(params.edgeIndex)>=mesh.edges.length)throw new Error('Edge index is out of range')
+            const factor=params.factor===undefined?.5:params.factor
+            if(typeof factor!=='number'||!Number.isFinite(factor)||factor<=.001||factor>=.999)throw new Error('Loop cut factor must be between 0.001 and 0.999')
+            meshData=loopCutEdge(mesh,Number(params.edgeIndex),factor)
+          }else throw new Error('Unsupported mesh command')
+          const validation=validateMeshData(meshData)
+          if(!validation.valid)throw new Error('Mesh operation rejected: '+validation.errors.slice(0,3).join('; '))
+          applyScene(items.map(item=>item.id===object.id?{...item,meshData,modifiers:(item.modifiers??[]).filter(modifier=>modifier.type!=='bevel')}:item))
+          setSelected(object.id);setMeshEdit(true);setMobileTab('settings')
+          notify('Operación de malla aplicada por MCP')
+          detail.respond({success:true,objectId:object.id,operation:detail.method,vertices:meshData.vertices.length,edges:meshData.edges.length,faces:meshData.faces.length})
+          return
+        }
         throw new Error('Unsupported MCP command')
       }catch(error){detail.respond(null,error instanceof Error?error.message:'MCP command failed')}
     }
