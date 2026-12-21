@@ -95,3 +95,18 @@
 .complexity-name strong{overflow:hidden;color:#dce8dc;text-overflow:ellipsis;white-space:nowrap;font-size:9px}
 .complexity-name small{overflow:hidden;color:#778579;text-overflow:ellipsis;white-space:nowrap;font-size:7px}
 .complexity-triangles{color:#c8f59a;font-size:8px;white-space:nowrap}
+
+
+/* Non-destructive geometry optimization planning preview */
+.complexity-row{width:100%;text-align:left;cursor:pointer;font:inherit}
+.complexity-row.selected{border-color:#91b96c;background:#223024}
+.complexity-row:focus-visible,.optimization-ratios button:focus-visible{outline:2px solid #b9f36b;outline-offset:2px}
+.optimization-preview{grid-column:1/-1;display:grid;gap:7px;margin-top:4px;padding:9px;border:1px solid #536b43;border-radius:7px;background:#1d291e}
+.optimization-preview>b{color:#c8f59a;font-size:8px;letter-spacing:.1em}
+.optimization-object-name{color:#e0eadf;font-size:10px}
+.optimization-ratios{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.optimization-ratios button{padding:6px 3px;border:1px solid #39463c;border-radius:5px;background:#182019;color:#9aa99c;font:8px 'DM Mono';touch-action:manipulation}
+.optimization-ratios button.active{border-color:#a8d77a;background:#293a27;color:#d5f5b1}
+.optimization-metrics{display:grid;gap:5px}
+.optimization-metrics span{display:flex;justify-content:space-between;gap:8px;color:#87978a;font-size:8px}
+.optimization-metrics strong{color:#e0eadf;font-variant-numeric:tabular-nums}

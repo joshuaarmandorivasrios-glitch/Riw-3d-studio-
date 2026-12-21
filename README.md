@@ -10,6 +10,7 @@ RIW 3D Studio is a mobile-first 3D editor built with React, TypeScript, Three.js
 - Primitive creation, scene hierarchy, selection, visibility, deletion, duplication and renaming.
 - Hidden objects are excluded from the live viewport render tree so their disposable mesh and reference-texture resources can be released while remaining in the scene hierarchy.
 - Performance diagnostics rank the five heaviest visible objects by estimated triangle count and show active modifier counts, helping locate geometry hotspots without changing source meshes.
+- A non-destructive optimization planning preview lets users inspect hypothetical 25%, 50% and 75% triangle-budget reductions for a selected object. It is an estimate only and does not yet perform topology-preserving decimation.
 - Move, rotate and scale gizmos, with bounded undo/redo history.
 - Versioned RIW project JSON import/export with structural validation.
 - Editable polygon topology for built-in primitives, including vertex, edge and face selection.

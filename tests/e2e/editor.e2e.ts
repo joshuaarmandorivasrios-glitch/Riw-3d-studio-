@@ -338,3 +338,21 @@ test('ranks the heaviest visible scene objects by estimated triangle count', asy
   await expect(rows.nth(1)).toContainText('Cube')
   await expect(rows.nth(1)).toContainText('12 tris')
 })
+
+
+test('shows a non-destructive optimization plan for a selected heavy object', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('.fps-counter').tap()
+  const panel = page.locator('.performance-panel')
+  await page.getByRole('button', { name: 'Create' }).tap()
+  await page.getByRole('button', { name: /Sphere/ }).click()
+  await panel.locator('.complexity-row').first().tap()
+  const preview = panel.locator('.optimization-preview')
+  await expect(preview.getByText('OPTIMIZATION PLAN · PREVIEW')).toBeVisible()
+  await expect(preview.getByText('Original estimate').locator('..')).toContainText('1,536')
+  await expect(preview.getByText('Target budget').locator('..')).toContainText('768')
+  await preview.getByRole('button', { name: '75% less' }).tap()
+  await expect(preview.getByRole('button', { name: '75% less' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(preview.getByText('Target budget').locator('..')).toContainText('384')
+  await expect(preview.getByText(/No mesh has been simplified or changed/)).toBeVisible()
+})
