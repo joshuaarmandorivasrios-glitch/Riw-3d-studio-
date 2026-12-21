@@ -150,7 +150,7 @@ test('mesh editing controls remain reachable in the Android-sized layout', async
   await expect(page.getByRole('button', { name: 'Inset' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Bevel', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Planar unwrap selected' })).toBeVisible()
-  await expect(page.getByText('Select one face to inspect and edit its UVs').last()).toBeVisible()
+  await expect(page.getByText('Select one or more faces to edit their UV islands').last()).toBeVisible()
 })
 
 test('exports a binary GLB model from the Android-sized editor', async ({ page }) => {
