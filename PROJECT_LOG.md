@@ -649,3 +649,12 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Preserved direct island tap/keyboard selection and touch dragging. The marquee is rendered as a temporary overlay and is removed when the gesture completes or is cancelled.
 - Selection is UI-only and does not modify mesh UV data; island transforms still use `transformFaceUVs` and the normal scene history path.
 - Note: box selection currently uses projected island bounding-box intersection (not exact polygon clipping); lasso selection and live transform preview remain future improvements. GitHub Actions validation is pending; no physical Android-device test is claimed.
+
+
+## Work session — 2026-12-21 · Rotation-aware UV atlas packing
+
+- Replaced the fixed square-grid UV layout with a deterministic shelf packer that sorts projected face islands by size, tries 90-degree orientation alternatives, and uses one shared scale across selected islands.
+- Added configurable per-side gutter spacing, binary-search scale fitting, and explicit failure when the requested margins cannot fit the selection inside the 0–1 atlas.
+- Preserved per-face corner mapping, mesh topology, materials, unselected UVs, and source immutability. The operation validates the final mesh before returning it.
+- Expanded geometry tests to assert non-overlapping atlas bounds, UV range, gutter separation, immutability and valid topology for a six-face cube.
+- This is deterministic rectangle/shelf packing, not a global optimal MaxRects solver or seam-aware smart unwrap. GitHub Actions validation is pending for the latest branch head; no physical Android-device test is claimed.
