@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { toggleIndexSelection } from './selection'
+import { getFaceNeighbors, growFaceSelection, selectConnectedFaces, shrinkFaceSelection, toggleIndexSelection } from './selection'
+import type { MeshData } from '../geometry/mesh'
 
 describe('mesh selection state', () => {
   it('starts a fresh selection when additive mode is off', () => {
@@ -18,8 +19,6 @@ describe('mesh selection state', () => {
   })
 })
 
-import type { MeshData } from '../geometry/mesh'
-import { getFaceNeighbors, growFaceSelection, selectConnectedFaces, shrinkFaceSelection } from './selection'
 
 const connectedMesh: MeshData = {
   name: 'selection-test',
