@@ -615,7 +615,7 @@ export default function App() {
       <div className="workflow-step"><span>01</span><div><b>Add an object</b><small>Start with a cube, sphere or another primitive.</small></div><button type="button" onClick={()=>{setShowCreate(true);setMobileTab('create')}}>Open object panel</button></div>
       <div className="workflow-step"><span>02</span><div><b>Edit its geometry</b><small>Convert the object into an editable mesh.</small></div><button type="button" disabled={!active||active.kind==='reference'} onClick={()=>{if(active)startMeshEdit()}}>Edit</button></div>
       <div className="workflow-step"><span>03</span><div><b>Select a face</b><small>Choose Face mode, then tap a polygon in the viewport.</small></div><button type="button" disabled={!active||active.kind==='reference'} onClick={()=>{if(!meshEdit)startMeshEdit();setMeshSelection('face');setSelectedVertices([]);setSelectedEdges([])}}>Polygon mode</button></div>
-      <div className="workflow-step"><span>04</span><div><b>Shape the model</b><small>Extrude, inset or bevel the selected face.</small></div><button type="button" disabled={!active?.meshData||selectedFaces.length===0} onClick={extrudeSelected}>Extrude</button></div>
+      <div className="workflow-step"><span>04</span><div><b>Shape the model</b><small>Extrude, inset or bevel the selected face.</small></div><button type="button" disabled={!active?.meshData||selectedFaces.length===0} onClick={extrudeSelected}>Try extrusion</button></div>
       <div className="workflow-tip"><b>Viewport tips</b><span>Drag to orbit · pinch / wheel to zoom · use Front, Side and Top for precise views.</span></div>
     </div>}
   </section>
