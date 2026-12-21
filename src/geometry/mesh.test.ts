@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, mergeVertices, rebuildEdges, splitEdge, splitEdges, setFaceUVs, triangulateMesh, validateMeshData, type MeshData } from './mesh'
+import { bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, mergeVertices, fillBoundaryLoop, rebuildEdges, splitEdge, splitEdges, setFaceUVs, triangulateMesh, validateMeshData, type MeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
   it('creates a valid closed box with eight vertices, twelve edges and six faces', () => {
@@ -296,5 +296,43 @@ describe('merge selected vertices', () => {
 
   it('does not return a mesh with no surviving faces', () => {
     expect(() => mergeVertices(square, [0, 1, 2, 3])).toThrow('remove every face')
+  })
+})
+
+
+describe('fill selected boundary loop', () => {
+  const annulus: MeshData = {
+    name: 'Boundary fill',
+    vertices: [
+      [-2,-2,0],[2,-2,0],[2,2,0],[-2,2,0],
+      [-1,-1,0],[1,-1,0],[1,1,0],[-1,1,0],
+    ],
+    edges: [],
+    faces: [
+      { vertices:[0,1,5,4], uvs:[[0,0],[1,0],[1,1],[0,1]], materialIndex:0 },
+      { vertices:[1,2,6,5], uvs:[[0,0],[1,0],[1,1],[0,1]], materialIndex:0 },
+      { vertices:[2,3,7,6], uvs:[[0,0],[1,0],[1,1],[0,1]], materialIndex:0 },
+      { vertices:[3,0,4,7], uvs:[[0,0],[1,0],[1,1],[0,1]], materialIndex:0 },
+    ],
+  }
+  annulus.edges = rebuildEdges(annulus.faces)
+  const boundaryEdges = annulus.edges.map(([a,b], index) => ({a,b,index})).filter(({a,b}) => a>=4 && b>=4).map(edge => edge.index)
+
+  it('fills one closed boundary loop, preserves the source and generates UVs', () => {
+    const result = fillBoundaryLoop(annulus, boundaryEdges)
+    expect(annulus.faces).toHaveLength(4)
+    expect(result.faces).toHaveLength(5)
+    expect(result.faces[4].vertices).toHaveLength(4)
+    expect(result.faces[4].uvs).toHaveLength(4)
+    expect(result.edges).toEqual(rebuildEdges(result.faces))
+    expect(validateMeshData(result).valid).toBe(true)
+  })
+
+  it('rejects open, interior, duplicate and too-short selections', () => {
+    expect(() => fillBoundaryLoop(annulus, boundaryEdges.slice(0, 3))).toThrow('closed loop')
+    const interior = annulus.edges.findIndex(([a,b]) => a===0 && b===1)
+    expect(() => fillBoundaryLoop(annulus, [interior, ...boundaryEdges.slice(1)])).toThrow('boundary edges')
+    expect(() => fillBoundaryLoop(annulus, [boundaryEdges[0], boundaryEdges[0], ...boundaryEdges.slice(1)])).toThrow('duplicate')
+    expect(() => fillBoundaryLoop(annulus, [boundaryEdges[0], boundaryEdges[1]])).toThrow('at least three')
   })
 })
