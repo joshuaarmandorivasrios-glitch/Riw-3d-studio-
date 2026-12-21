@@ -133,6 +133,7 @@ describe('RIW 3D Studio MCP HTTP service', () => {
       'riw3d_mesh_subdivide_edges',
       'riw3d_mesh_set_face_uvs',
       'riw3d_mesh_loop_cut',
+      'riw3d_mesh_slide_edges',
     ])
   })
 
@@ -246,6 +247,54 @@ describe('RIW 3D Studio MCP HTTP service', () => {
       expect(result.content?.[0]?.text).toContain('"distance":0.5')
     } finally {
       socket.close()
+    }
+  })
+
+  it('forwards validated edge slide parameters to the editor bridge', async () => {
+    const socket = new WebSocket('ws://127.0.0.1:' + port + '/bridge')
+    await new Promise<void>((resolve, reject) => {
+      socket.once('open', resolve)
+      socket.once('error', reject)
+    })
+    socket.on('message', raw => {
+      const message = JSON.parse(raw.toString()) as { type?: string; id?: string; method?: string; params?: { edgeIndices?: number[]; amount?: number } }
+      if (message.type === 'request' && message.method === 'mesh.slideEdges' && message.id) {
+        socket.send(JSON.stringify({
+          type: 'response',
+          id: message.id,
+          result: { success: true, edges: message.params?.edgeIndices, amount: message.params?.amount },
+        }))
+      }
+    })
+    try {
+      const response = await postMcp(baseUrl, {
+        jsonrpc: '2.0',
+        id: 13,
+        method: 'tools/call',
+        params: { name: 'riw3d_mesh_slide_edges', arguments: { objectId: 'cube-1', edgeIndices: [1, 4], amount: -0.35 } },
+      })
+      expect(response.status).toBe(200)
+      const payload = parseRpcResponse(await response.text())
+      const result = payload.result as { content?: Array<{ text?: string }>; isError?: boolean }
+      expect(result.isError, result.content?.[0]?.text ?? 'MCP edge slide returned no diagnostic content').not.toBe(true)
+      expect(result.content?.[0]?.text).toContain('"amount":-0.35')
+      expect(result.content?.[0]?.text).toContain('"edges":[1,4]')
+    } finally {
+      socket.close()
+    }
+  })
+
+  it('rejects zero and out-of-range edge slide amounts at the MCP schema boundary', async () => {
+    for (const amount of [0, 1.01, -1.01]) {
+      const response = await postMcp(baseUrl, {
+        jsonrpc: '2.0',
+        id: 14,
+        method: 'tools/call',
+        params: { name: 'riw3d_mesh_slide_edges', arguments: { objectId: 'cube-1', edgeIndices: [1], amount } },
+      })
+      expect(response.status).toBe(200)
+      const payload = parseRpcResponse(await response.text())
+      expect((payload.result as { isError?: boolean }).isError).toBe(true)
     }
   })
 
