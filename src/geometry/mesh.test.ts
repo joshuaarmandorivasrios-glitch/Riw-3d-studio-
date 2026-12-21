@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, mergeVerticesByDistance, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, setEdgeSeams, preserveEdgeSeams, unwrapSeamIslands, getUvIslandFaceGroups, inspectUvOverlaps, packUvIslands, projectCurvedUVs, sculptMesh, sculptMeshStroke, slideVertices, separateSelectedFaces, validateMeshData, type MeshData } from './mesh'
+import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, mergeVerticesByDistance, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, setEdgeSeams, preserveEdgeSeams, unwrapSeamIslands, getUvIslandFaceGroups, inspectUvOverlaps, packUvIslands, projectCurvedUVs, sculptMesh, sculptMeshStroke, slideVertices, slideEdgeLoop, separateSelectedFaces, validateMeshData, type MeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
   it('creates separate packed UV islands at marked seams and shares UVs across uncut edges', () => {
@@ -1130,5 +1130,48 @@ describe('merge vertices by distance', () => {
     expect(() => mergeVerticesByDistance(nearMesh, 0)).toThrow('greater than zero')
     expect(() => mergeVerticesByDistance(nearMesh, 2)).toThrow('no more than 1')
     expect(() => mergeVerticesByDistance({ ...nearMesh, edges: [] }, 0.001)).toThrow('invalid mesh')
+  })
+})
+
+
+describe('quad edge-loop slide', () => {
+  const grid: MeshData = {
+    name: 'quad strip',
+    vertices: [[0,0,0],[1,0,0],[2,0,0],[0,1,0],[1,1,0],[2,1,0],[0,2,0],[1,2,0],[2,2,0]],
+    faces: [
+      { vertices:[0,1,4,3], uvs:[[0,0],[1,0],[1,1],[0,1]], materialIndex:0 },
+      { vertices:[1,2,5,4], uvs:[[0,0],[1,0],[1,1],[0,1]], materialIndex:1 },
+      { vertices:[3,4,7,6], uvs:[[0,0],[1,0],[1,1],[0,1]], materialIndex:0 },
+      { vertices:[4,5,8,7], uvs:[[0,0],[1,0],[1,1],[0,1]], materialIndex:1 },
+    ],
+    edges: [],
+    seams: [[1,4]],
+  }
+  const source = { ...grid, edges: rebuildEdges(grid.faces) }
+  const loop = [source.edges.findIndex(([a,b]) => (a===1&&b===4)||(a===4&&b===1)), source.edges.findIndex(([a,b]) => (a===4&&b===7)||(a===7&&b===4))]
+
+  it('slides a connected edge chain toward either adjacent quad side while preserving topology and attributes', () => {
+    const original = structuredClone(source)
+    const positive = slideEdgeLoop(source, loop, 0.5)
+    const negative = slideEdgeLoop(source, loop, -0.5)
+    expect(positive.vertices).not.toEqual(source.vertices)
+    expect(negative.vertices).not.toEqual(source.vertices)
+    expect(positive.vertices).not.toEqual(negative.vertices)
+    expect(positive.faces).toEqual(source.faces)
+    expect(positive.edges).toEqual(source.edges)
+    expect(positive.seams).toEqual(source.seams)
+    expect(validateMeshData(positive).valid).toBe(true)
+    expect(validateMeshData(negative).valid).toBe(true)
+    expect(source).toEqual(original)
+  })
+
+  it('rejects empty, duplicate, invalid, disconnected, non-manifold and non-quad selections', () => {
+    expect(() => slideEdgeLoop(source, [], 0.5)).toThrow('at least one')
+    expect(() => slideEdgeLoop(source, [loop[0],loop[0]], 0.5)).toThrow('duplicate')
+    expect(() => slideEdgeLoop(source, [999], 0.5)).toThrow('invalid index')
+    expect(() => slideEdgeLoop(source, loop, 0)).toThrow('non-zero')
+    expect(() => slideEdgeLoop(source, [loop[0], source.edges.findIndex(([a,b]) => (a===0&&b===1)||(a===1&&b===0))], 0.5)).toThrow()
+    const triangle = { ...source, faces: [{ vertices:[0,1,4], uvs:[[0,0],[1,0],[1,1]] as [number,number][], materialIndex:0 }], edges: [[0,1],[1,4],[4,0]] as [number,number][] }
+    expect(() => slideEdgeLoop(triangle, [0], 0.5)).toThrow()
   })
 })
