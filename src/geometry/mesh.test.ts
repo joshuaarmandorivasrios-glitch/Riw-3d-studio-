@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, mergeVertices, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, triangulateMesh, validateMeshData, type MeshData } from './mesh'
+import { bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, mergeVertices, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, rebuildEdges, splitEdge, splitEdges, setFaceUVs, triangulateMesh, validateMeshData, type MeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
   it('creates a valid closed box with eight vertices, twelve edges and six faces', () => {
@@ -448,5 +448,53 @@ describe('flip selected face normals', () => {
     const invalid = structuredClone(mesh)
     invalid.faces[0].uvs.pop()
     expect(() => flipSelectedFaces(invalid, [0])).toThrow('invalid mesh')
+  })
+})
+
+
+describe('recalculate closed mesh normals outward', () => {
+  const signedVolume = (mesh: MeshData) => mesh.faces.reduce((sum, face) => {
+    const origin = mesh.vertices[face.vertices[0]]
+    let volume = 0
+    for (let i = 1; i < face.vertices.length - 1; i += 1) {
+      const b = mesh.vertices[face.vertices[i]]
+      const c = mesh.vertices[face.vertices[i + 1]]
+      volume += (
+        origin[0] * (b[1] * c[2] - b[2] * c[1]) +
+        origin[1] * (b[2] * c[0] - b[0] * c[2]) +
+        origin[2] * (b[0] * c[1] - b[1] * c[0])
+      ) / 6
+    }
+    return sum + volume
+  }, 0)
+
+  it('repairs one reversed face and produces a consistently outward closed box', () => {
+    const source = createBoxMesh()
+    const damaged = flipSelectedFaces(source, [2])
+    const original = structuredClone(damaged)
+    const result = recalculateClosedMeshNormals(damaged)
+    expect(damaged).toEqual(original)
+    expect(signedVolume(result)).toBeCloseTo(1, 8)
+    expect(result.faces.map(face => face.vertices)).toEqual(source.faces.map(face => face.vertices))
+    expect(result.faces.map(face => face.uvs)).toEqual(source.faces.map(face => face.uvs))
+    expect(result.edges).toEqual(rebuildEdges(result.faces))
+    expect(validateMeshData(result)).toEqual({ valid: true, errors: [] })
+  })
+
+  it('turns a fully inverted closed shell outward', () => {
+    const source = createBoxMesh()
+    const inverted = flipSelectedFaces(source, source.faces.map((_, index) => index))
+    const result = recalculateClosedMeshNormals(inverted)
+    expect(signedVolume(result)).toBeCloseTo(1, 8)
+  })
+
+  it('rejects open meshes and zero-volume closed components', () => {
+    const open = createBoxMesh()
+    open.faces.pop()
+    open.edges = rebuildEdges(open.faces)
+    expect(() => recalculateClosedMeshNormals(open)).toThrow('closed two-manifold')
+    const flat = createBoxMesh()
+    flat.vertices.forEach(vertex => { vertex[2] = 0 })
+    expect(() => recalculateClosedMeshNormals(flat)).toThrow('zero-volume')
   })
 })
