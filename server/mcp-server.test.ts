@@ -242,7 +242,7 @@ describe('RIW 3D Studio MCP HTTP service', () => {
       expect(response.status).toBe(200)
       const payload = parseRpcResponse(await response.text())
       const result = payload.result as { content?: Array<{ text?: string }>; isError?: boolean }
-      expect(result.isError).not.toBe(true)
+      expect(result.isError, result.content?.[0]?.text ?? 'MCP extrusion returned no diagnostic content').not.toBe(true)
       expect(result.content?.[0]?.text).toContain('"distance":0.5')
     } finally {
       socket.close()
