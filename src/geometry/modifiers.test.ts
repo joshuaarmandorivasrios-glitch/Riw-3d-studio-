@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createBoxMesh, validateMeshData } from './mesh'
+import { createBoxMesh, setEdgeSeams, validateMeshData } from './mesh'
 import {
   evaluateMeshModifiers,
   evaluateModifierOffsets,
@@ -76,6 +76,15 @@ describe('non-destructive modifier evaluation', () => {
     expect(() => mirrorMesh(source, mirror({ mergeDistance: 2 }))).toThrow('between 0 and 1')
   })
 
+  it('mirrors seam metadata onto reflected topology while preserving original seams', () => {
+    const source = setEdgeSeams(createBoxMesh(), [0], true)
+    const result = mirrorMesh(source, mirror())
+    expect(source.seams).toHaveLength(1)
+    expect(result.seams).toHaveLength(2)
+    expect(result.seams!.every(([a,b]) => result.edges.some(([x,y]) => (x===a&&y===b)||(x===b&&y===a)))).toBe(true)
+    expect(validateMeshData(result).valid).toBe(true)
+  })
+
   it('evaluates a non-destructive bevel on independent selected faces', () => {
     const source = createBoxMesh()
     const result = evaluateMeshModifiers(source, [bevel()])
@@ -106,6 +115,17 @@ describe('Catmull-Clark subdivision surface', () => {
   it('interpolates UVs independently for every face corner', () => {
     const result=subdivideCatmullClark(createBoxMesh(),1)
     expect(result.faces.every(face=>face.uvs.length===4&&face.uvs.every(uv=>uv.every(Number.isFinite)))).toBe(true)
+  })
+
+  it('propagates marked UV seams into child edges across multiple subdivision levels', () => {
+    const source = setEdgeSeams(createBoxMesh(), [0], true)
+    const once = subdivideCatmullClark(source, 1)
+    expect(source.seams).toHaveLength(1)
+    expect(once.seams).toHaveLength(2)
+    expect(once.seams!.every(([a,b]) => once.edges.some(([x,y]) => (x===a&&y===b)||(x===b&&y===a)))).toBe(true)
+    const twice = subdivideCatmullClark(source, 2)
+    expect(twice.seams).toHaveLength(4)
+    expect(validateMeshData(twice).valid).toBe(true)
   })
   it('evaluates as a non-destructive modifier', () => {
     const source=createBoxMesh(), result=evaluateMeshModifiers(source,[{id:'subd',type:'subdivision',enabled:true,levels:1}])
