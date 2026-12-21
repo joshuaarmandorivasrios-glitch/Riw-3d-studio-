@@ -32,7 +32,7 @@ function askEditor(method: string, params: Record<string, unknown> = {}): Promis
     const timer = setTimeout(() => {
       pending.delete(id)
       reject(new Error('Editor response timed out'))
-    }, 8000)
+    }, method === 'project.exportGLB' ? 30000 : 8000)
     pending.set(id, { resolve, reject, timer })
     editor!.send(JSON.stringify({ type: 'request', id, method, params }))
   })
@@ -53,6 +53,22 @@ function createMcpServer() {
     const result = await askEditor('scene.inspect')
     return { content: [{ type: 'text', text: JSON.stringify(result) }] }
   })
+  server.registerTool('riw3d_project_save', {
+    description: 'Save the current RIW project to the editor device local storage and return a save receipt.',
+    inputSchema: z.object({}),
+  }, async () => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('project.save')) }] }))
+  server.registerTool('riw3d_project_export', {
+    description: 'Download the current project from the editor device as a native RIW project JSON or binary GLB model.',
+    inputSchema: z.object({ format: z.enum(['riw3d-json', 'glb']) }),
+  }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor(args.format === 'glb' ? 'project.exportGLB' : 'project.export')) }] }))
+  server.registerTool('riw3d_history_undo', {
+    description: 'Undo the most recent scene edit in the connected RIW editor.',
+    inputSchema: z.object({}),
+  }, async () => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('history.undo')) }] }))
+  server.registerTool('riw3d_history_redo', {
+    description: 'Redo the next scene edit in the connected RIW editor.',
+    inputSchema: z.object({}),
+  }, async () => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('history.redo')) }] }))
   const objectId = z.string().min(1).max(80)
   const vector = z.tuple([z.number().finite().min(-100000).max(100000), z.number().finite().min(-100000).max(100000), z.number().finite().min(-100000).max(100000)])
   server.registerTool('riw3d_object_create', {
