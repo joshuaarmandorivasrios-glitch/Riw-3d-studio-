@@ -307,3 +307,18 @@ test('scene analysis reports object visibility and estimated mesh complexity', a
   await expect(panel.getByText('Objects', { exact: true }).locator('..').getByText('2')).toBeVisible()
   await expect(panel.getByText('Est. triangles', { exact: true }).locator('..').getByText('1548')).toBeVisible()
 })
+
+
+test('hidden objects are removed from the viewport render tree', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Scene' }).tap()
+  const panel = page.locator('.mobile-panel')
+  await expect(panel.getByText('Cube')).toBeVisible()
+  await panel.locator('.scene-row .visibility').first().tap()
+  await expect(panel.locator('.scene-row .visibility').first()).toBeVisible()
+  await page.locator('.fps-counter').tap()
+  const diagnostics = page.locator('.performance-panel')
+  await expect(diagnostics.getByText('SCENE ANALYSIS')).toBeVisible()
+  await expect(diagnostics.getByText('Visible', { exact: true }).locator('..').getByText('0')).toBeVisible()
+  await expect(diagnostics.getByText('Hidden', { exact: true }).locator('..').getByText('1')).toBeVisible()
+})
