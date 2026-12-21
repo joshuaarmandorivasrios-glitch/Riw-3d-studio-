@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getBoundaryEdgeSelection, getBoundaryVertexSelection, getEdgeLoopSelection, getEdgeRingSelection, getFaceNeighbors, getLooseVertexSelection, getNonManifoldEdgeSelection, getNonManifoldVertexSelection, getSharpEdgeSelection, growFaceSelection, selectConnectedFaces, shrinkFaceSelection, toggleIndexSelection } from './selection'
+import { getBoundaryEdgeSelection, getBoundaryVertexSelection, getEdgeLoopSelection, getEdgeRingSelection, getFaceNeighbors, getLooseVertexSelection, getNonManifoldEdgeSelection, getNonManifoldVertexSelection, getSharpEdgeSelection, getVertexValenceSelection, growFaceSelection, selectConnectedFaces, shrinkFaceSelection, toggleIndexSelection } from './selection'
 import type { MeshData } from '../geometry/mesh'
 
 describe('mesh selection state', () => {
@@ -189,5 +189,21 @@ describe('vertex topology filters', () => {
     }
     expect(getNonManifoldVertexSelection(mesh)).toEqual([0, 1])
     expect(getNonManifoldVertexSelection(quadStripMesh)).toEqual([])
+  })
+})
+
+
+describe('vertex valence selection', () => {
+  it('selects vertices by exact valence and valence ranges', () => {
+    expect(getVertexValenceSelection(quadStripMesh, 2)).toEqual([0, 1, 4, 5])
+    expect(getVertexValenceSelection(quadStripMesh, 3)).toEqual([2, 3])
+    expect(getVertexValenceSelection(quadStripMesh, 2, 3)).toEqual([0, 1, 2, 3, 4, 5])
+  })
+
+  it('ignores duplicate edge connections and validates ranges', () => {
+    const mesh = { ...quadStripMesh, edges: [...quadStripMesh.edges, [0, 1] as [number, number]] }
+    expect(getVertexValenceSelection(mesh, 2)).toEqual([0, 1, 4, 5])
+    expect(() => getVertexValenceSelection(mesh, -1)).toThrow('non-negative integers')
+    expect(() => getVertexValenceSelection(mesh, 3, 2)).toThrow('maximum >= minimum')
   })
 })
