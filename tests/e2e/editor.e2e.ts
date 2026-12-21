@@ -142,6 +142,8 @@ test('mesh editing controls remain reachable in the Android-sized layout', async
   await expect(page.getByRole('slider', { name: 'Proportional editing radius' })).toHaveValue('5')
   await page.getByRole('button', { name: 'Edge' }).click()
   await expect(page.getByText('Tap edges to select · Tap again to remove').last()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Select boundary edges', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Select marked seams', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Mark seam', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Mark seam', exact: true })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Clear seam', exact: true })).toBeVisible()
