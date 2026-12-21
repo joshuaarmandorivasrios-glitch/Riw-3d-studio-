@@ -154,6 +154,8 @@ test('mesh editing controls remain reachable in the Android-sized layout', async
   await page.getByRole('button', { name: '+ Add slot' }).tap()
   await expect(page.getByRole('button', { name: /Material 2/ })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Assign to selected faces' })).toBeDisabled()
+  // The GLB exporter correctly omits unused material slots; test the texture channels on the active slot used by the cube.
+  await page.getByRole('button', { name: /Material 1/ }).tap()
   await page.getByRole('button', { name: 'Import', exact: true }).first().tap()
   await page.locator('input[type="file"][accept="image/png,image/jpeg,image/webp"]').setInputFiles({ name: 'checker.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNoaGj4DwAFhAKAjM1mJgAAAABJRU5ErkJggg==', 'base64') })
   await expect(page.getByRole('region', { name: 'Face material slots' }).getByText('checker.png')).toBeVisible()
