@@ -95,6 +95,20 @@ describe('RIW editable mesh kernel', () => {
     expect(() => setFaceUVs(mesh, 0, [[0,0],[1,0],[1,1],[Number.NaN,1]])).toThrow('finite bounded')
   })
 
+  it('carries edited per-corner UVs through triangulation in the correct corner order', () => {
+    const source = createBoxMesh()
+    const replacement: [number,number][] = [[0.1,0.2],[0.9,0.2],[0.9,0.8],[0.1,0.8]]
+    const edited = setFaceUVs(source, 0, replacement)
+    const buffers = triangulateMesh(edited)
+    expect(buffers.positions).toHaveLength(18)
+    expect(buffers.uvs).toEqual([
+      ...replacement[0], ...replacement[1], ...replacement[2],
+      ...replacement[0], ...replacement[2], ...replacement[3],
+      ...edited.faces.slice(1).flatMap(face => face.uvs.flatMap(uv => uv)),
+    ])
+    expect(buffers.faceIds.slice(0, 6)).toEqual([0,0,0,0,0,0])
+  })
+
   it('subdivides multiple original edges by stable endpoint identity', () => {
     const source = createBoxMesh()
     const result = splitEdges(source, [0, 1])
