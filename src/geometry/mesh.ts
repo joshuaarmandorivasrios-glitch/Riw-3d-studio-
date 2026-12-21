@@ -1822,6 +1822,147 @@ export type UVTransform = {
 }
 
 /** Transform the UV coordinates of selected faces around their combined UV bounds center. */
+/**
+ * Build planar UV islands from selected faces, using marked mesh edges as cuts.
+ * Faces connected across unmarked manifold edges share one UV projection.
+ * This is seam-aware planar projection, not angle-based conformal unwrapping.
+ */
+export function unwrapSeamIslands(mesh: MeshData, faceIndices: number[], margin = 0.02): MeshData {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot unwrap invalid mesh: ${validation.errors.join('; ')}`)
+  if (!Array.isArray(faceIndices) || faceIndices.length === 0) throw new Error('Select at least one face to unwrap')
+  if (new Set(faceIndices).size !== faceIndices.length || faceIndices.some(index => !Number.isInteger(index) || index < 0 || index >= mesh.faces.length)) {
+    throw new Error('Face selection contains duplicate or out-of-range indices')
+  }
+  if (!Number.isFinite(margin) || margin < 0 || margin >= 0.25) throw new Error('UV island margin must be between 0 and 0.25')
+
+  const selected = new Set(faceIndices)
+  const seamKeys = new Set((mesh.seams ?? []).map(([a, b]) => edgeKey(a, b)))
+  const edgeFaces = new Map<string, number[]>()
+  for (const faceIndex of faceIndices) {
+    const face = mesh.faces[faceIndex]
+    for (let i = 0; i < face.vertices.length; i += 1) {
+      const key = edgeKey(face.vertices[i], face.vertices[(i + 1) % face.vertices.length])
+      const linked = edgeFaces.get(key) ?? []
+      linked.push(faceIndex)
+      edgeFaces.set(key, linked)
+    }
+  }
+
+  const adjacency = new Map<number, Set<number>>(faceIndices.map(index => [index, new Set<number>()]))
+  for (const [key, linked] of edgeFaces) {
+    if (seamKeys.has(key) || linked.length !== 2) continue
+    const [a, b] = linked
+    if (selected.has(a) && selected.has(b)) {
+      adjacency.get(a)?.add(b)
+      adjacency.get(b)?.add(a)
+    }
+  }
+
+  const islands: number[][] = []
+  const visited = new Set<number>()
+  for (const start of faceIndices) {
+    if (visited.has(start)) continue
+    const island: number[] = []
+    const queue = [start]
+    visited.add(start)
+    while (queue.length) {
+      const current = queue.shift()!
+      island.push(current)
+      for (const neighbor of adjacency.get(current) ?? []) {
+        if (!visited.has(neighbor)) {
+          visited.add(neighbor)
+          queue.push(neighbor)
+        }
+      }
+    }
+    islands.push(island.sort((a, b) => a - b))
+  }
+
+  const columns = Math.ceil(Math.sqrt(islands.length))
+  const rows = Math.ceil(islands.length / columns)
+  const tileWidth = 1 / columns
+  const tileHeight = 1 / rows
+  if (margin * 2 >= Math.min(tileWidth, tileHeight)) throw new Error('UV island margin is too large for the number of seam islands')
+
+  const faces = mesh.faces.map(face => ({
+    ...face,
+    vertices: [...face.vertices],
+    uvs: face.uvs.map(([u, v]) => [u, v] as Vec2),
+  }))
+
+  islands.forEach((faceGroup, islandIndex) => {
+    let nx = 0, ny = 0, nz = 0
+    const vertexSet = new Set<number>()
+    let tx = 0, ty = 0, tz = 0, longest = 0
+    for (const faceIndex of faceGroup) {
+      const face = mesh.faces[faceIndex]
+      const points = face.vertices.map(index => mesh.vertices[index])
+      for (const index of face.vertices) vertexSet.add(index)
+      for (let i = 0; i < points.length; i += 1) {
+        const a = points[i], b = points[(i + 1) % points.length]
+        nx += (a[1] - b[1]) * (a[2] + b[2])
+        ny += (a[2] - b[2]) * (a[0] + b[0])
+        nz += (a[0] - b[0]) * (a[1] + b[1])
+      }
+    }
+    const normalLength = Math.hypot(nx, ny, nz)
+    if (!Number.isFinite(normalLength) || normalLength < 1e-10) throw new Error(`Seam island ${islandIndex + 1} has no stable projection normal`)
+    nx /= normalLength; ny /= normalLength; nz /= normalLength
+
+    for (const faceIndex of faceGroup) {
+      const vertices = mesh.faces[faceIndex].vertices
+      for (let i = 0; i < vertices.length; i += 1) {
+        const a = mesh.vertices[vertices[i]], b = mesh.vertices[vertices[(i + 1) % vertices.length]]
+        const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2]
+        const dot = dx * nx + dy * ny + dz * nz
+        const px = dx - nx * dot, py = dy - ny * dot, pz = dz - nz * dot
+        const length = px * px + py * py + pz * pz
+        if (length > longest) { longest = length; tx = px; ty = py; tz = pz }
+      }
+    }
+    if (longest < 1e-12) throw new Error(`Seam island ${islandIndex + 1} has no stable tangent`)
+    const tangentLength = Math.sqrt(longest)
+    tx /= tangentLength; ty /= tangentLength; tz /= tangentLength
+    const bx = ny * tz - nz * ty
+    const by = nz * tx - nx * tz
+    const bz = nx * ty - ny * tx
+    const projected = new Map<number, Vec2>()
+    for (const vertexIndex of vertexSet) {
+      const point = mesh.vertices[vertexIndex]
+      projected.set(vertexIndex, [point[0] * tx + point[1] * ty + point[2] * tz, point[0] * bx + point[1] * by + point[2] * bz])
+    }
+    const coordinates = [...projected.values()]
+    const minU = Math.min(...coordinates.map(point => point[0]))
+    const maxU = Math.max(...coordinates.map(point => point[0]))
+    const minV = Math.min(...coordinates.map(point => point[1]))
+    const maxV = Math.max(...coordinates.map(point => point[1]))
+    const width = maxU - minU, height = maxV - minV
+    if (width < 1e-10 || height < 1e-10) throw new Error(`Seam island ${islandIndex + 1} has zero projected area`)
+    const availableWidth = tileWidth - margin * 2
+    const availableHeight = tileHeight - margin * 2
+    const scale = Math.min(availableWidth / width, availableHeight / height)
+    const offsetX = (tileWidth - width * scale) / 2
+    const offsetY = (tileHeight - height * scale) / 2
+    const column = islandIndex % columns
+    const row = Math.floor(islandIndex / columns)
+    for (const faceIndex of faceGroup) {
+      faces[faceIndex].uvs = mesh.faces[faceIndex].vertices.map(vertexIndex => {
+        const [u, v] = projected.get(vertexIndex)!
+        return [
+          column * tileWidth + offsetX + (u - minU) * scale,
+          1 - (row * tileHeight + offsetY + (v - minV) * scale),
+        ] as Vec2
+      })
+    }
+  })
+
+  const result = { ...mesh, faces }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) throw new Error(`Seam-aware UV unwrap produced invalid mesh data: ${resultValidation.errors.join('; ')}`)
+  return result
+}
+
 export function transformFaceUVs(mesh: MeshData, faceIndices: number[], transform: UVTransform): MeshData {
   const validation = validateMeshData(mesh)
   if (!validation.valid) throw new Error(`Cannot transform UVs on invalid mesh: ${validation.errors.join('; ')}`)
