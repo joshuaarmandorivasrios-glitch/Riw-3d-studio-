@@ -10,7 +10,7 @@ import { getBoundaryEdgeSelection, getBoundaryVertexSelection, getEdgeLoopSelect
 import { useRiwMcpBridge } from './ai/mcp-bridge'
 import { evaluateMeshModifiers, evaluateModifierOffsets, moveModifierInStack, type ObjectModifier } from './geometry/modifiers'
 
-type MaterialSlot = { name: string; color: string; roughness: number; metalness: number }
+type MaterialSlot = { name: string; color: string; roughness: number; metalness: number; mapData?: string; mapName?: string }
 type Item = { id: string; name: string; kind: string; materials?: MaterialSlot[]; position: [number,number,number]; rotation: [number,number,number]; scale: [number,number,number]; color: string; visible: boolean; imageData?: string; meshData?: MeshData; roughness?: number; metalness?: number; referenceView?: ReferenceView; collection?: string; modifiers?: ObjectModifier[] }
 const initial: Item[] = [{ id:'cube-1', name:'Cube', kind:'box', position:[0,0.5,0], rotation:[0,0,0], scale:[1,1,1], color:'#a8b6aa', visible:true, collection:'Scene' }]
 const uid = () => Math.random().toString(36).slice(2,9)
@@ -181,6 +181,8 @@ function MeshObject({ item, selected, onSelect, tool, snapEnabled, snapStep, onT
   const ref = useRef<THREE.Group>(null!)
   const [referenceTexture,setReferenceTexture]=useState<THREE.Texture|null>(null)
   const [referenceAspect,setReferenceAspect]=useState(4/3)
+  const [materialTextures,setMaterialTextures]=useState<(THREE.Texture|null)[]>([])
+  useEffect(()=>{let alive=true;const textures=(item.materials??[]).map(slot=>{if(!slot.mapData)return null;const texture=new THREE.TextureLoader().load(slot.mapData,()=>{if(alive)setMaterialTextures([...textures])});texture.colorSpace=THREE.SRGBColorSpace;return texture});setMaterialTextures(textures);return()=>{alive=false;textures.forEach(texture=>texture?.dispose())}},[item.materials])
   useEffect(()=>{if(item.kind!=='reference'||!item.imageData){setReferenceTexture(null);return}let alive=true;new THREE.TextureLoader().load(item.imageData,texture=>{if(alive){texture.colorSpace=THREE.SRGBColorSpace;setReferenceAspect(texture.image?.width&&texture.image?.height?texture.image.width/texture.image.height:4/3);setReferenceTexture(texture)}else texture.dispose()});return()=>{alive=false}},[item.kind,item.imageData])
   const renderMeshData=useMemo(()=>{if(!item.meshData||meshEdit)return item.meshData;try{return evaluateMeshModifiers(item.meshData,item.modifiers??[])}catch{return item.meshData}},[item.meshData,item.modifiers,meshEdit])
   const editableBuffers=useMemo(()=>renderMeshData?triangulateMesh(renderMeshData):null,[renderMeshData])
@@ -205,7 +207,7 @@ function MeshObject({ item, selected, onSelect, tool, snapEnabled, snapStep, onT
     <group ref={ref} position={item.position} rotation={item.rotation} scale={item.scale} visible={item.visible}>
       {selectedFaceGeometry&&<mesh geometry={selectedFaceGeometry} renderOrder={2} raycast={()=>null}><meshBasicMaterial color="#b8f36b" transparent opacity={.3} side={THREE.DoubleSide} depthWrite={false} polygonOffset polygonOffsetFactor={-2}/></mesh>}
       <mesh geometry={geometry} onClick={e=>{e.stopPropagation();onSelect();if(meshEdit&&meshSelection==='face'&&editableBuffers&&e.faceIndex!==undefined&&e.faceIndex!==null)onSelectFace(faceIdForTriangle(editableBuffers.faceIds,e.faceIndex),e.shiftKey||selectedFaces.length>0);else onSelectFace(null,false)}} castShadow receiveShadow>
-        {item.kind==='reference'?<meshBasicMaterial map={referenceTexture||undefined} color={referenceTexture?'#ffffff':item.color} side={THREE.DoubleSide} toneMapped={false}/>: (item.materials?.length?item.materials:[{name:'Material 1',color:item.color,roughness:item.roughness??.62,metalness:item.metalness??.12}]).map((slot,index)=><meshStandardMaterial key={index} attach={`material-${index}`} color={slot.color} roughness={slot.roughness} metalness={slot.metalness}/>) }
+        {item.kind==='reference'?<meshBasicMaterial map={referenceTexture||undefined} color={referenceTexture?'#ffffff':item.color} side={THREE.DoubleSide} toneMapped={false}/>: (item.materials?.length?item.materials:[{name:'Material 1',color:item.color,roughness:item.roughness??.62,metalness:item.metalness??.12}]).map((slot,index)=><meshStandardMaterial key={index} attach={`material-${index}`} color={slot.color} roughness={slot.roughness} metalness={slot.metalness} map={materialTextures[index]??undefined}/>) }
         {selected && !meshEdit && (item.kind==='reference'?<mesh scale={1.01}><planeGeometry args={[2,2/referenceAspect]}/><meshBasicMaterial color="#b8f36b" wireframe transparent opacity={.55}/></mesh>:<mesh scale={1.035}><boxGeometry args={[1,1,1]}/><meshBasicMaterial color="#b8f36b" wireframe transparent opacity={.35}/></mesh>)}
       </mesh>
       {instanceOffsets.slice(1).map((offset,index)=><mesh key={'array-instance-'+index} geometry={geometry} position={offset} castShadow receiveShadow onClick={e=>{e.stopPropagation();onSelect();onSelectFace(null,false)}}>
@@ -306,6 +308,7 @@ export default function App() {
   const fileInput=useRef<HTMLInputElement>(null)
   const referenceInput=useRef<HTMLInputElement>(null)
   const modelInput=useRef<HTMLInputElement>(null)
+  const materialTextureInput=useRef<HTMLInputElement>(null)
   const active=items.find(x=>x.id===selected)
   const mcpConnected=useRiwMcpBridge({items,selected,performance})
   const collectionNames=[...new Set(items.map(item=>item.collection||'Scene'))]
@@ -357,6 +360,26 @@ export default function App() {
   const notify=(s:string)=>{setToast(s);window.setTimeout(()=>setToast(''),4500)}
   useEffect(()=>{localStorage.setItem('riw3d-scene',JSON.stringify(items));setSaved(true)},[items])
   const addObject=(kind:string)=>{const name=kind[0].toUpperCase()+kind.slice(1);const item:Item={id:uid(),name,kind,position:[items.length%3-1,.55,Math.floor(items.length/3)],rotation:[0,0,0],scale:[1,1,1],color:'#a8b6aa',visible:true,collection:'Scene'};applyScene([...items,item]);setSelected(item.id);setShowCreate(false);setMobileTab('settings');notify(name+' añadido')}
+  const addMaterialTexture=async(file?:File)=>{
+    if(!file||!active)return
+    if(!['image/png','image/jpeg','image/webp'].includes(file.type)){notify('Usa PNG, JPG o WEBP para texturas');return}
+    if(file.size>2*1024*1024){notify('La textura supera el límite de 2 MB');return}
+    const storedAssetBytes=items.reduce((sum,item)=>sum+(item.imageData?.length??0)+(item.materials??[]).reduce((total,slot)=>total+(slot.mapData?.length??0),0),0)
+    if(storedAssetBytes+file.size*1.4>3.5*1024*1024){notify('El proyecto alcanzó el límite local de 3.5 MB para imágenes y texturas');return}
+    try{
+      const bitmap=await createImageBitmap(file)
+      const validDimensions=bitmap.width<=2048&&bitmap.height<=2048
+      bitmap.close()
+      if(!validDimensions){notify('La textura debe medir como máximo 2048 × 2048 px');return}
+      const imageData=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>typeof reader.result==='string'?resolve(reader.result):reject(new Error('No se pudo leer la textura'));reader.onerror=()=>reject(new Error('No se pudo leer la textura'));reader.readAsDataURL(file)})
+      if(!imageData.startsWith('data:image/'))throw new Error('Formato de textura no válido')
+      const slots=active.materials?.length?[...active.materials]:[{name:'Material 1',color:active.color,roughness:active.roughness??.62,metalness:active.metalness??.12}]
+      if(!slots[selectedMaterialSlot])throw new Error('Selecciona un slot de material válido')
+      slots[selectedMaterialSlot]={...slots[selectedMaterialSlot],mapData:imageData,mapName:file.name.slice(0,80)}
+      applyScene(items.map(item=>item.id===active.id?{...item,materials:slots}:item))
+      notify('Textura base cargada en '+slots[selectedMaterialSlot].name)
+    }catch(error){notify(error instanceof Error?error.message:'No se pudo cargar la textura')}
+  }
   const addReference=(file?:File)=>{
     if(!file)return
     if(!['image/png','image/jpeg','image/webp','image/gif'].includes(file.type)){notify('Usa PNG, JPG, WEBP o GIF');return}
