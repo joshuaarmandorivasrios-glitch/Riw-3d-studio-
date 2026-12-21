@@ -62,3 +62,9 @@ Google sign-in, when implemented, will identify the same RIW account across devi
 ## Public repository notice
 
 This repository is currently public for development and CI validation. Do not commit API keys, passwords, access tokens, private user data, or production credentials. Public visibility exposes the source code and commit history.
+
+
+### Phase 2 · Part 8 — planar triangle merging
+- Merge adjacent coplanar triangle pairs into convex polygon faces when material and per-corner UV values agree.
+- Preserve vertex positions and leave curved regions, UV seams, material boundaries and non-convex pairs unchanged.
+- Rebuild compact vertex indices and edges and validate the result. This is planar topology reduction, not general-purpose curved-surface decimation.
