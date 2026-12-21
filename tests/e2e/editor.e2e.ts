@@ -49,7 +49,7 @@ test('editor loads and creates a primitive from the create sheet', async ({ page
   await page.locator('.fps-counter').tap()
   await expect(page.locator('.performance-panel')).toBeVisible()
   await expect(page.getByText('Draw calls')).toBeVisible()
-  await expect(page.locator('.performance-panel').getByText('Triangles', { exact: true })).toBeVisible()
+  await expect(page.locator('.performance-panel').locator('span').filter({ hasText: /^Triangles/ }).first()).toBeVisible()
   await expect(page.getByText('Geometries')).toBeVisible()
   await expect(page.getByText('Textures')).toBeVisible()
   const qualityControls = page.getByRole('group', { name: 'Viewport quality' })
@@ -297,15 +297,15 @@ test('scene analysis reports object visibility and estimated mesh complexity', a
   await page.locator('.fps-counter').tap()
   const panel = page.locator('.performance-panel')
   await expect(panel.getByText('SCENE ANALYSIS')).toBeVisible()
-  await expect(panel.getByText('Objects', { exact: true })).toBeVisible()
-  await expect(panel.getByText('Visible', { exact: true })).toBeVisible()
-  await expect(panel.getByText('Hidden', { exact: true })).toBeVisible()
-  await expect(panel.getByText('Est. triangles', { exact: true })).toBeVisible()
+  await expect(panel.locator('span').filter({ hasText: /^Objects/ }).first()).toBeVisible()
+  await expect(panel.locator('span').filter({ hasText: /^Visible/ }).first()).toBeVisible()
+  await expect(panel.locator('span').filter({ hasText: /^Hidden/ }).first()).toBeVisible()
+  await expect(panel.locator('span').filter({ hasText: /^Est\. triangles/ }).first()).toBeVisible()
   await expect(panel.getByText('SCENE LOOKS LIGHT')).toBeVisible()
   await page.getByRole('button', { name: 'Create' }).tap()
   await page.getByRole('button', { name: /Sphere/ }).click()
-  await expect(panel.getByText('Objects', { exact: true }).locator('..').getByText('2')).toBeVisible()
-  await expect(panel.getByText('Est. triangles', { exact: true }).locator('..').getByText('1548')).toBeVisible()
+  await expect(panel.locator('span').filter({ hasText: /^Objects/ }).getByText('2')).toBeVisible()
+  await expect(panel.locator('span').filter({ hasText: /^Est\. triangles/ }).getByText('1,548')).toBeVisible()
 })
 
 
@@ -319,8 +319,8 @@ test('hidden objects are removed from the viewport render tree', async ({ page }
   await page.locator('.fps-counter').tap()
   const diagnostics = page.locator('.performance-panel')
   await expect(diagnostics.getByText('SCENE ANALYSIS')).toBeVisible()
-  await expect(diagnostics.getByText('Visible', { exact: true }).locator('..').getByText('0')).toBeVisible()
-  await expect(diagnostics.getByText('Hidden', { exact: true }).locator('..').getByText('1')).toBeVisible()
+  await expect(diagnostics.locator('span').filter({ hasText: /^Visible/ }).getByText('0')).toBeVisible()
+  await expect(diagnostics.locator('span').filter({ hasText: /^Hidden/ }).getByText('1')).toBeVisible()
 })
 
 
@@ -355,7 +355,7 @@ test('shows a non-destructive optimization plan for a selected heavy object', as
   await expect(preview.getByRole('button', { name: '75% less' })).toHaveAttribute('aria-pressed', 'true')
   await expect(preview.getByText('Target budget').locator('..')).toContainText('384')
   await expect(preview.getByRole('button', { name: 'Optimize geometry' })).toBeVisible()
-  await expect(preview.getByText(/Removes only redundant collinear corners/)).toBeVisible()
+  await expect(preview.getByText(/Merges compatible coplanar triangles and removes redundant collinear corners/)).toBeVisible()
 })
 
 
