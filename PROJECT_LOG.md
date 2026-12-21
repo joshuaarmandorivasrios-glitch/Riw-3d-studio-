@@ -765,3 +765,17 @@ A roadmap item is complete only when its implementation exists, automated checks
 - This is a compatibility bridge, not duplicated editable UV data: both attributes are sourced from the dedicated generated AO atlas. The editable texture UV0 remains unchanged.
 - Fresh GitHub Actions validation is required before calling the AO/UV2 GLB round-trip complete.
 - Fix commit: `4da7d7d2d25b5393a6af4efec6a9fb3e282fc0ef`.
+
+
+## 2026-12-21 — Seam-aware planar UV island unwrap
+
+- Added `unwrapSeamIslands(mesh, faceIndices, margin)` to the geometry kernel.
+- Selected faces are grouped by shared manifold edges; marked UV seams break connectivity and create separate UV islands. Unmarked shared edges retain continuous UV coordinates across neighboring faces.
+- Each connected island receives a stable planar projection based on its aggregate face normal and longest projected edge, then is packed into a deterministic grid atlas with configurable padding.
+- Preserves unselected face UVs, mesh topology, face materials, and seam metadata; validates inputs and output without mutating the source.
+- Explicit limitation: this is seam-aware planar projection and packing, not Blender's angle-based/conformal unwrap. Curved or strongly non-planar islands can show projection distortion; conformal/angle-based unfolding and rotation-aware global packing remain future work.
+- Added geometry tests for continuous UVs without a seam, split islands with a marked seam, atlas bounds, immutability and invalid selections/margins.
+- Added **Unwrap seam islands** to the mobile Face edit tools, using the existing UV margin control and scene undo/history path.
+- The GLB AO/UV2 compatibility fix now supplies both `uv2` (Three.js r171 AO shader) and `uv1` (GLTFExporter `TEXCOORD_1`) from the dedicated generated AO atlas. Its E2E check still needs a fresh complete run.
+- Relevant commits: `4da7d7d2d25b5393a6af4efec6a9fb3e282fc0ef`, `ebfc9ca4a74c1a188051a5b42d635bbbb9be45b7`, `c0e3ac281f9195533acbee7f1ce11c35f084b421`, `df87cf060adbe40922776ebad7040aa6c7d09461`, `9b1d723c60725dd1b7927f116c2e0c41365d8b0a`.
+- Validation pending on the consolidated branch head. Previous run #50881659755 passed TypeScript, 126 tests and production build; its only browser failure was the missing glTF `TEXCOORD_1` attribute. No physical Android-device test is claimed.
