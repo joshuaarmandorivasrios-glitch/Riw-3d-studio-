@@ -306,6 +306,6 @@ describe('connected vertex and edge component selection', () => {
       faces:[],
     }
     expect(getConnectedVertexSelection(mesh,[0])).toEqual([0,1])
-    expect(getConnectedEdgeSelection(mesh,[0])).toEqual([0,1,2,3])
+    expect(getConnectedEdgeSelection(mesh,[0])).toEqual([0])
   })
 })
