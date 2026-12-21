@@ -645,6 +645,7 @@ export default function App() {
           if(typeof item.color!=='string'||!/^#[0-9a-fA-F]{6}$/.test(item.color)||typeof item.visible!=='boolean')return false
           if(item.roughness!==undefined&&(typeof item.roughness!=='number'||item.roughness<0||item.roughness>1))return false
           if(item.metalness!==undefined&&(typeof item.metalness!=='number'||item.metalness<0||item.metalness>1))return false
+          if(item.materials!==undefined){if(!Array.isArray(item.materials)||item.materials.length<1||item.materials.length>32)return false;for(const slot of item.materials){if(!slot||typeof slot.name!=='string'||!slot.name.trim()||slot.name.length>48||typeof slot.color!=='string'||!/^#[0-9a-fA-F]{6}$/.test(slot.color)||typeof slot.roughness!=='number'||!Number.isFinite(slot.roughness)||slot.roughness<0||slot.roughness>1||typeof slot.metalness!=='number'||!Number.isFinite(slot.metalness)||slot.metalness<0||slot.metalness>1)return false;if(slot.mapData!==undefined&&(typeof slot.mapData!=='string'||slot.mapData.length>3*1024*1024||!/^data:image\/(png|jpeg|webp);base64,/.test(slot.mapData)))return false;if(slot.mapName!==undefined&&(typeof slot.mapName!=='string'||slot.mapName.length>80))return false}}
           if(item.meshData!==undefined&&!validateMeshData(item.meshData).valid)return false
           if(item.modifiers!==undefined){if(!Array.isArray(item.modifiers))return false;try{evaluateModifierOffsets(item.modifiers);if(item.modifiers.some((modifier:any)=>modifier.type==='bevel')&&!item.meshData)return false;if(item.meshData)evaluateMeshModifiers(item.meshData,item.modifiers)}catch{return false}}
           if(item.collection!==undefined&&(typeof item.collection!=='string'||!item.collection.trim()||item.collection.length>48))return false
@@ -652,7 +653,7 @@ export default function App() {
           return true
         })
         if(!valid)throw new Error('invalid')
-        if(objects.reduce((sum:number,item:any)=>sum+(typeof item.imageData==='string'?item.imageData.length:0),0)>3.5*1024*1024)throw new Error('reference storage limit')
+        if(objects.reduce((sum:number,item:any)=>sum+(typeof item.imageData==='string'?item.imageData.length:0)+(Array.isArray(item.materials)?item.materials.reduce((total:number,slot:any)=>total+(typeof slot.mapData==='string'?slot.mapData.length:0),0):0),0)>3.5*1024*1024)throw new Error('image and texture storage limit')
         applyScene(objects.map((item:any)=>({...item,collection:item.collection||'Scene'})))
         setSelected(objects[0]?.id||null)
         setProjectName(typeof raw.name==='string'?raw.name.slice(0,64):'Imported project')
