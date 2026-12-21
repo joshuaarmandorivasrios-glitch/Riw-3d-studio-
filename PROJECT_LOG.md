@@ -660,3 +660,12 @@ A roadmap item is complete only when its implementation exists, automated checks
 - This is deterministic rectangle/shelf packing, not a global optimal MaxRects solver or seam-aware smart unwrap. GitHub Actions validation is pending for the latest branch head; no physical Android-device test is claimed.
 
 - Added a mobile-friendly UV island margin slider to the Face edit tools. The selected value is passed into the atlas packer, and an Android-sized E2E check verifies that the control is reachable and adjustable.
+
+
+## Work session — 2026-12-21 · UV validation repair and per-face materials
+
+- Fixed the Android E2E assertion for the UV margin slider by scoping the duplicate percentage text to `.uv-margin-control`; CI #546's TypeScript, 121 unit tests and production build passed, while one browser assertion failed only because two identical `3.0%` labels were present.
+- Added `assignFaceMaterial`, a validated immutable mesh operation that assigns an existing material-slot index to selected faces while preserving topology and per-corner UVs.
+- Added material slots to scene objects with mobile controls to create/select slots, edit slot color, and assign the active slot to selected faces.
+- Added per-face material groups to viewport geometry and GLB export so face assignments render and export as distinct PBR materials.
+- Added geometry tests for safe face assignment and Android-sized E2E coverage for creating/selecting material slots. Validation for the latest branch head is pending; texture image maps and node-based materials remain future work.
