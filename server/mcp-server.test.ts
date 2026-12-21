@@ -255,6 +255,30 @@ describe('RIW 3D Studio MCP HTTP service', () => {
     expect((payload.result as { isError?: boolean }).isError).toBe(true)
   })
 
+  it('rejects invalid material values at the MCP schema boundary', async () => {
+    const response = await postMcp(baseUrl, {
+      jsonrpc: '2.0',
+      id: 8,
+      method: 'tools/call',
+      params: { name: 'riw3d_material_set', arguments: { objectId: 'cube-1', roughness: 1.5 } },
+    })
+    expect(response.status).toBe(200)
+    const payload = parseRpcResponse(await response.text())
+    expect((payload.result as { isError?: boolean }).isError).toBe(true)
+  })
+
+  it('rejects malformed UV coordinates at the MCP schema boundary', async () => {
+    const response = await postMcp(baseUrl, {
+      jsonrpc: '2.0',
+      id: 9,
+      method: 'tools/call',
+      params: { name: 'riw3d_mesh_set_face_uvs', arguments: { objectId: 'cube-1', faceIndex: 0, uvs: [[0, 0], [1, 0]] } },
+    })
+    expect(response.status).toBe(200)
+    const payload = parseRpcResponse(await response.text())
+    expect((payload.result as { isError?: boolean }).isError).toBe(true)
+  })
+
   it('tracks editor bridge connect and disconnect state', async () => {
     const socket = new WebSocket('ws://127.0.0.1:' + port + '/bridge')
     await new Promise<void>((resolve, reject) => {
