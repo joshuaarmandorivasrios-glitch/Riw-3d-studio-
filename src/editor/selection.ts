@@ -88,10 +88,10 @@ export function selectConnectedFaces(mesh: MeshData, seeds: readonly number[]): 
 }
 
 /**
- * Walk an edge loop through opposite edges of adjacent quad faces.
+ * Walk an edge ring through opposite edges of adjacent quad faces.
  * Stops at boundaries, non-quad faces and ambiguous/non-manifold topology.
  */
-export function getEdgeLoopSelection(mesh: MeshData, seedEdgeIndices: readonly number[]): number[] {
+export function getEdgeRingSelection(mesh: MeshData, seedEdgeIndices: readonly number[]): number[] {
   const validSeeds = [...new Set(seedEdgeIndices.filter(index =>
     Number.isInteger(index) && index >= 0 && index < mesh.edges.length,
   ))]
