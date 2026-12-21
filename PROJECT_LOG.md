@@ -832,3 +832,10 @@ A roadmap item is complete only when its implementation exists, automated checks
 - The operation refuses empty, duplicate, out-of-range and whole-mesh selections so it cannot silently delete the source object. Both output meshes are validated before the scene is changed; the scene update is one undoable history step.
 - Added geometry regression coverage for compact topology, UV/material preservation, seam remapping, immutability and invalid selections, plus Android-sized browser coverage for the visible/disabled action state.
 - GitHub Actions validation is required for this batch before calling the feature complete. No physical Android-device test is claimed.
+
+
+### Face-separation CI assertion correction
+
+- The first latest-head run passed TypeScript and 139/140 tests; one new assertion expected eight vertices for the separated pair of adjacent cube faces.
+- The operation correctly compacted that selected region to six unique vertices. Corrected the fixture expectation to six; the remaining four cube faces continue to use all eight source vertices.
+- This is a test expectation correction, not a relaxation of mesh validation. A fresh full Actions run is required.
