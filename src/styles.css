@@ -114,3 +114,14 @@
 
 /* Conservative, undoable mesh cleanup action */
 .optimization-apply{width:100%;padding:9px;border:1px solid #78965a;border-radius:6px;background:#293a27;color:#d5f5b1;font:9px 'DM Mono';font-weight:700;touch-action:manipulation}.optimization-apply:focus-visible{outline:2px solid #b9f36b;outline-offset:2px}
+
+
+/* Geometry optimization result report */
+.optimization-report{position:absolute;left:14px;top:50%;transform:translateY(-50%);z-index:4;display:grid;gap:8px;width:min(290px,calc(100% - 28px));max-height:45%;overflow:auto;padding:12px;border:1px solid #526448;border-radius:9px;background:#111813f2;color:#aab8ac;font:9px 'DM Mono';backdrop-filter:blur(8px);pointer-events:auto}
+.optimization-report>b{color:#c8f59a;letter-spacing:.12em}
+.optimization-report>strong{color:#e0eadf;font-size:11px}
+.optimization-report>div{display:grid;gap:7px}
+.optimization-report>div span{display:flex;justify-content:space-between;gap:10px;color:#8f9d91}
+.optimization-report>div strong{color:#dce8dc;text-align:right;font-variant-numeric:tabular-nums}
+.optimization-report small{color:#778579;font-size:8px;line-height:1.5}
+@media(max-width:700px){.optimization-report{left:10px;top:auto;bottom:42px;transform:none;width:min(280px,calc(100% - 20px));max-height:42%;padding:10px}}

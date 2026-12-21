@@ -372,6 +372,21 @@ test('safe optimization leaves a curved sphere unchanged when no compatible plan
 })
 
 
+test('reports real mesh counts and elapsed time after safe geometry optimization', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('.fps-counter').tap()
+  const panel = page.locator('.performance-panel')
+  await panel.locator('.complexity-row').first().tap()
+  await panel.locator('.optimization-apply').tap()
+  const report = page.locator('.optimization-report')
+  await expect(report.getByText('LAST OPTIMIZATION REPORT')).toBeVisible()
+  await expect(report.getByText('Polygon faces', { exact: true })).toBeVisible()
+  await expect(report.getByText('Triangulated triangles', { exact: true })).toBeVisible()
+  await expect(report.getByText('Triangle reduction', { exact: true })).toBeVisible()
+  await expect(report.getByText('Elapsed', { exact: true })).toBeVisible()
+  await expect(report).toContainText(/\d+\.\d+ ms/)
+})
+
 test('applies safe geometry optimization to a selected object and supports undo', async ({ page }) => {
   await page.goto('/')
   await page.locator('.fps-counter').tap()

@@ -11,6 +11,7 @@ RIW 3D Studio is a mobile-first 3D editor built with React, TypeScript, Three.js
 - Hidden objects are excluded from the live viewport render tree so their disposable mesh and reference-texture resources can be released while remaining in the scene hierarchy.
 - Performance diagnostics rank the five heaviest visible objects by estimated triangle count and show active modifier counts, helping locate geometry hotspots without changing source meshes.
 - A mobile-accessible geometry optimization action evaluates enabled modifiers, merges compatible coplanar triangle pairs and removes redundant collinear face corners when all incident faces and interpolated UVs agree. It protects UV seams, material boundaries and curved/non-convex regions, commits through undoable scene history, and clears the baked modifier stack on the optimized object. The planning preview's 25%, 50% and 75% budgets remain estimates, not guaranteed reductions.
+- Successful geometry optimization displays a before/after report for vertices, polygon faces and triangulated triangles, plus the measured local operation duration. These are mesh-topology counts and CPU-side elapsed time, not GPU frame-time or VRAM measurements; Undo/Redo clears the stale report.
 - Move, rotate and scale gizmos, with bounded undo/redo history.
 - Versioned RIW project JSON import/export with structural validation.
 - Editable polygon topology for built-in primitives, including vertex, edge and face selection.
@@ -68,3 +69,8 @@ This repository is currently public for development and CI validation. Do not co
 - Merge adjacent coplanar triangle pairs into convex polygon faces when material and per-corner UV values agree.
 - Preserve vertex positions and leave curved regions, UV seams, material boundaries and non-convex pairs unchanged.
 - Rebuild compact vertex indices and edges and validate the result. This is planar topology reduction, not general-purpose curved-surface decimation.
+
+
+### Phase 2 · Part 10 — optimization report
+- Report before/after vertex, polygon-face and triangulated-triangle counts, percentage reduction and local operation duration after a successful safe optimization.
+- The report describes mesh topology and CPU-side operation time; it is not a GPU or VRAM benchmark.
