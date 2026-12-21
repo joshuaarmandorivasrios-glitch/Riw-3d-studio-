@@ -634,6 +634,10 @@ export default function App() {
             const factor=params.factor===undefined?.5:params.factor
             if(typeof factor!=='number'||!Number.isFinite(factor)||factor<=.001||factor>=.999)throw new Error('Loop cut factor must be between 0.001 and 0.999')
             meshData=loopCutEdge(mesh,Number(params.edgeIndex),factor)
+          }else if(detail.method==='mesh.slideEdges'){
+            const edgeIndices=indexList(params.edgeIndices,'edge',mesh.edges.length)
+            if(typeof params.amount!=='number'||!Number.isFinite(params.amount)||params.amount===0||Math.abs(params.amount)>1)throw new Error('Edge slide amount must be non-zero and between -1 and 1')
+            meshData=slideEdgeLoop(mesh,edgeIndices,params.amount)
           }else if(detail.method==='mesh.setFaceUVs'){
             if(!Number.isInteger(params.faceIndex)||Number(params.faceIndex)<0||Number(params.faceIndex)>=mesh.faces.length)throw new Error('Face index is out of range')
             if(!Array.isArray(params.uvs)||params.uvs.length!==mesh.faces[Number(params.faceIndex)].vertices.length||params.uvs.some((uv:unknown)=>!Array.isArray(uv)||uv.length!==2||uv.some((value:unknown)=>typeof value!=='number'||!Number.isFinite(value)||Math.abs(value)>10000)))throw new Error('UV coordinates must be finite bounded pairs matching the face corners')
