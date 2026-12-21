@@ -122,6 +122,18 @@ function createMcpServer() {
     description: 'Move selected mesh vertices by a bounded XYZ delta.',
     inputSchema: z.object({ objectId, vertexIndices: indices, delta: vector }),
   }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('mesh.moveVertices', args)) }] }))
+  server.registerTool('riw3d_mesh_dissolve_coplanar_edges', {
+    description: 'Dissolve selected internal edges when adjacent faces are coplanar within a bounded tolerance.',
+    inputSchema: z.object({ objectId, edgeIndices: indices, tolerance: z.number().finite().positive().max(0.01).default(0.000001) }),
+  }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('mesh.dissolveCoplanarEdges', args)) }] }))
+  server.registerTool('riw3d_mesh_fill_boundary_loop', {
+    description: 'Create a polygon face from one closed boundary edge loop. Requires at least three selected boundary edges.',
+    inputSchema: z.object({ objectId, edgeIndices: z.array(z.number().int().min(0).max(100000)).min(3).max(10000) }),
+  }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('mesh.fillBoundaryLoop', args)) }] }))
+  server.registerTool('riw3d_mesh_bridge_boundary_loops', {
+    description: 'Bridge two selected closed boundary edge loops with connecting faces. Requires at least six selected boundary edges.',
+    inputSchema: z.object({ objectId, edgeIndices: z.array(z.number().int().min(0).max(100000)).min(6).max(10000) }),
+  }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('mesh.bridgeBoundaryLoops', args)) }] }))
   server.registerTool('riw3d_mesh_merge_by_distance', {
     description: 'Weld mesh vertices within a bounded local-space distance using spatial hashing. Returns the number of vertices merged and validates the resulting topology.',
     inputSchema: z.object({ objectId, distance: z.number().finite().positive().max(1).default(0.001) }),
