@@ -891,3 +891,130 @@ export function fillBoundaryLoop(mesh: MeshData, edgeIndices: number[]): MeshDat
   if (!resultValidation.valid) throw new Error(`Boundary fill produced invalid topology: ${resultValidation.errors.join('; ')}`)
   return result
 }
+
+
+/**
+ * Bridge exactly two explicitly selected, compatible boundary loops.
+ * Both loops must be simple, equal-sized, and use one shared material.
+ * The operation creates quads only; it never inserts or moves source vertices.
+ */
+export function bridgeBoundaryLoops(mesh: MeshData, edgeIndices: number[]): MeshData {
+  const sourceValidation = validateMeshData(mesh)
+  if (!sourceValidation.valid) throw new Error(`Cannot bridge invalid mesh: ${sourceValidation.errors.join('; ')}`)
+  if (!Array.isArray(edgeIndices) || edgeIndices.length < 6) throw new Error('Select two boundary loops with at least three edges each')
+  if (edgeIndices.some(index => !Number.isInteger(index) || index < 0 || index >= mesh.edges.length)) throw new Error('Edge selection contains an out-of-range index')
+  if (new Set(edgeIndices).size !== edgeIndices.length) throw new Error('Edge selection contains duplicate indices')
+
+  const selected = new Set(edgeIndices)
+  const directed = new Map<number, number>()
+  const incoming = new Map<number, number>()
+  const materialByEdge = new Map<number, number>()
+  for (const edgeIndex of edgeIndices) {
+    const [a, b] = mesh.edges[edgeIndex]
+    const key = edgeKey(a, b)
+    const incident: Array<{ from: number; to: number; materialIndex: number }> = []
+    for (const face of mesh.faces) {
+      for (let corner = 0; corner < face.vertices.length; corner += 1) {
+        const from = face.vertices[corner]
+        const to = face.vertices[(corner + 1) % face.vertices.length]
+        if (edgeKey(from, to) === key) incident.push({ from, to, materialIndex: face.materialIndex })
+      }
+    }
+    if (incident.length !== 1) throw new Error('Bridge requires boundary edges connected to exactly one face')
+    const boundary = incident[0]
+    const from = boundary.to
+    const to = boundary.from
+    if (directed.has(from) || incoming.has(to)) throw new Error('Selected edges do not form simple boundary loops')
+    directed.set(from, to)
+    incoming.set(to, from)
+    materialByEdge.set(edgeIndex, boundary.materialIndex)
+  }
+
+  const adjacency = new Map<number, number[]>()
+  for (const edgeIndex of edgeIndices) {
+    const [a, b] = mesh.edges[edgeIndex]
+    adjacency.set(a, [...(adjacency.get(a) ?? []), b])
+    adjacency.set(b, [...(adjacency.get(b) ?? []), a])
+  }
+  if ([...adjacency.values()].some(neighbors => neighbors.length !== 2)) {
+    throw new Error('Each selected boundary loop must be a simple cycle')
+  }
+
+  const components: number[][] = []
+  const unseen = new Set(adjacency.keys())
+  while (unseen.size) {
+    const seed = Math.min(...unseen)
+    const stack = [seed]
+    const component: number[] = []
+    unseen.delete(seed)
+    while (stack.length) {
+      const vertex = stack.pop()!
+      component.push(vertex)
+      for (const neighbor of adjacency.get(vertex) ?? []) {
+        if (unseen.has(neighbor)) {
+          unseen.delete(neighbor)
+          stack.push(neighbor)
+        }
+      }
+    }
+    components.push(component)
+  }
+  if (components.length !== 2) throw new Error('Select exactly two separate boundary loops')
+
+  const loops = components.map(component => {
+    const start = Math.min(...component)
+    const loop = [start]
+    let cursor = directed.get(start)
+    while (cursor !== undefined && cursor !== start && loop.length <= component.length) {
+      if (loop.includes(cursor)) throw new Error('Selected boundary edges form an invalid loop')
+      loop.push(cursor)
+      cursor = directed.get(cursor)
+    }
+    if (cursor !== start || loop.length !== component.length) throw new Error('Selected edges must form two closed, consistently oriented loops')
+    return loop
+  }).sort((first, second) => first[0] - second[0])
+
+  const [first, second] = loops
+  if (first.length !== second.length) throw new Error('Bridge requires loops with the same number of vertices')
+  if (first.length < 3) throw new Error('Each boundary loop must contain at least three vertices')
+  const materials = new Set(materialByEdge.values())
+  if (materials.size !== 1) throw new Error('Both boundary loops must share one material')
+
+  // Reverse the second boundary cycle so each bridge quad follows both open
+  // boundary edges in the direction needed to oppose their existing faces.
+  const reversedSecond = [second[0], ...second.slice(1).reverse()]
+  let bestOffset = 0
+  let bestCost = Number.POSITIVE_INFINITY
+  for (let offset = 0; offset < reversedSecond.length; offset += 1) {
+    let cost = 0
+    for (let index = 0; index < first.length; index += 1) {
+      const a = mesh.vertices[first[index]]
+      const b = mesh.vertices[reversedSecond[(index + offset) % reversedSecond.length]]
+      cost += (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2
+    }
+    if (cost < bestCost) {
+      bestCost = cost
+      bestOffset = offset
+    }
+  }
+  const pairedSecond = reversedSecond.map((_, index) => reversedSecond[(index + bestOffset) % reversedSecond.length])
+  const bridgeFaces: MeshFace[] = first.map((vertex, index) => ({
+    vertices: [vertex, first[(index + 1) % first.length], pairedSecond[(index + 1) % first.length], pairedSecond[index]],
+    uvs: [[0, 0], [1, 0], [1, 1], [0, 1]],
+    materialIndex: [...materials][0],
+  }))
+  const faces = [...mesh.faces.map(face => ({
+    vertices: [...face.vertices],
+    uvs: face.uvs.map(uv => [...uv] as Vec2),
+    materialIndex: face.materialIndex,
+  })), ...bridgeFaces]
+  const result: MeshData = {
+    name: mesh.name,
+    vertices: mesh.vertices.map(vertex => [...vertex] as Vec3),
+    edges: rebuildEdges(faces),
+    faces,
+  }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) throw new Error(`Boundary bridge produced invalid topology: ${resultValidation.errors.join('; ')}`)
+  return result
+}
