@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getFaceNeighbors, growFaceSelection, selectConnectedFaces, shrinkFaceSelection, toggleIndexSelection } from './selection'
+import { getEdgeLoopSelection, getEdgeRingSelection, getFaceNeighbors, growFaceSelection, selectConnectedFaces, shrinkFaceSelection, toggleIndexSelection } from './selection'
 import type { MeshData } from '../geometry/mesh'
 
 describe('mesh selection state', () => {
@@ -65,26 +65,49 @@ const quadStripMesh: MeshData = {
 }
 
 describe('quad edge-ring selection', () => {
-  it('walks across opposite edges through connected quad faces', async () => {
-    const { getEdgeRingSelection } = await import('./selection')
+  it('walks across opposite edges through connected quad faces', () => {
     expect(getEdgeRingSelection(quadStripMesh, [0])).toEqual([0,2,5])
   })
-
-  it('keeps valid seed edges and ignores invalid indices', async () => {
-    const { getEdgeRingSelection } = await import('./selection')
+  it('keeps valid seed edges and ignores invalid indices', () => {
     expect(getEdgeRingSelection(quadStripMesh, [0,0,99,-1])).toEqual([0,2,5])
     expect(getEdgeRingSelection(quadStripMesh, [99,-1])).toEqual([])
   })
-
-  it('stops when the opposite edge belongs to a non-quad face', async () => {
-    const { getEdgeRingSelection } = await import('./selection')
+  it('stops when the opposite edge belongs to a non-quad face', () => {
     const mesh: MeshData = {
       ...quadStripMesh,
-      faces: [
-        quadStripMesh.faces[0],
-        { vertices:[2,3,5], uvs:[[0,0],[1,0],[1,1]], materialIndex:0 },
-      ],
+      faces: [quadStripMesh.faces[0], { vertices:[2,3,5], uvs:[[0,0],[1,0],[1,1]], materialIndex:0 }],
     }
     expect(getEdgeRingSelection(mesh, [0])).toEqual([0,2])
+  })
+})
+
+const regularGridMesh: MeshData = (() => {
+  const vertices: MeshData['vertices'] = []
+  for (let y = 0; y < 4; y += 1) for (let x = 0; x < 4; x += 1) vertices.push([x,y,0])
+  const faces: MeshData['faces'] = []
+  for (let y = 0; y < 3; y += 1) for (let x = 0; x < 3; x += 1) {
+    const a = y * 4 + x, b = a + 1, d = a + 4, c = d + 1
+    faces.push({ vertices:[a,b,c,d], uvs:[[0,0],[1,0],[1,1],[0,1]], materialIndex:0 })
+  }
+  const edges = new Map<string, [number,number]>()
+  faces.forEach(face => face.vertices.forEach((a,index) => {
+    const b = face.vertices[(index + 1) % face.vertices.length]
+    edges.set(a < b ? `${a}:${b}` : `${b}:${a}`, [a,b])
+  }))
+  return { name:'regular-grid', vertices, faces, edges:[...edges.values()] }
+})()
+
+describe('connected edge-loop selection', () => {
+  it('continues through regular four-valence quad vertices, unlike an edge ring', () => {
+    const seed = regularGridMesh.edges.findIndex(([a,b]) => a === 5 && b === 6)
+    const expected = [[4,5],[5,6],[6,7],[8,9],[9,10],[10,11]].map(pair =>
+      regularGridMesh.edges.findIndex(([a,b]) => (a === pair[0] && b === pair[1]) || (a === pair[1] && b === pair[0])),
+    ).sort((a,b) => a-b)
+    expect(getEdgeLoopSelection(regularGridMesh, [seed])).toEqual(expected)
+  })
+  it('keeps valid seed edges and stops at boundary vertices', () => {
+    expect(getEdgeLoopSelection(regularGridMesh, [999,-1])).toEqual([])
+    const boundarySeed = regularGridMesh.edges.findIndex(([a,b]) => a === 0 && b === 1)
+    expect(getEdgeLoopSelection(regularGridMesh, [boundarySeed])).toEqual([boundarySeed])
   })
 })
