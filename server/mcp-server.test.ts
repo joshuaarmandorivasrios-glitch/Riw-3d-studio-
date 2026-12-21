@@ -130,6 +130,7 @@ describe('RIW 3D Studio MCP HTTP service', () => {
       'riw3d_mesh_inset_faces',
       'riw3d_mesh_bevel_faces',
       'riw3d_mesh_move_vertices',
+      'riw3d_mesh_merge_by_distance',
       'riw3d_mesh_subdivide_edges',
       'riw3d_mesh_set_face_uvs',
       'riw3d_mesh_loop_cut',
@@ -458,4 +459,24 @@ describe('RIW 3D Studio MCP HTTP service', () => {
     }
     expect(disconnected).toBe(true)
   })
+  it('forwards bounded merge-by-distance settings to the connected editor bridge', async () => {
+    const socket = new WebSocket('ws://127.0.0.1:' + port + '/bridge')
+    await new Promise<void>((resolve, reject) => { socket.once('open', resolve); socket.once('error', reject) })
+    socket.on('message', raw => {
+      const message = JSON.parse(raw.toString()) as { type?: string; id?: string; method?: string; params?: { distance?: number } }
+      if (message.type === 'request' && message.method === 'mesh.mergeByDistance' && message.id) {
+        socket.send(JSON.stringify({ type: 'response', id: message.id, result: { success: true, mergedVertices: 3, distance: message.params?.distance } }))
+      }
+    })
+    try {
+      const response = await postMcp(baseUrl, { jsonrpc: '2.0', id: 14, method: 'tools/call', params: { name: 'riw3d_mesh_merge_by_distance', arguments: { objectId: 'cube-1', distance: 0.0025 } } })
+      expect(response.status).toBe(200)
+      const payload = parseRpcResponse(await response.text())
+      const result = payload.result as { content?: Array<{ text?: string }>; isError?: boolean }
+      expect(result.isError, result.content?.[0]?.text ?? 'MCP merge-by-distance returned no diagnostic content').not.toBe(true)
+      expect(result.content?.[0]?.text).toContain('"mergedVertices":3')
+      expect(result.content?.[0]?.text).toContain('"distance":0.0025')
+    } finally { socket.close() }
+  })
+
 })
