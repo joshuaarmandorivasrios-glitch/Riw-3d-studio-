@@ -203,3 +203,15 @@ A roadmap item is complete only when its implementation exists, automated checks
 - This is automated CI evidence only. The Android-sized browser test is not a physical-device test; no Termux startup, real Android viewport, public tunnel or remote ChatGPT connector handshake has been verified.
 - Draft PR #15 remains open and unmerged; `main` remains untouched.
 - Next implementation slice: expand the bridge from read-only inspection to validated, undo-aware write commands, starting with safe scene operations and explicit deletion confirmation.
+
+
+### MCP write-command slice — implementation submitted for CI
+
+- Expanded the local bridge protocol to forward editor commands and return command receipts/errors.
+- Added MCP tools for primitive creation, rename, bounded transforms, visibility, duplication and deletion.
+- The editor validates object IDs, supported primitive kinds, name length, finite transform vectors and the explicit deletion confirmation flag.
+- All scene edits call the editor's existing `applyScene` history path; duplicate copies mesh/modifier data and delete requires `confirm=true`.
+- Added MCP tests for the expanded tool inventory, write-command forwarding and rejection of deletion without confirmation.
+- Updated the connection guide to document the current tools and safety boundaries.
+- These changes are committed on the feature branch but are **not yet validated by a new CI run**. The earlier green run #50730313727 validates the preceding read-only milestone, not this write-command slice.
+- Next: inspect CI for this exact branch head, fix any failures, then extend tests to editor-side command handling and begin local Termux verification. No Android or remote ChatGPT connection is claimed.
