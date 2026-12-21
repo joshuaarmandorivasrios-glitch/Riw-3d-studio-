@@ -385,6 +385,11 @@ export function splitEdges(mesh: MeshData, edgeIndices: number[]): MeshData {
  * resulting rectangular islands into a deterministic square grid atlas.
  * This is a per-face planar unwrap, not an angle-based global smart unwrap.
  */
+/**
+ * Project each selected polygon onto its own local 2D plane, then pack the
+ * resulting rectangles with a deterministic, rotation-aware shelf packer.
+ * Island scale is shared, so relative texel density is consistent.
+ */
 export function planarUnwrapFaces(mesh: MeshData, faceIndices: number[], margin = 0.04): MeshData {
   const validation = validateMeshData(mesh)
   if (!validation.valid) throw new Error(`Cannot unwrap invalid mesh: ${validation.errors.join('; ')}`)
@@ -394,17 +399,7 @@ export function planarUnwrapFaces(mesh: MeshData, faceIndices: number[], margin 
   }
   if (!Number.isFinite(margin) || margin < 0 || margin >= 0.25) throw new Error('UV island margin must be between 0 and 0.25')
 
-  const columns = Math.ceil(Math.sqrt(faceIndices.length))
-  const rows = Math.ceil(faceIndices.length / columns)
-  const cellWidth = 1 / columns
-  const cellHeight = 1 / rows
-  const faces = mesh.faces.map((face, index) => ({
-    ...face,
-    vertices: [...face.vertices],
-    uvs: face.uvs.map(([u, v]) => [u, v] as Vec2),
-  }))
-
-  faceIndices.forEach((faceIndex, islandIndex) => {
+  const islands = faceIndices.map(faceIndex => {
     const face = mesh.faces[faceIndex]
     const points = face.vertices.map(index => mesh.vertices[index])
     let nx = 0, ny = 0, nz = 0
@@ -444,22 +439,72 @@ export function planarUnwrapFaces(mesh: MeshData, faceIndices: number[], margin 
     const maxV = Math.max(...projected.map(point => point[1]))
     const width = maxU - minU, height = maxV - minV
     if (width < 1e-10 || height < 1e-10) throw new Error(`Face ${faceIndex} has zero projected area`)
-
-    const paddingX = cellWidth * margin
-    const paddingY = cellHeight * margin
-    const availableWidth = cellWidth - paddingX * 2
-    const availableHeight = cellHeight - paddingY * 2
-    const fit = Math.min(availableWidth / width, availableHeight / height)
-    const placedWidth = width * fit, placedHeight = height * fit
-    const offsetX = (cellWidth - placedWidth) / 2
-    const offsetY = (cellHeight - placedHeight) / 2
-    const column = islandIndex % columns
-    const row = Math.floor(islandIndex / columns)
-    faces[faceIndex].uvs = projected.map(([u, v]) => [
-      column * cellWidth + offsetX + (u - minU) * fit,
-      1 - (row * cellHeight + offsetY + (v - minV) * fit),
-    ])
+    return { faceIndex, projected, minU, maxU, minV, maxV, width, height }
   })
+
+  type Placement = { x: number; y: number; rotated: boolean }
+  const gutter = margin
+  const ordered = [...islands].sort((a, b) =>
+    Math.max(b.width, b.height) - Math.max(a.width, a.height) ||
+    b.width * b.height - a.width * a.height ||
+    a.faceIndex - b.faceIndex,
+  )
+  const pack = (scale: number): Map<number, Placement> | null => {
+    let shelfX = 0, shelfY = 0, shelfHeight = 0
+    const placements = new Map<number, Placement>()
+    for (const island of ordered) {
+      const options = [
+        { width: island.width * scale + gutter * 2, height: island.height * scale + gutter * 2, rotated: false },
+        { width: island.height * scale + gutter * 2, height: island.width * scale + gutter * 2, rotated: true },
+      ].filter(option => option.width <= 1 + 1e-10 && option.height <= 1 + 1e-10)
+      if (!options.length) return null
+      let chosen = options
+        .filter(option => shelfX + option.width <= 1 + 1e-10)
+        .sort((a, b) => Math.max(shelfHeight, a.height) - Math.max(shelfHeight, b.height) || a.width - b.width)[0]
+      if (!chosen) {
+        if (shelfHeight > 0) shelfY += shelfHeight
+        shelfX = 0
+        shelfHeight = 0
+        chosen = [...options].sort((a, b) => a.height - b.height || a.width - b.width)[0]
+      }
+      if (shelfY + chosen.height > 1 + 1e-10) return null
+      placements.set(island.faceIndex, { x: shelfX + gutter, y: shelfY + gutter, rotated: chosen.rotated })
+      shelfX += chosen.width
+      shelfHeight = Math.max(shelfHeight, chosen.height)
+    }
+    return placements
+  }
+
+  if (!pack(0)) throw new Error('UV island margins are too large to fit the selected faces in a 0–1 atlas')
+  let low = 0, high = 1
+  for (let iteration = 0; iteration < 52; iteration += 1) {
+    const middle = (low + high) / 2
+    if (pack(middle)) low = middle
+    else high = middle
+  }
+  const placements = pack(low)
+  if (!placements) throw new Error('UV island packing failed validation')
+
+  const faces = mesh.faces.map((face, index) => ({
+    ...face,
+    vertices: [...face.vertices],
+    uvs: face.uvs.map(([u, v]) => [u, v] as Vec2),
+  }))
+  for (const island of islands) {
+    const placement = placements.get(island.faceIndex)
+    if (!placement) throw new Error(`UV island ${island.faceIndex} has no packing placement`)
+    faces[island.faceIndex].uvs = island.projected.map(([u, v]) => {
+      const localU = u - island.minU
+      const localV = v - island.minV
+      const packedU = placement.rotated
+        ? placement.x + localV * low
+        : placement.x + localU * low
+      const packedV = placement.rotated
+        ? 1 - (placement.y + (island.maxU - u) * low)
+        : 1 - (placement.y + localV * low)
+      return [packedU, packedV] as Vec2
+    })
+  }
 
   const result = { ...mesh, faces }
   const resultValidation = validateMeshData(result)
