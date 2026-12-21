@@ -29,6 +29,7 @@
 - [x] Add pure geometry-kernel operations for moving vertex selections and subdividing shared edges with UV interpolation
 - [x] Custom editable mesh rendering, topology validation on project import and GLB export
 - [x] Vertex/edge/face selection modes with touch-friendly multi-vertex/multi-edge selection, axis translation and batch edge subdivision
+- [x] Spatially hashed merge-by-distance welding with transitive clustering, compact topology, UV/material preservation and seam remapping
 - [x] Quad edge-loop cut through connected faces with UV interpolation and undo history
 - [x] Multi-face selection with batch extrude, inset and bevel for non-adjacent faces
 - [x] Non-destructive Array and Mirror modifier stack with evaluated viewport and GLB output
