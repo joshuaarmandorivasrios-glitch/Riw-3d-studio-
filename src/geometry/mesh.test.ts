@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, rebuildEdges, splitEdge, splitEdges, setFaceUVs, triangulateMesh, validateMeshData } from './mesh'
+import { bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, rebuildEdges, splitEdge, splitEdges, setFaceUVs, triangulateMesh, validateMeshData, type MeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
   it('creates a valid closed box with eight vertices, twelve edges and six faces', () => {
@@ -211,7 +211,7 @@ describe('RIW editable mesh kernel', () => {
 
 
   it('merges coplanar triangles while preserving vertex positions and source data', () => {
-    const source = { name:'Square', vertices:[[0,0,0],[1,0,0],[1,1,0],[0,1,0]] as [number,number,number][], edges:[] as [number,number][], faces:[
+    const source: MeshData = { name:'Square', vertices:[[0,0,0],[1,0,0],[1,1,0],[0,1,0]] as [number,number,number][], edges:[] as [number,number][], faces:[
       {vertices:[0,1,2],uvs:[[0,0],[1,0],[1,1]] as [number,number][],materialIndex:0},
       {vertices:[0,2,3],uvs:[[0,0],[1,1],[0,1]] as [number,number][],materialIndex:0},
     ]}
