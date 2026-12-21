@@ -764,6 +764,58 @@ describe('proportional vertex editing', () => {
   })
 })
 
+
+describe('topology-aware vertex slide', () => {
+  const chainMesh: MeshData = {
+    name: 'vertex-slide-chain',
+    vertices: [[0,0,0],[1,0,0],[2,1,0]],
+    edges: [[0,1],[1,2],[2,0]],
+    faces: [{ vertices:[0,1,2], uvs:[[0,0],[1,0],[0,1]], materialIndex:2 }],
+    seams: [[0,1]],
+  }
+
+  it('slides a valence-two vertex along its local edge-chain tangent without changing topology or face data', () => {
+    const original = structuredClone(chainMesh)
+    const result = slideVertices(chainMesh, [1], 0.5)
+    expect(chainMesh).toEqual(original)
+    expect(result.vertices[1][0]).toBeGreaterThan(1)
+    expect(result.vertices[1][1]).toBeGreaterThan(0)
+    expect(result.vertices[0]).toEqual(chainMesh.vertices[0])
+    expect(result.vertices[2]).toEqual(chainMesh.vertices[2])
+    expect(result.edges).toEqual(chainMesh.edges)
+    expect(result.faces).toEqual(chainMesh.faces)
+    expect(result.seams).toEqual(chainMesh.seams)
+    expect(validateMeshData(result).valid).toBe(true)
+  })
+
+  it('supports reverse and zero movement with bounded signed amounts', () => {
+    const forward = slideVertices(chainMesh, [1], 0.5)
+    const reverse = slideVertices(chainMesh, [1], -0.5)
+    const unchanged = slideVertices(chainMesh, [1], 0)
+    expect(reverse.vertices[1][0]).toBeLessThan(1)
+    expect(reverse.vertices[1][1]).toBeLessThan(0)
+    expect(unchanged.vertices).toEqual(chainMesh.vertices)
+    expect(forward.vertices[1]).not.toEqual(reverse.vertices[1])
+  })
+
+  it('rejects ambiguous valence, duplicate/invalid selections and unsafe amounts', () => {
+    expect(() => slideVertices(createBoxMesh(), [0], 0.1)).toThrow('exactly two connected edges')
+    expect(() => slideVertices(chainMesh, [1,1], 0.1)).toThrow('duplicate')
+    expect(() => slideVertices(chainMesh, [99], 0.1)).toThrow('invalid')
+    expect(() => slideVertices(chainMesh, [], 0.1)).toThrow('at least one')
+    expect(() => slideVertices(chainMesh, [1], 1.01)).toThrow('between -1 and 1')
+    expect(() => slideVertices(chainMesh, [1], Number.NaN)).toThrow('between -1 and 1')
+  })
+
+  it('rejects a vertex whose two-edge tangent has no unique direction', () => {
+    const reversal: MeshData = {
+      ...chainMesh,
+      vertices: [[0,0,0],[1,0,0],[0,0,0]],
+    }
+    expect(() => slideVertices(reversal, [1], 0.2)).toThrow('ambiguous slide direction')
+  })
+})
+
 describe('selected-face triangulation', () => {
   it('triangulates only selected polygons and preserves UVs, materials and selection mapping', () => {
     const source = createBoxMesh()
