@@ -87,7 +87,7 @@ describe('RIW 3D Studio MCP HTTP service', () => {
     expect(health.status).toBe(200)
   })
 
-  it('completes MCP initialization and advertises the read-only tools', async () => {
+  it('completes MCP initialization and advertises scene and mesh modeling tools', async () => {
     const initialize = await postMcp(baseUrl, {
       jsonrpc: '2.0',
       id: 1,
@@ -121,6 +121,12 @@ describe('RIW 3D Studio MCP HTTP service', () => {
       'riw3d_object_visibility',
       'riw3d_object_duplicate',
       'riw3d_object_delete',
+      'riw3d_mesh_extrude_faces',
+      'riw3d_mesh_inset_faces',
+      'riw3d_mesh_bevel_faces',
+      'riw3d_mesh_move_vertices',
+      'riw3d_mesh_subdivide_edges',
+      'riw3d_mesh_loop_cut',
     ])
   })
 
@@ -202,6 +208,51 @@ describe('RIW 3D Studio MCP HTTP service', () => {
     } finally {
       socket.close()
     }
+  })
+
+  it('forwards bounded mesh extrusion parameters to the editor bridge', async () => {
+    const socket = new WebSocket('ws://127.0.0.1:' + port + '/bridge')
+    await new Promise<void>((resolve, reject) => {
+      socket.once('open', resolve)
+      socket.once('error', reject)
+    })
+    socket.on('message', raw => {
+      const message = JSON.parse(raw.toString()) as { type?: string; id?: string; method?: string; params?: { faceIndices?: number[]; distance?: number } }
+      if (message.type === 'request' && message.method === 'mesh.extrudeFaces' && message.id) {
+        socket.send(JSON.stringify({
+          type: 'response',
+          id: message.id,
+          result: { success: true, faces: message.params?.faceIndices, distance: message.params?.distance },
+        }))
+      }
+    })
+    try {
+      const response = await postMcp(baseUrl, {
+        jsonrpc: '2.0',
+        id: 6,
+        method: 'tools/call',
+        params: { name: 'riw3d_mesh_extrude_faces', arguments: { objectId: 'cube-1', faceIndices: [0], distance: 0.5 } },
+      })
+      expect(response.status).toBe(200)
+      const payload = parseRpcResponse(await response.text())
+      const result = payload.result as { content?: Array<{ text?: string }>; isError?: boolean }
+      expect(result.isError).not.toBe(true)
+      expect(result.content?.[0]?.text).toContain('"distance":0.5')
+    } finally {
+      socket.close()
+    }
+  })
+
+  it('rejects out-of-range mesh operation parameters at the MCP schema boundary', async () => {
+    const response = await postMcp(baseUrl, {
+      jsonrpc: '2.0',
+      id: 7,
+      method: 'tools/call',
+      params: { name: 'riw3d_mesh_extrude_faces', arguments: { objectId: 'cube-1', faceIndices: [0], distance: 1000 } },
+    })
+    expect(response.status).toBe(200)
+    const payload = parseRpcResponse(await response.text())
+    expect((payload.result as { isError?: boolean }).isError).toBe(true)
   })
 
   it('tracks editor bridge connect and disconnect state', async () => {
