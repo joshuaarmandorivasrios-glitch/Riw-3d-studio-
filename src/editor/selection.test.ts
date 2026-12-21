@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getBoundaryEdgeSelection, getBoundaryVertexSelection, getEdgeLoopSelection, getEdgeRingSelection, getFaceNeighbors, getLooseVertexSelection, getNonManifoldEdgeSelection, getNonManifoldVertexSelection, getSharpEdgeSelection, getVertexValenceSelection, growFaceSelection, selectConnectedFaces, shrinkFaceSelection, toggleIndexSelection } from './selection'
+import { getBoundaryEdgeSelection, getBoundaryVertexSelection, getEdgeLoopSelection, getEdgeRingSelection, getFaceNeighbors, getLooseVertexSelection, getNonManifoldEdgeSelection, getNonManifoldVertexSelection, getSharpEdgeSelection, getSimilarFaceAreaSelection, getVertexValenceSelection, growFaceSelection, selectConnectedFaces, shrinkFaceSelection, toggleIndexSelection } from './selection'
 import type { MeshData } from '../geometry/mesh'
 
 describe('mesh selection state', () => {
@@ -205,5 +205,30 @@ describe('vertex valence selection', () => {
     expect(getVertexValenceSelection(mesh, 2)).toEqual([0, 1, 4, 5])
     expect(() => getVertexValenceSelection(mesh, -1)).toThrow('non-negative integers')
     expect(() => getVertexValenceSelection(mesh, 3, 2)).toThrow('maximum >= minimum')
+  })
+})
+
+
+describe('similar face-area selection', () => {
+  it('selects faces with matching 3D area from one or more seeds', () => {
+    expect(getSimilarFaceAreaSelection(connectedMesh, [0])).toEqual([0, 1, 3])
+    expect(getSimilarFaceAreaSelection(connectedMesh, [2])).toEqual([2])
+    expect(getSimilarFaceAreaSelection(connectedMesh, [0, 2])).toEqual([0, 1, 2, 3])
+  })
+
+  it('uses a relative tolerance and excludes degenerate faces', () => {
+    const mesh: MeshData = {
+      ...connectedMesh,
+      vertices: [...connectedMesh.vertices, [6, 0, 0]],
+      faces: [...connectedMesh.faces, { vertices:[0,1,9], uvs:[[0,0],[1,0],[0,1]], materialIndex:0 }],
+    }
+    expect(getSimilarFaceAreaSelection(mesh, [0], 0)).toEqual([0, 1, 3])
+    expect(getSimilarFaceAreaSelection(mesh, [0], 0.6)).toContain(2)
+  })
+
+  it('ignores invalid seeds and rejects invalid tolerances', () => {
+    expect(getSimilarFaceAreaSelection(connectedMesh, [99, -1])).toEqual([])
+    expect(() => getSimilarFaceAreaSelection(connectedMesh, [0], -0.1)).toThrow('between 0 (inclusive) and 1')
+    expect(() => getSimilarFaceAreaSelection(connectedMesh, [0], 1)).toThrow('between 0 (inclusive) and 1')
   })
 })
