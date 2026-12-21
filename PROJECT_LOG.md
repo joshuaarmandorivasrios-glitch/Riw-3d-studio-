@@ -592,3 +592,13 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Degenerate and polygons that cannot be safely ear-clipped (including self-intersecting outlines) are rejected rather than silently producing overlapping triangles.
 - Added a concave pentagon regression test checking triangle count, signed covered area, UV corner counts, material preservation, viewport face IDs, topology and source immutability.
 - GitHub Actions validation is pending for the latest branch head; no physical-device test is claimed.
+
+
+## Work session — 2026-12-21 · Proportional vertex editing
+
+- Added `moveVerticesProportionally` to the mesh kernel. Selected vertices receive the full delta; nearby unselected vertices receive a smoothstep falloff based on distance to the nearest selected vertex.
+- The influence radius is measured in mesh-local units and validated as finite and positive. Duplicate, empty and out-of-range selections are rejected.
+- Added mobile Vertex-mode controls to toggle proportional editing and adjust the influence radius. Existing X/Y/Z nudge controls now use proportional movement when enabled and retain ordinary movement when disabled.
+- Every edit still flows through the normal scene/history pipeline, so undo/redo remains available.
+- Added unit coverage for full selected movement, smooth neighboring falloff, outside-radius stability, immutability, topology validation and invalid inputs; added Android-sized browser coverage for the toggle and radius slider.
+- GitHub Actions validation is pending for the latest branch head; no physical-device test is claimed.
