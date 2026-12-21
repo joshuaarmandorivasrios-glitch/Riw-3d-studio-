@@ -359,8 +359,10 @@ test('shows a non-destructive optimization plan for a selected heavy object', as
 })
 
 
-test('safe cleanup leaves a primitive unchanged when it has no redundant collinear corners', async ({ page }) => {
+test('safe optimization leaves a curved sphere unchanged when no compatible planar reduction exists', async ({ page }) => {
   await page.goto('/')
+  await page.getByRole('button', { name: 'Create' }).tap()
+  await page.getByRole('button', { name: /Sphere/ }).click()
   await page.locator('.fps-counter').tap()
   const panel = page.locator('.performance-panel')
   await panel.locator('.complexity-row').first().tap()
