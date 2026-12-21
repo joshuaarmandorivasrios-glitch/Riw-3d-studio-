@@ -5,6 +5,7 @@
 - Positive/negative offsets choose opposite adjacent quad sides; selected vertices move by interpolated correspondence while topology, face-corner UVs, material indices and seam metadata remain unchanged.
 - Rejects branched/disconnected selections, boundary/non-manifold edges, non-quad faces and invalid amounts instead of guessing.
 - Builds an undirected edge index once per operation, avoiding repeated full-edge scans while collecting face incidence and selected-edge counts.
+- Exposed the operation as the authenticated MCP tool `riw3d_mesh_slide_edges`; the editor bridge validates the object, edge selection and signed amount, applies the mesh through scene history, and returns updated topology counts. Added forwarding and schema-boundary tests.
 - Added a touch slider and one-step scene-history action. This first version is a commit control, not a live modal preview; support for multiple disconnected loops and boundary slides remains future work.
 # RIW 3D Studio — Project Log
 
