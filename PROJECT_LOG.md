@@ -445,3 +445,14 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Integrated the operation into the edge-selection panel. The button is disabled until at least three edges are selected; failures are shown without applying geometry.
 - Validation is pending for the consolidated feature branch head. No CI or physical Android result is claimed yet.
 - Next: implement a separate Bridge operation for two compatible boundary loops, then investigate Dissolve with strict UV/material/topology preservation.
+
+
+## Work session — 2026-12-21 · Bridge compatible boundary loops
+
+- Added **Bridge boundary loops** as a separate edge-mode modeling operation.
+- It accepts exactly two disconnected, simple boundary cycles, requires equal vertex counts and one shared material, and rejects interior edges, open loops, duplicate edges and incompatible topology.
+- The second loop is reversed for consistent boundary winding; a cyclic offset is selected by minimum paired-vertex distance to reduce twisting.
+- Creates one quad per boundary segment with fresh UV coordinates, keeps all source vertices and faces unchanged, rebuilds edges and validates the result before applying.
+- Added tests for two-loop bridging, quad/UV output, source immutability and invalid selections.
+- Added the operation to the edge-edit panel. Automated validation is pending on the consolidated branch head; no Android-device result is claimed.
+- Next: implement conservative Dissolve for selected coplanar internal edges, preserving material and UV continuity.
