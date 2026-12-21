@@ -1,5 +1,11 @@
 # RIW 3D Studio — Project Log
 
+## 2026-12-21 — Vertex Slide controls
+
+- Replaced the two fixed ±0.1 actions with a touch-friendly signed offset slider from −1.00 to +1.00 in 0.05 increments.
+- The selected offset is committed as one scene-history operation; zero offset is disabled, and the existing topology/UV/material/seam validation remains in the geometry kernel.
+- This is a numeric commit control, not a live geometry preview; interactive modal preview remains future work.
+
 ## 2026-12-21 — Topology-aware Vertex Slide
 
 - Added an immutable `slideVertices(mesh, vertexIndices, amount)` geometry operation for selected valence-two vertices.
