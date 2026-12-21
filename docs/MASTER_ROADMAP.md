@@ -1,0 +1,276 @@
+# RIW 3D Studio — Master Roadmap and Handoff
+
+> Source of truth for the product scope, Blender-parity plan, mobile hardware targets, implementation status and next work. Read this document and `PROJECT_LOG.md` before continuing in a new chat. Update both whenever a major capability is implemented. This is a roadmap, not a claim that RIW already matches Blender.
+
+Last reviewed: 2026-12-21  
+Repository: https://github.com/joshuaarmandorivasrios-glitch/Riw-3d-studio-  
+Active branch: `feat/uv-workflow-sculpt-batch`  
+Current PR: #17 (draft, open, unmerged; base is `feat/riw-ai-agent-foundation`).  
+Main branch: do not modify or merge without explicit user approval.
+
+## 1. Product goal
+
+Build **RIW 3D Studio**, a serious, Blender-inspired 3D creation application with a mobile-first architecture. The target is broad professional 3D workflows, not a pixel-perfect copy of Blender's desktop UI. RIW should be usable on Android phones, tablets and desktop browsers, with touch-first controls, adaptive quality and strict performance/memory safeguards.
+
+The user explicitly wants the core Blender-like capabilities tracked here. Interface layout requests (move a button, change panel arrangement, colors, icons, visual preferences, etc.) belong in **Extra UI tasks** and must not distort the core feature-completion percentage.
+
+## 2. Mobile hardware targets
+
+These are **design targets to validate**, not measured compatibility claims.
+
+| Profile | Target device | Design goal |
+|---|---|---|
+| Minimum | Android phone with 4 GB RAM | Basic modeling, small scenes, low-resolution textures, conservative viewport quality, reduced background work; graceful warnings instead of crashes. |
+| Baseline | Android phone with 6 GB RAM | Normal daily editing, moderate meshes, several materials, touch sculpting and practical GLB workflows. This is the user's reference class. |
+| High | 8–12 GB RAM or more | Larger scenes, higher texture limits, more modifiers, richer viewport effects and heavier background operations, subject to GPU capability. |
+| Desktop/tablet | Capable browser + GPU | Expanded panels, mouse/keyboard shortcuts, larger scenes and higher quality settings. |
+
+Storage policy:
+- Treat **about 10 GB of free user storage** as the initial planning allowance for projects, imported assets, texture caches, autosaves and temporary exports—not as a requirement for the installed app itself.
+- Keep the app package and base assets lean; stream or download optional assets on demand.
+- Provide cache controls, project-size estimates, cleanup that never deletes user projects without confirmation, and low-storage warnings.
+- Do not assume every 4 GB phone has the same GPU, thermal headroom or storage speed. RAM alone is not a compatibility guarantee.
+
+Mobile acceptance gates:
+1. Establish reproducible Android device/browser test matrix: 4 GB minimum, 6 GB baseline, high tier.
+2. Measure cold start, scene load, orbit responsiveness, edit operation latency, memory peak, export time and thermal degradation.
+3. Test low-memory recovery, context loss, tab suspension, interrupted imports and storage exhaustion.
+4. Use adaptive viewport resolution, texture limits, geometry budgets, LOD/instancing and cancellable background jobs.
+5. Never mark a device tier supported based only on desktop CI's Android-sized viewport.
+
+## 3. Progress snapshot
+
+**Estimated overall Blender-like functional scope: 19% (rough planning estimate).** This is not code coverage, not a feature count, and not a measured quality score. The estimate remains conservative because animation, rigging, physics, node systems and production rendering are major missing disciplines.
+
+Indicative track estimates (qualitative planning estimates; not additive):
+- Scene/editor foundation: 65%
+- Modeling and mesh editing: 49%
+- Modifiers/procedural modeling: 45%
+- UV and textures: 38%
+- PBR materials: 37%
+- Import/export: 46%
+- Sculpting: 20%
+- Animation/rigging: 0%
+- Physics/simulation: 0%
+- Advanced rendering/compositing/nodes: 0%
+
+Recent verified milestone: merge-by-distance MCP tool added to the editor bridge. GitHub Actions push run #785 and PR run #786 both succeeded on head commit `38aded9b6c7c68c311baffb2de079c8beccbad1f1`: TypeScript validation, geometry tests, production build and Android-sized browser smoke tests. This is automated browser evidence, **not** a physical Android-device test.
+
+## 4. Status legend
+
+- [x] Implemented in source and has relevant automated validation evidence.
+- [~] Partially implemented, foundation only, or still awaiting a specific validation step.
+- [ ] Not implemented / substantial work remains.
+- [!] Known limitation or risk requiring attention.
+
+A feature is not [x] merely because a button exists. It must perform real work, validate inputs, preserve data, integrate with undo/redo where appropriate, and have tests. A green CI run does not prove physical-device performance.
+
+## 5. Core capability roadmap
+
+### A. Scene, project and editor foundation
+- [x] Interactive 3D viewport with orbit/zoom and camera presets.
+- [x] Object creation, selection, rename, duplicate, delete, visibility and transforms.
+- [x] Scene hierarchy and collections foundation.
+- [x] Undo/redo history.
+- [x] Local project persistence and native RIW JSON import/export.
+- [x] GLB import/export foundation.
+- [~] Full object/edit mode separation and polished selection state across all tools.
+- [ ] Multi-scene management, linked assets, reusable asset browser and library management.
+- [ ] Robust autosave, crash recovery, version migration and backup/restore UX.
+- [ ] Professional workspace system (saved layouts, editors, panels and context-sensitive tools).
+
+### B. Modeling and mesh editing
+- [x] Editable polygon meshes and vertex/edge/face selection.
+- [x] Extrude, inset, bevel, edge subdivision and quad loop cut foundations.
+- [x] Vertex/edge selection grow/shrink and topology-aware edge loop/ring selection.
+- [x] Vertex Slide constrained foundation and signed edge slide on manifold quad strips.
+- [x] Merge vertices by distance geometry operation and MCP exposure.
+- [x] Selected-face triangulation, concave polygon ear clipping and normal/winding tools.
+- [x] Mesh diagnostics for boundary/non-manifold edges, loose vertices and degenerate faces.
+- [x] Remove loose vertices, proportional editing and touch transform snapping.
+- [ ] Vertex/edge/face dissolve, delete modes, fill, grid fill, bridge edge loops and inset/extrude variants.
+- [ ] Knife tool, bisect, boolean cuts, loop/ring cut refinements and interactive modal previews.
+- [ ] Full transform workflows: pivot modes, orientations, numeric entry, constraints, snapping targets and duplication arrays.
+- [ ] Advanced selection: shortest path, checker deselect, select similar, linked islands, sharp/material/normal criteria.
+- [ ] Retopology tools, shrinkwrap workflows and surface snapping.
+- [ ] Reliable mesh repair suite and non-manifold repair actions.
+- [ ] Robust large-mesh operations with cancellation and progress reporting.
+
+### C. Modifiers and procedural modeling
+- [x] Ordered non-destructive modifier stack foundation with bounded stack.
+- [x] Array and Mirror modifiers.
+- [x] Bevel and Catmull–Clark subdivision modifiers with viewport/export evaluation.
+- [x] Mirror seam merge controls and modifier safety limits.
+- [ ] Solidify, weighted normals, smooth, decimate, remesh, weld and shrinkwrap modifiers.
+- [ ] Curve, screw/revolve, skin, lattice and geometry deformation modifiers.
+- [ ] Apply/reorder/duplicate modifier operations with predictable undo and save/export behavior.
+- [ ] Procedural node graph system: node editor, sockets, typed values, evaluation graph, instancing and reusable groups.
+- [ ] Geometry Nodes-like procedural modeling and asset scattering.
+
+### D. UV editing and texture authoring
+- [x] Face UV editing and UV island selection/transform.
+- [x] Planar and seam-aware unwrap foundations.
+- [x] UV island box selection, shelf packing, overlap diagnostics and curved projection.
+- [x] Seam marking and boundary/seam edge selection.
+- [x] Face-corner UV preservation across supported mesh operations.
+- [ ] Full angle-based/conformal unwrap, pin/unpin, relax, stitch, weld and pack quality controls.
+- [ ] Multiple UV maps per mesh and robust UV layer management.
+- [ ] UDIM/tiled texture workflow (mobile-scoped, likely later phase).
+- [ ] Texture painting, clone/brush tools, masks and paint layers.
+- [ ] Image editor with crop, color correction and texture inspection.
+
+### E. Materials and shading
+- [x] PBR roughness/metalness controls and presets.
+- [x] Per-face material slots and assignments.
+- [x] Base color, roughness, metalness, normal and AO texture foundations.
+- [ ] Opacity/transmission, emission, clearcoat and other practical material channels.
+- [ ] Reusable material datablocks and linked material libraries.
+- [ ] Node-based shader editor with procedural textures and reusable groups.
+- [ ] Material preview modes, texture baking and shader diagnostics.
+
+### F. Sculpting
+- [~] Draw, inflate and smooth brush foundations; touch strokes interpolate samples and commit as one undo step.
+- [ ] Full brush library: clay, clay strips, crease, scrape, flatten, pinch, grab, layer, mask and pose.
+- [ ] Symmetry, radial symmetry, brush falloff curves, stabilizer and stroke settings.
+- [ ] Masking, face sets, hide/show geometry and sculpt selection.
+- [ ] Voxel remesh, dynamic topology and multiresolution sculpting with mobile budgets.
+- [ ] Sculpt layers, detail management and high/low-poly workflow.
+
+### G. Animation and rigging
+- [ ] Timeline, frame range, playback and keyframe insertion.
+- [ ] Transform animation, interpolation, Dope Sheet and Graph Editor.
+- [ ] Drivers, constraints and animation actions/clips.
+- [ ] Armatures, bones, inverse kinematics and pose mode.
+- [ ] Weight painting, skinning, vertex groups and deformation testing.
+- [ ] Shape keys / morph targets.
+- [ ] Animation import/export and glTF clip management.
+
+### H. Physics and simulation
+- [ ] Rigid bodies, collision shapes, constraints and baking.
+- [ ] Cloth and soft-body simulation.
+- [ ] Particle systems and hair/strand workflows.
+- [ ] Fluid/smoke simulation strategy, likely desktop/high-tier first.
+- [ ] Mobile-safe simulation budgets, pause/resume, cache and deterministic playback.
+
+### I. Lighting, camera and rendering
+- [ ] Full camera settings: focal length, sensor, depth of field and multiple cameras.
+- [ ] Point, spot, directional and area lights with shadow controls.
+- [ ] World/environment lighting, HDRI, exposure and color management.
+- [ ] Real-time preview quality tiers, shadow maps and reflection strategies.
+- [ ] Offline/high-quality renderer strategy; progressive rendering and cancellation.
+- [ ] Render layers/passes, compositing graph and post-processing.
+- [ ] Render output formats, resolution presets and export queue.
+- [ ] Mobile thermal/performance controls and safe defaults.
+
+### J. Import, export and interoperability
+- [x] Native RIW project JSON and GLB import/export foundation.
+- [ ] Full glTF fidelity: hierarchy, materials, textures, cameras, lights, skins, animations and extensions.
+- [ ] OBJ, STL, FBX strategy (licensing/technical feasibility), USD strategy and common interchange formats.
+- [ ] Asset relinking, missing-file repair and packed asset management.
+- [ ] Import validation, warnings, scale/orientation controls and batch conversion.
+- [ ] Round-trip regression fixtures to detect data loss.
+
+### K. Collaboration, assets and extensibility
+- [ ] Asset browser, searchable library, tags, previews and favorites.
+- [ ] Add-on/plugin architecture with permissions and version compatibility.
+- [ ] Project collaboration and safe merge/conflict strategy.
+- [ ] Cloud sync/backup only after privacy, cost and offline behavior are designed.
+- [ ] Documentation, tutorials and sample projects.
+
+### L. RIW AI Agent (after editor core is mature)
+- [~] Authenticated local MCP server + WebSocket editor bridge; read-only scene inspection foundation.
+- [x] Validated, undo-aware scene/object write tools and several mesh operations exposed through MCP.
+- [x] MCP selection tools for edge loop/ring and merge-by-distance bridge tool.
+- [ ] Run and verify the server on Android/Termux with the editor open.
+- [ ] Secure remote transport; expose only authenticated `/mcp`, never public `/bridge` or `/health`.
+- [ ] Verify a real ChatGPT MCP handshake and live scene inspection; do not assume a plan upgrade alone guarantees compatibility.
+- [ ] Add operation previews, explicit approval for destructive actions, transaction receipts and reliable rollback.
+- [ ] Agent planning: inspect scene/topology, propose steps, execute approved operations, validate results and report evidence.
+- [ ] Permission tiers, audit log, rate limits, disconnect safety and recovery.
+- [ ] Agent-assisted modeling workflows and reusable task recipes.
+
+## 6. Mobile performance and release engineering
+- [ ] Device-tier profiles with adjustable mesh/texture/viewport budgets.
+- [ ] Adaptive resolution and frame-rate controls; pause expensive rendering when backgrounded.
+- [ ] Instancing, LOD, frustum culling, geometry batching and draw-call budgets.
+- [ ] Web Workers for heavy geometry, texture processing and import/export where supported.
+- [ ] Memory accounting for geometry, textures, render targets and undo history.
+- [ ] Undo history memory cap and safe cleanup of temporary data.
+- [ ] IndexedDB/project storage strategy and large-file streaming.
+- [ ] Offline PWA install/update and recovery behavior.
+- [ ] Accessibility, Spanish/English localization, keyboard/mouse and touch parity.
+- [ ] Automated performance benchmarks on representative 4 GB / 6 GB / high-tier devices.
+- [ ] Release signing, privacy/security review, crash reporting policy, store packaging and staged rollout.
+
+## 7. Extra UI tasks (not part of Blender-parity percentage)
+
+Record visual/interface requests here, separately from core capability work:
+- [ ] Panel rearrangements, toolbar placement and button relocation.
+- [ ] Icons, labels, colors, typography, themes and visual polish.
+- [ ] Context menus, shortcuts display and mobile navigation refinements.
+- [ ] Customizable workspace layouts and personal UI preferences.
+
+Only promote an item from this section into the core roadmap if it introduces a genuinely new editing capability or workflow.
+
+## 8. Current implementation and validation notes
+
+Current stack: React, TypeScript, Vite, Three.js / React Three Fiber / Drei, PWA, geometry kernel under `src/geometry`, editor in `src`, MCP server under `server`.
+
+Current branch: `feat/uv-workflow-sculpt-batch`.  
+Current head: `38aded9b6c7c68c311baffb2de079c8beccbad1f1`.  
+PR #17: open, draft, unmerged. Its current base is `feat/riw-ai-agent-foundation`.  
+Other draft PRs #15 and #16 remain open/unmerged.  
+`main` remains untouched.
+
+Latest CI evidence on current head:
+- Push run #785: success.
+- PR run #786: success.
+- TypeScript validation, geometry tests, production build and Android-sized browser smoke tests all passed.
+- This is not proof of a physical Android device test, Termux server startup or remote ChatGPT connection.
+
+Key source areas:
+- `src/App.tsx` — editor UI/state and MCP command handling.
+- `src/geometry/mesh.ts` — mesh operations.
+- `src/geometry/mesh.test.ts` — geometry regression tests.
+- `src/editor/selection.ts` — topology-aware selection.
+- `server/mcp-server.ts` and `server/mcp-server.test.ts` — MCP tools and server tests.
+- `src/ai/mcp-bridge.ts` — browser/editor bridge.
+- `PROJECT_LOG.md` — chronological implementation history.
+
+## 9. Next priorities (recommended order)
+
+1. Finish core mesh-editing gaps: dissolve/fill/bridge/knife and robust delete modes, with tests and undo.
+2. Improve modeling interaction: live modal preview, numeric input, constraints, snapping and cancellation.
+3. Expand modifier coverage (Solidify, weighted normals, decimate/remesh) while preserving non-destructive evaluation.
+4. Advance sculpting with symmetry, masks and remesh strategy.
+5. Complete UV unwrap/stitch/pin workflows and multi-UV maps.
+6. Improve materials and node-based shading.
+7. Add full animation/rigging foundations.
+8. Add camera/light/render pipeline and compositing.
+9. Build physics/simulation in tiers based on mobile feasibility.
+10. Complete Android hardware profiling and release gates.
+11. Only then prioritize the full RIW AI Agent experience and remote ChatGPT connection, unless the user explicitly changes the order.
+
+## 10. Handoff protocol for every new chat
+
+1. Read this file and the latest end of `PROJECT_LOG.md`.
+2. Inspect GitHub: active branch, PRs, latest commit and Actions runs. Never assume the last chat's state is still current.
+3. Confirm the correct repository is `joshuaarmandorivasrios-glitch/Riw-3d-studio-`; do not mix it with the user's other projects.
+4. Continue on the authorized feature branch/PR. Do not merge or modify `main` without explicit approval.
+5. Implement one coherent, tested feature slice at a time. Avoid pushing more commits while the latest CI is still running if doing so would cancel the run.
+6. Update the relevant roadmap checkbox/notes and append a dated `PROJECT_LOG.md` entry with files, tests, evidence, limitations and next step.
+7. Report the actual status and distinguish automated browser tests from physical Android tests.
+8. Keep the user's core goal fixed: Blender-like capability, optimized for 4 GB minimum / 6 GB baseline / high-tier phones; UI-only requests stay in Extra UI tasks.
+
+## 11. Session entry template
+
+```md
+## YYYY-MM-DD — Short feature name
+- Goal:
+- Implementation:
+- Files:
+- Tests / CI evidence:
+- Limitations:
+- Roadmap items updated:
+- Next:
+```
