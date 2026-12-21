@@ -354,5 +354,17 @@ test('shows a non-destructive optimization plan for a selected heavy object', as
   await preview.getByRole('button', { name: '75% less' }).tap()
   await expect(preview.getByRole('button', { name: '75% less' })).toHaveAttribute('aria-pressed', 'true')
   await expect(preview.getByText('Target budget').locator('..')).toContainText('384')
-  await expect(preview.getByText(/No mesh has been simplified or changed/)).toBeVisible()
+  await expect(preview.getByRole('button', { name: 'Run safe cleanup' })).toBeVisible()
+  await expect(preview.getByText(/Removes only redundant collinear corners/)).toBeVisible()
+})
+
+
+test('safe cleanup leaves a primitive unchanged when it has no redundant collinear corners', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('.fps-counter').tap()
+  const panel = page.locator('.performance-panel')
+  await panel.locator('.complexity-row').first().tap()
+  await panel.locator('.optimization-apply').tap()
+  await expect(page.getByText('No redundant collinear geometry found')).toBeVisible()
+  await expect(panel.getByText('OPTIMIZATION PLAN · PREVIEW')).toBeVisible()
 })
