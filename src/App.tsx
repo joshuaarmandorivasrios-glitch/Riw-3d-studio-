@@ -238,8 +238,18 @@ export default function App() {
     const startedAt=window.performance.now()
     try{
       const source=target.meshData?evaluateMeshModifiers(target.meshData,target.modifiers??[]):createEditableMesh(target)
+      const sourceValidation=validateMeshData(source)
+      if(!sourceValidation.valid){
+        notify(`Optimization blocked: invalid source mesh · ${sourceValidation.errors[0]||'topology validation failed'}`)
+        return
+      }
       const planarMerged=mergeCoplanarTriangles(source)
       const optimized=simplifyCollinearVertices(planarMerged)
+      const resultValidation=validateMeshData(optimized)
+      if(!resultValidation.valid){
+        notify(`Optimization blocked: output validation failed · ${resultValidation.errors[0]||'topology validation failed'}`)
+        return
+      }
       const triangles=(mesh:MeshData)=>mesh.faces.reduce((sum,face)=>sum+Math.max(0,face.vertices.length-2),0)
       const trianglesBefore=triangles(source)
       const trianglesAfter=triangles(optimized)
