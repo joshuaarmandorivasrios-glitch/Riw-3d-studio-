@@ -49,7 +49,7 @@ test('editor loads and creates a primitive from the create sheet', async ({ page
   await page.locator('.fps-counter').tap()
   await expect(page.locator('.performance-panel')).toBeVisible()
   await expect(page.getByText('Draw calls')).toBeVisible()
-  await expect(page.getByText('Triangles')).toBeVisible()
+  await expect(page.locator('.performance-panel').getByText('Triangles', { exact: true })).toBeVisible()
   await expect(page.getByText('Geometries')).toBeVisible()
   await expect(page.getByText('Textures')).toBeVisible()
   const qualityControls = page.getByRole('group', { name: 'Viewport quality' })
