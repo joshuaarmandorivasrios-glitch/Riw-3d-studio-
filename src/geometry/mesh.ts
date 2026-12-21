@@ -2108,6 +2108,9 @@ export function projectCurvedUVs(mesh: MeshData, faceIndices: number[], margin=0
     const raw=face.vertices.map(index=>{const p=mesh.vertices[index],dx=p[0]-center[0],dy=p[1]-center[1],dz=p[2]-center[2],r=Math.hypot(dx,dy,dz);if(r<1e-10)throw new Error('Curved projection cannot map a vertex at the projection center');return [Math.atan2(dz,dx)/(2*Math.PI)+0.5,Math.asin(Math.max(-1,Math.min(1,dy/r)))/Math.PI+0.5] as Vec2})
     const values=raw.map(p=>[...p] as Vec2)
     if(Math.max(...values.map(p=>p[0]))-Math.min(...values.map(p=>p[0]))>0.5)for(const p of values)if(p[0]<0.5)p[0]+=1
+    const width=Math.max(...values.map(p=>p[0]))-Math.min(...values.map(p=>p[0]))
+    const height=Math.max(...values.map(p=>p[1]))-Math.min(...values.map(p=>p[1]))
+    if(width<1e-8||height<1e-8)return planarUnwrapFaces(mesh,faceIndices,margin)
     faces[faceIndex].uvs=values
   }
   return packUvIslands({...mesh,faces},faceIndices,margin)
