@@ -118,6 +118,40 @@ describe('RIW 3D Studio MCP HTTP service', () => {
     ])
   })
 
+  it('forwards scene inspection requests to the connected editor bridge', async () => {
+    const socket = new WebSocket('ws://127.0.0.1:' + port + '/bridge')
+    await new Promise<void>((resolve, reject) => {
+      socket.once('open', resolve)
+      socket.once('error', reject)
+    })
+    socket.on('message', raw => {
+      const message = JSON.parse(raw.toString()) as { type?: string; id?: string; method?: string }
+      if (message.type === 'request' && message.method === 'scene.inspect' && message.id) {
+        socket.send(JSON.stringify({
+          type: 'response',
+          id: message.id,
+          result: { app: 'RIW 3D Studio', objects: 2, selected: 'cube-1', items: [{ id: 'cube-1', name: 'Cube' }] },
+        }))
+      }
+    })
+    try {
+      const response = await postMcp(baseUrl, {
+        jsonrpc: '2.0',
+        id: 3,
+        method: 'tools/call',
+        params: { name: 'riw3d_scene_inspect', arguments: {} },
+      })
+      expect(response.status).toBe(200)
+      const payload = parseRpcResponse(await response.text())
+      const result = payload.result as { content?: Array<{ text?: string }>; isError?: boolean }
+      expect(result.isError).not.toBe(true)
+      expect(result.content?.[0]?.text).toContain('"app":"RIW 3D Studio"')
+      expect(result.content?.[0]?.text).toContain('"objects":2')
+    } finally {
+      socket.close()
+    }
+  })
+
   it('tracks editor bridge connect and disconnect state', async () => {
     const socket = new WebSocket('ws://127.0.0.1:' + port + '/bridge')
     await new Promise<void>((resolve, reject) => {
