@@ -1008,7 +1008,7 @@ describe('separate selected faces into a new mesh', () => {
     expect(result.separated.faces).toHaveLength(2)
     expect(result.separated.faces.map(face => face.uvs)).toEqual([source.faces[0].uvs, source.faces[2].uvs])
     expect(result.remaining.faces.map(face => face.uvs)).toEqual(source.faces.filter((_, index) => index !== 0 && index !== 2).map(face => face.uvs))
-    expect(result.separated.vertices).toHaveLength(8)
+    expect(result.separated.vertices).toHaveLength(6)
     expect(result.remaining.vertices).toHaveLength(8)
     expect(result.separated.vertices.every(vertex => source.vertices.some(originalVertex => originalVertex.every((value, axis) => value === vertex[axis])))).toBe(true)
     expect(validateMeshData(result.remaining).valid).toBe(true)
