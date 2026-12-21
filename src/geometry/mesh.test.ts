@@ -945,11 +945,23 @@ describe('UV island selection, overlap inspection and packing', () => {
     expect(packed.faces[0].uvs[0][0]).not.toBe(packed.faces[1].uvs[0][0])
     expect(validateMeshData(packed).valid).toBe(true)
   })
-  it('spherically projects selected curved geometry and validates the packed result', () => {
-    const mesh=createBoxMesh('curved projection')
-    const projected=projectCurvedUVs(mesh,mesh.faces.map((_,i)=>i),0.01)
+  it('spherically projects curved geometry and safely falls back for degenerate charts', () => {
+    const faces=[
+      {vertices:[0,2,4],uvs:[[0,0],[0,0],[0,0]] as [number,number][],materialIndex:0},
+      {vertices:[0,4,3],uvs:[[0,0],[0,0],[0,0]] as [number,number][],materialIndex:0},
+      {vertices:[0,3,5],uvs:[[0,0],[0,0],[0,0]] as [number,number][],materialIndex:0},
+      {vertices:[0,5,2],uvs:[[0,0],[0,0],[0,0]] as [number,number][],materialIndex:0},
+      {vertices:[1,4,2],uvs:[[0,0],[0,0],[0,0]] as [number,number][],materialIndex:0},
+      {vertices:[1,3,4],uvs:[[0,0],[0,0],[0,0]] as [number,number][],materialIndex:0},
+      {vertices:[1,5,3],uvs:[[0,0],[0,0],[0,0]] as [number,number][],materialIndex:0},
+      {vertices:[1,2,5],uvs:[[0,0],[0,0],[0,0]] as [number,number][],materialIndex:0},
+    ]
+    const octahedron:MeshData={name:'octahedron',vertices:[[0,1,0],[0,-1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]],edges:rebuildEdges(faces),faces}
+    const projected=projectCurvedUVs(octahedron,octahedron.faces.map((_,i)=>i),0.01)
     expect(validateMeshData(projected).valid).toBe(true)
     expect(projected.faces.flatMap(face=>face.uvs).every(([u,v])=>Number.isFinite(u)&&Number.isFinite(v)&&u>=0&&u<=1&&v>=0&&v<=1)).toBe(true)
+    const box=createBoxMesh('degenerate spherical charts')
+    expect(validateMeshData(projectCurvedUVs(box,box.faces.map((_,i)=>i),0.01)).valid).toBe(true)
   })
 })
 
