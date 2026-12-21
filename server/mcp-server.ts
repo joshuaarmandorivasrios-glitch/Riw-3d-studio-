@@ -1,0 +1,123 @@
+import { createServer, type IncomingMessage } from 'node:http'
+import { timingSafeEqual, randomUUID } from 'node:crypto'
+import { WebSocketServer, WebSocket } from 'ws'
+import { McpServer } from '@modelcontextprotocol/server'
+import { NodeStreamableHTTPServerTransport } from '@modelcontextprotocol/node'
+import { z } from 'zod'
+
+const HOST = process.env.RIW_MCP_HOST || '127.0.0.1'
+const PORT = Number(process.env.RIW_MCP_PORT || 8787)
+const TOKEN = process.env.RIW_MCP_TOKEN || ''
+
+if (!TOKEN) {
+  process.stderr.write('RIW_MCP_TOKEN is required. Set a long random token before starting.\n')
+  process.exit(1)
+}
+
+let editor: WebSocket | null = null
+const pending = new Map<string, { resolve: (value: unknown) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }>()
+
+function authorized(req: IncomingMessage): boolean {
+  const supplied = Buffer.from(req.headers.authorization || '')
+  const expected = Buffer.from('Bearer ' + TOKEN)
+  return supplied.length === expected.length && timingSafeEqual(supplied, expected)
+}
+
+function askEditor(method: string): Promise<unknown> {
+  if (!editor || editor.readyState !== WebSocket.OPEN) {
+    throw new Error('RIW 3D Studio editor is offline. Open the editor on this device and start the local bridge.')
+  }
+  const id = randomUUID()
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      pending.delete(id)
+      reject(new Error('Editor response timed out'))
+    }, 8000)
+    pending.set(id, { resolve, reject, timer })
+    editor!.send(JSON.stringify({ type: 'request', id, method }))
+  })
+}
+
+function createMcpServer() {
+  const server = new McpServer({ name: 'riw-3d-studio', version: '0.1.0' })
+  server.registerTool('riw3d_connection_status', {
+    description: 'Check whether the RIW 3D Studio editor is connected to its local bridge.',
+    inputSchema: z.object({}),
+  }, async () => ({
+    content: [{ type: 'text', text: JSON.stringify({ editorConnected: Boolean(editor && editor.readyState === WebSocket.OPEN) }) }],
+  }))
+  server.registerTool('riw3d_scene_inspect', {
+    description: 'Read the current RIW 3D Studio scene, selected object and viewport counters. Read-only.',
+    inputSchema: z.object({}),
+  }, async () => {
+    const result = await askEditor('scene.inspect')
+    return { content: [{ type: 'text', text: JSON.stringify(result) }] }
+  })
+  return server
+}
+
+async function readJson(req: IncomingMessage): Promise<unknown> {
+  const chunks: Buffer[] = []
+  for await (const chunk of req) chunks.push(Buffer.from(chunk))
+  return chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : undefined
+}
+
+const httpServer = createServer(async (req, res) => {
+  if (req.url === '/health' && req.method === 'GET') {
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ service: 'riw-3d-studio-mcp', editorConnected: Boolean(editor && editor.readyState === WebSocket.OPEN) }))
+    return
+  }
+  if (req.url !== '/mcp') {
+    res.writeHead(404).end('Not found')
+    return
+  }
+  if (!authorized(req)) {
+    res.writeHead(401, { 'content-type': 'application/json', 'www-authenticate': 'Bearer' })
+    res.end(JSON.stringify({ error: 'Unauthorized' }))
+    return
+  }
+  try {
+    const body = req.method === 'POST' ? await readJson(req) : undefined
+    const mcp = createMcpServer()
+    const transport = new NodeStreamableHTTPServerTransport({ sessionIdGenerator: undefined })
+    res.on('close', () => { void transport.close(); void mcp.close() })
+    await mcp.connect(transport)
+    await transport.handleRequest(req, res, body)
+  } catch (error) {
+    if (!res.headersSent) {
+      res.writeHead(400, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ error: error instanceof Error ? error.message : 'MCP request failed' }))
+    }
+  }
+})
+
+const wsServer = new WebSocketServer({ server: httpServer, path: '/bridge' })
+wsServer.on('connection', socket => {
+  if (editor && editor.readyState === WebSocket.OPEN) editor.close(4001, 'Replaced by a newer editor connection')
+  editor = socket
+  socket.on('message', raw => {
+    try {
+      const message = JSON.parse(raw.toString()) as { type?: string; id?: string; result?: unknown; error?: string }
+      if (message.type !== 'response' || !message.id) return
+      const request = pending.get(message.id)
+      if (!request) return
+      clearTimeout(request.timer)
+      pending.delete(message.id)
+      if (message.error) request.reject(new Error(message.error))
+      else request.resolve(message.result)
+    } catch { /* Ignore malformed messages. */ }
+  })
+  socket.on('close', () => {
+    if (editor === socket) editor = null
+    for (const [id, request] of pending) {
+      clearTimeout(request.timer)
+      request.reject(new Error('Editor disconnected'))
+      pending.delete(id)
+    }
+  })
+})
+
+httpServer.listen(PORT, HOST, () => {
+  process.stdout.write('RIW 3D Studio MCP listening on http://' + HOST + ':' + PORT + '/mcp\n')
+})
