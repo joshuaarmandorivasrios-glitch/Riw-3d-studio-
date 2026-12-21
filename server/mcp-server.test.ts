@@ -1,0 +1,142 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { spawn, type ChildProcess } from 'node:child_process'
+import { createServer } from 'node:net'
+import WebSocket from 'ws'
+
+let child: ChildProcess
+let port = 0
+const token = 'riw-test-token-with-enough-entropy-for-local-tests'
+
+async function unusedPort(): Promise<number> {
+  const server = createServer()
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', () => resolve())
+  })
+  const address = server.address()
+  if (!address || typeof address === 'string') throw new Error('Could not allocate a local test port')
+  const selected = address.port
+  await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
+  return selected
+}
+
+async function waitForServer(url: string): Promise<void> {
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    try {
+      const response = await fetch(url + '/health')
+      if (response.ok) return
+    } catch {
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+  }
+  throw new Error('MCP test server did not become ready')
+}
+
+async function postMcp(url: string, body: unknown, authorization = 'Bearer ' + token): Promise<Response> {
+  return fetch(url + '/mcp', {
+    method: 'POST',
+    headers: {
+      authorization,
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      'mcp-protocol-version': '2025-03-26',
+    },
+    body: typeof body === 'string' ? body : JSON.stringify(body),
+  })
+}
+
+function parseRpcResponse(raw: string): Record<string, unknown> {
+  const data = raw.split('\n').filter(line => line.startsWith('data:')).map(line => line.slice(5).trim()).join('\n')
+  return JSON.parse(data || raw) as Record<string, unknown>
+}
+
+describe('RIW 3D Studio MCP HTTP service', () => {
+  let baseUrl = ''
+
+  beforeAll(async () => {
+    port = await unusedPort()
+    baseUrl = 'http://127.0.0.1:' + port
+    child = spawn(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'server/mcp-server.ts'], {
+      cwd: process.cwd(),
+      env: { ...process.env, RIW_MCP_HOST: '127.0.0.1', RIW_MCP_PORT: String(port), RIW_MCP_TOKEN: token },
+      stdio: 'ignore',
+    })
+    await waitForServer(baseUrl)
+  }, 15000)
+
+  afterAll(async () => {
+    if (!child || child.exitCode !== null) return
+    child.kill('SIGTERM')
+    await new Promise<void>(resolve => {
+      child.once('exit', () => resolve())
+      setTimeout(resolve, 1500)
+    })
+  })
+
+  it('rejects requests without a valid Bearer token', async () => {
+    const response = await postMcp(baseUrl, { jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }, 'Bearer wrong-token')
+    expect(response.status).toBe(401)
+    expect(await response.json()).toMatchObject({ error: 'Unauthorized' })
+  })
+
+  it('rejects malformed JSON without crashing the service', async () => {
+    const response = await postMcp(baseUrl, '{')
+    expect(response.status).toBe(400)
+    expect(await response.json()).toHaveProperty('error')
+    const health = await fetch(baseUrl + '/health')
+    expect(health.status).toBe(200)
+  })
+
+  it('completes MCP initialization and advertises the read-only tools', async () => {
+    const initialize = await postMcp(baseUrl, {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'initialize',
+      params: {
+        protocolVersion: '2025-03-26',
+        capabilities: {},
+        clientInfo: { name: 'riw3d-ci-test', version: '1.0.0' },
+      },
+    })
+    expect(initialize.status).toBe(200)
+    const initialized = parseRpcResponse(await initialize.text())
+    expect(initialized).toMatchObject({ jsonrpc: '2.0', id: 1 })
+    expect(initialized.result).toBeTruthy()
+
+    const tools = await postMcp(baseUrl, {
+      jsonrpc: '2.0',
+      id: 2,
+      method: 'tools/list',
+      params: {},
+    })
+    expect(tools.status).toBe(200)
+    const listing = parseRpcResponse(await tools.text())
+    const result = listing.result as { tools?: Array<{ name: string }> }
+    expect(result.tools?.map(tool => tool.name)).toEqual([
+      'riw3d_connection_status',
+      'riw3d_scene_inspect',
+    ])
+  })
+
+  it('tracks editor bridge connect and disconnect state', async () => {
+    const socket = new WebSocket('ws://127.0.0.1:' + port + '/bridge')
+    await new Promise<void>((resolve, reject) => {
+      socket.once('open', resolve)
+      socket.once('error', reject)
+    })
+    const connected = await (await fetch(baseUrl + '/health')).json() as { editorConnected: boolean }
+    expect(connected.editorConnected).toBe(true)
+    socket.close()
+    await new Promise<void>(resolve => socket.once('close', () => resolve()))
+    let disconnected = false
+    for (let attempt = 0; attempt < 30; attempt += 1) {
+      const state = await (await fetch(baseUrl + '/health')).json() as { editorConnected: boolean }
+      if (!state.editorConnected) {
+        disconnected = true
+        break
+      }
+      await new Promise(resolve => setTimeout(resolve, 50))
+    }
+    expect(disconnected).toBe(true)
+  })
+})
