@@ -261,5 +261,6 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Added `riw3d_history_undo` and `riw3d_history_redo`, reusing the editor's existing bounded 60-state history and returning the updated history capability state.
 - GLB export requests receive a 30-second bridge timeout; ordinary editor bridge requests retain the 8-second timeout.
 - Added MCP tool inventory, bridge-forwarding and invalid-export-format tests; updated `docs/MCP_CONNECTION.md`.
-- These changes are submitted on the feature branch and are **awaiting a dedicated CI run**. No pass is claimed yet. Browser download behavior and undo/redo state transitions still need E2E coverage; local Android/Termux and remote ChatGPT connection remain unverified.
-- Next: run CI on this exact head, fix any failures, then add browser-level tests for save/export/history and inspect GLB UV preservation.
+- GitHub Actions run #50734587989 completed successfully on commit `49b3577141ae710122ab4e2284041739d6895567`: TypeScript validation, geometry tests, production build and Android-sized browser smoke tests all passed.
+- The CI run validates compilation, current test suites and a browser smoke path; it does not yet provide dedicated browser E2E coverage of MCP-triggered save/download/undo/redo. Local Android/Termux and remote ChatGPT connection remain unverified.
+- Next: add focused browser E2E coverage for MCP command dispatch and the save/export/history actions, then validate GLB UV preservation.
