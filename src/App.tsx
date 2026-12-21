@@ -31,6 +31,13 @@ function createEditableMesh(item:Item):MeshData {
   }
   try{return geometryToMeshData(geometry,item.name)}finally{geometry.dispose()}
 }
+function ensureSecondUv(geometry:THREE.BufferGeometry) {
+  if(!geometry.getAttribute('uv2')) {
+    const uv=geometry.getAttribute('uv')
+    if(uv)geometry.setAttribute('uv2',uv.clone())
+  }
+  return geometry
+}
 function applyMaterialGroups(geometry:THREE.BufferGeometry, faceIds:number[], mesh:MeshData, slotCount:number) {
   if(faceIds.length%3!==0)throw new Error('Triangulated face mapping is incomplete')
   let activeMaterial=-1
@@ -193,13 +200,13 @@ function MeshObject({ item, selected, onSelect, tool, snapEnabled, snapStep, onT
   const geometry = useMemo(() => {
     if(item.meshData&&editableBuffers){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(editableBuffers.positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(editableBuffers.uvs,2));g.setAttribute('uv2',new THREE.Float32BufferAttribute(editableBuffers.uv2s,2));const slots=item.materials?.length??1;applyMaterialGroups(g,editableBuffers.faceIds,renderMeshData??item.meshData,slots);g.computeVertexNormals();return g}
     switch(item.kind) {
-      case 'sphere': return new THREE.SphereGeometry(.65,32,24)
-      case 'cylinder': return new THREE.CylinderGeometry(.55,.55,1.2,32)
-      case 'cone': return new THREE.ConeGeometry(.65,1.3,32)
-      case 'torus': return new THREE.TorusGeometry(.55,.18,16,48)
+      case 'sphere': return ensureSecondUv(new THREE.SphereGeometry(.65,32,24))
+      case 'cylinder': return ensureSecondUv(new THREE.CylinderGeometry(.55,.55,1.2,32))
+      case 'cone': return ensureSecondUv(new THREE.ConeGeometry(.65,1.3,32))
+      case 'torus': return ensureSecondUv(new THREE.TorusGeometry(.55,.18,16,48))
       case 'reference': return new THREE.PlaneGeometry(2,2/referenceAspect)
-      case 'plane': return new THREE.BoxGeometry(2,.04,2)
-      default: return new THREE.BoxGeometry(1,1,1)
+      case 'plane': return ensureSecondUv(new THREE.BoxGeometry(2,.04,2))
+      default: return ensureSecondUv(new THREE.BoxGeometry(1,1,1))
     }
   },[item.kind,referenceAspect,renderMeshData,editableBuffers])
   useEffect(()=>()=>geometry.dispose(),[geometry])
@@ -698,6 +705,7 @@ export default function App() {
           }
           return item.kind==='reference'?new THREE.PlaneGeometry(2,2/aspect):item.kind==='sphere'?new THREE.SphereGeometry(.65,32,24):item.kind==='cylinder'?new THREE.CylinderGeometry(.55,.55,1.2,32):item.kind==='cone'?new THREE.ConeGeometry(.65,1.3,32):item.kind==='torus'?new THREE.TorusGeometry(.55,.18,16,48):new THREE.BoxGeometry(item.kind==='plane'?2:1,item.kind==='plane'?.04:1,item.kind==='plane'?2:1)
         })()
+        ensureSecondUv(geometry)
         const material=referenceMap?new THREE.MeshBasicMaterial({map:referenceMap,side:THREE.DoubleSide}):await (async()=>{const slots=item.materials?.length?item.materials:[{name:'Material 1',color:item.color,roughness:item.roughness??.62,metalness:item.metalness??.12}];const materials=await Promise.all(slots.map(async slot=>{const loader=new THREE.TextureLoader();const [map,roughnessMap,metalnessMap,normalMap,aoMap]=await Promise.all([slot.mapData?loader.loadAsync(slot.mapData):null,slot.roughnessMapData?loader.loadAsync(slot.roughnessMapData):null,slot.metalnessMapData?loader.loadAsync(slot.metalnessMapData):null,slot.normalMapData?loader.loadAsync(slot.normalMapData):null,slot.aoMapData?loader.loadAsync(slot.aoMapData):null]);if(map)map.colorSpace=THREE.SRGBColorSpace;for(const dataMap of [roughnessMap,metalnessMap,normalMap,aoMap])if(dataMap)dataMap.colorSpace=THREE.NoColorSpace;return new THREE.MeshStandardMaterial({name:slot.name,color:slot.color,roughness:slot.roughness,metalness:slot.metalness,map:map??undefined,roughnessMap:roughnessMap??undefined,metalnessMap:metalnessMap??undefined,normalMap:normalMap??undefined,aoMap:aoMap??undefined})}));return materials.length===1?materials[0]:materials})()
         const group=new THREE.Group()
         group.name=item.name
