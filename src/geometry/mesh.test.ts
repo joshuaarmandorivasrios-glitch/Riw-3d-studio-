@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, mergeVertices, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, triangulateMesh, validateMeshData, type MeshData } from './mesh'
+import { bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, triangulateMesh, validateMeshData, type MeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
   it('creates a valid closed box with eight vertices, twelve edges and six faces', () => {
@@ -556,6 +556,38 @@ describe('mesh topology diagnostics', () => {
   })
 })
 
+
+describe('proportional vertex editing', () => {
+  it('applies full movement to selected vertices and smooth falloff to nearby vertices', () => {
+    const mesh = createBoxMesh(2, 2, 2)
+    const original = structuredClone(mesh)
+    const result = moveVerticesProportionally(mesh, [0], [0, 1, 0], 2.5)
+    expect(mesh).toEqual(original)
+    expect(result.vertices[0]).toEqual([-1, 0, -1])
+    expect(result.vertices[1][1]).toBeGreaterThan(-1)
+    expect(result.vertices[1][1]).toBeLessThan(0)
+    expect(result.vertices[2][1]).toBe(-1)
+    expect(result.vertices[3][1]).toBe(-1)
+    expect(result.edges).toEqual(mesh.edges)
+    expect(validateMeshData(result)).toEqual({ valid: true, errors: [] })
+  })
+
+  it('moves selected vertices fully and leaves vertices outside the radius unchanged', () => {
+    const mesh = createBoxMesh(2, 2, 2)
+    const result = moveVerticesProportionally(mesh, [0], [0.5, 0, 0], 0.5)
+    expect(result.vertices[0]).toEqual([-0.5, -1, -1])
+    expect(result.vertices[1]).toEqual(mesh.vertices[1])
+    expect(result.vertices[2]).toEqual(mesh.vertices[2])
+  })
+
+  it('rejects invalid radius, duplicate selection and invalid input', () => {
+    const mesh = createBoxMesh()
+    expect(() => moveVerticesProportionally(mesh, [0], [1,0,0], 0)).toThrow('radius')
+    expect(() => moveVerticesProportionally(mesh, [0,0], [1,0,0], 1)).toThrow('duplicate')
+    expect(() => moveVerticesProportionally(mesh, [], [1,0,0], 1)).toThrow('empty')
+    expect(() => moveVerticesProportionally(mesh, [99], [1,0,0], 1)).toThrow('invalid')
+  })
+})
 
 describe('selected-face triangulation', () => {
   it('triangulates only selected polygons and preserves UVs, materials and selection mapping', () => {
