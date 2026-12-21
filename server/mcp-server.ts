@@ -79,6 +79,15 @@ function createMcpServer() {
     description: 'Delete an existing scene object. The caller must explicitly pass confirm=true.',
     inputSchema: z.object({ objectId, confirm: z.literal(true) }),
   }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('scene.delete', args)) }] }))
+  server.registerTool('riw3d_material_set', {
+    description: 'Set an existing object material base color, roughness and/or metalness.',
+    inputSchema: z.object({
+      objectId,
+      color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+      roughness: z.number().finite().min(0).max(1).optional(),
+      metalness: z.number().finite().min(0).max(1).optional(),
+    }).refine(args => args.color !== undefined || args.roughness !== undefined || args.metalness !== undefined, 'At least one material property is required'),
+  }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('material.set', args)) }] }))
   const indices = z.array(z.number().int().min(0).max(100000)).min(1).max(10000)
   const amount = z.number().finite().min(-1000).max(1000)
   server.registerTool('riw3d_mesh_extrude_faces', {
@@ -101,6 +110,14 @@ function createMcpServer() {
     description: 'Subdivide selected mesh edges by inserting midpoints.',
     inputSchema: z.object({ objectId, edgeIndices: indices }),
   }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('mesh.splitEdges', args)) }] }))
+  server.registerTool('riw3d_mesh_set_face_uvs', {
+    description: 'Set UV coordinates for each corner of one polygon face.',
+    inputSchema: z.object({
+      objectId,
+      faceIndex: z.number().int().min(0).max(100000),
+      uvs: z.array(z.tuple([z.number().finite().min(-10000).max(10000), z.number().finite().min(-10000).max(10000)])).min(3).max(10000),
+    }),
+  }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('mesh.setFaceUVs', args)) }] }))
   server.registerTool('riw3d_mesh_loop_cut', {
     description: 'Perform a topology-aware loop cut from a selected edge.',
     inputSchema: z.object({ objectId, edgeIndex: z.number().int().min(0).max(100000), factor: z.number().finite().min(0.002).max(0.998).default(0.5) }),
