@@ -27,31 +27,36 @@ export function useRiwMcpBridge(snapshot: Snapshot): boolean {
       socket.onopen = () => setConnected(true)
       socket.onmessage = event => {
         try {
-          const message = JSON.parse(String(event.data)) as { type?: string; id?: string; method?: string }
+          const message = JSON.parse(String(event.data)) as { type?: string; id?: string; method?: string; params?: Record<string, unknown> }
           if (message.type !== 'request' || !message.id) return
-          if (message.method !== 'scene.inspect') {
-            socket?.send(JSON.stringify({ type: 'response', id: message.id, error: 'Unsupported bridge method' }))
+          if (message.method === 'scene.inspect') {
+            const current = latest.current
+            const result = {
+              application: 'RIW 3D Studio',
+              readOnly: false,
+              objectCount: current.items.length,
+              selectedObjectId: current.selected,
+              selectedObject: current.items.find(item => item.id === current.selected)?.name ?? null,
+              objects: current.items.map(item => ({
+                id: item.id, name: item.name, kind: item.kind, visible: item.visible,
+                position: item.position, rotation: item.rotation, scale: item.scale,
+                color: item.color, collection: item.collection ?? 'Scene',
+                vertexCount: item.meshData?.vertices.length ?? null,
+                edgeCount: item.meshData?.edges.length ?? null,
+                faceCount: item.meshData?.faces.length ?? null,
+                modifiers: (item.modifiers ?? []).map(modifier => ({ type: modifier.type, enabled: modifier.enabled })),
+              })),
+              viewport: current.performance,
+            }
+            socket?.send(JSON.stringify({ type: 'response', id: message.id, result }))
             return
           }
-          const current = latest.current
-          const result = {
-            application: 'RIW 3D Studio',
-            readOnly: true,
-            objectCount: current.items.length,
-            selectedObjectId: current.selected,
-            selectedObject: current.items.find(item => item.id === current.selected)?.name ?? null,
-            objects: current.items.map(item => ({
-              id: item.id, name: item.name, kind: item.kind, visible: item.visible,
-              position: item.position, rotation: item.rotation, scale: item.scale,
-              color: item.color, collection: item.collection ?? 'Scene',
-              vertexCount: item.meshData?.vertices.length ?? null,
-              edgeCount: item.meshData?.edges.length ?? null,
-              faceCount: item.meshData?.faces.length ?? null,
-              modifiers: (item.modifiers ?? []).map(modifier => ({ type: modifier.type, enabled: modifier.enabled })),
-            })),
-            viewport: current.performance,
+          const respond = (result: unknown, error?: string) => {
+            socket?.send(JSON.stringify({ type: 'response', id: message.id, ...(error ? { error } : { result }) }))
           }
-          socket?.send(JSON.stringify({ type: 'response', id: message.id, result }))
+          window.dispatchEvent(new CustomEvent('riw3d:mcp-command', {
+            detail: { id: message.id, method: message.method, params: message.params ?? {}, respond },
+          }))
         } catch { /* Ignore malformed bridge messages. */ }
       }
       socket.onclose = () => {
