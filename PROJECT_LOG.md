@@ -910,3 +910,12 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Added tests for separate mesh components, multi-seed selection, isolated vertices, wire geometry, invalid seeds and malformed edge references.
 - These commands change selection only; they do not modify geometry and therefore do not create undo-history entries.
 - GitHub Actions validation is pending for this commit. No physical Android-device test is claimed.
+
+
+## 2026-12-21 — MCP merge-by-distance modeling command
+
+- Exposed the existing validated spatial-hash **Merge by distance** geometry operation to the local MCP editor bridge as `riw3d_mesh_merge_by_distance`.
+- The tool accepts an object ID and a bounded local-space merge distance (default 0.001, maximum 1 unit); the editor validates the value, applies the existing immutable weld operation, validates the resulting mesh, and records the change through the existing scene-history pipeline.
+- The MCP response reports resulting vertex/edge/face counts and the exact number of merged vertices. If no vertices are close enough, the geometry operation returns the original mesh without inventing a change.
+- Added MCP tool discovery and bridge-forwarding regression coverage. The existing Android UI action and geometry implementation are reused; no duplicate weld algorithm was introduced.
+- Await fresh GitHub Actions validation for TypeScript, tests, production build and Android-sized browser smoke tests.
