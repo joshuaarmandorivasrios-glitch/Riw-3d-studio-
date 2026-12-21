@@ -181,3 +181,6 @@
 
 /* Touch-first transform snapping controls */
 .transform-snap-step{display:flex;align-items:center;gap:5px;padding:0 7px;border:1px solid #354137;border-radius:8px;background:#1b241d;color:#9eac9f;font:9px 'DM Mono';white-space:nowrap}.transform-snap-step select{max-width:58px;border:0;outline:0;background:transparent;color:#dce8dc;padding:7px 0;font:10px 'DM Mono'}.mobile-tool-strip button[aria-pressed='true']{background:#b9f36c;color:#172116}
+
+.uv-transform-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:8px 0}.uv-transform-actions button{min-width:0;padding:7px 3px;border:1px solid #354238;border-radius:6px;background:#202a22;color:#c5d4c7;font-size:9px}.uv-transform-actions button:active{background:#344a32;border-color:#a5d77b;color:#e4f5d7}.uv-editor-note{font-size:8px;line-height:1.5;color:#87968a;text-align:center;padding:3px 5px}
+@media(max-width:700px){.uv-transform-actions button{padding:9px 3px;font-size:10px}}
