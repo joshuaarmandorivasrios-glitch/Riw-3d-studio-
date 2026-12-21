@@ -461,6 +461,97 @@ export function slideVertices(mesh: MeshData, vertexIndices: number[], amount: n
   return result
 }
 
+/**
+ * Slide one connected edge chain across its adjacent quad strip.
+ * Positive and negative offsets choose opposite sides of the oriented chain.
+ * Only vertex positions change; face winding, corner UVs, materials and seams
+ * are preserved. Unsupported/non-manifold topology is rejected.
+ */
+export function slideEdgeLoop(mesh: MeshData, edgeIndices: number[], amount: number): MeshData {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot slide edges on invalid mesh: ${validation.errors.join('; ')}`)
+  if (!Array.isArray(edgeIndices) || edgeIndices.length === 0) throw new Error('Edge slide requires at least one selected edge')
+  if (new Set(edgeIndices).size !== edgeIndices.length) throw new Error('Edge slide selection contains duplicate indices')
+  if (edgeIndices.some(index => !Number.isInteger(index) || index < 0 || index >= mesh.edges.length)) throw new Error('Edge slide selection contains an invalid index')
+  if (!Number.isFinite(amount) || amount < -1 || amount > 1 || Math.abs(amount) < 1e-10) throw new Error('Edge slide amount must be non-zero and between -1 and 1')
+
+  const selected = new Set(edgeIndices)
+  const vertexEdges = new Map<number, number[]>()
+  for (const index of selected) {
+    const [a, b] = mesh.edges[index]
+    vertexEdges.set(a, [...(vertexEdges.get(a) ?? []), index])
+    vertexEdges.set(b, [...(vertexEdges.get(b) ?? []), index])
+  }
+  for (const [vertex, incident] of vertexEdges) {
+    if (incident.length > 2 || incident.length === 0) throw new Error(`Edge slide selection branches at vertex ${vertex}`)
+  }
+  const endpoints = [...vertexEdges].filter(([, incident]) => incident.length === 1).map(([vertex]) => vertex)
+  if (endpoints.length !== 0 && endpoints.length !== 2) throw new Error('Edge slide requires one open chain or one closed loop')
+  const start = endpoints.length ? Math.min(...endpoints) : Math.min(...vertexEdges.keys())
+  const ordered: Array<{ edge: number; from: number; to: number }> = []
+  const visited = new Set<number>()
+  let current = start
+  let previousEdge = -1
+  while (true) {
+    const nextEdge = (vertexEdges.get(current) ?? []).find(index => index !== previousEdge && !visited.has(index))
+    if (nextEdge === undefined) break
+    const [a, b] = mesh.edges[nextEdge]
+    const next = a === current ? b : a
+    ordered.push({ edge: nextEdge, from: current, to: next })
+    visited.add(nextEdge)
+    previousEdge = nextEdge
+    current = next
+    if (current === start) break
+  }
+  if (visited.size !== selected.size) throw new Error('Edge slide supports one connected edge chain at a time')
+
+  const incidentFaces = mesh.edges.map(() => [] as number[])
+  mesh.faces.forEach((face, faceIndex) => {
+    for (let corner = 0; corner < face.vertices.length; corner += 1) {
+      const a = face.vertices[corner]
+      const b = face.vertices[(corner + 1) % face.vertices.length]
+      const edgeIndex = mesh.edges.findIndex(([x, y]) => (x === a && y === b) || (x === b && y === a))
+      if (edgeIndex >= 0) incidentFaces[edgeIndex].push(faceIndex)
+    }
+  })
+  const proposals = new Map<number, Vec3[]>()
+  for (const item of ordered) {
+    const faces = incidentFaces[item.edge]
+    if (faces.length !== 2) throw new Error('Edge slide requires manifold edges shared by exactly two faces')
+    const directedFace = faces.find(faceIndex => {
+      const loop = mesh.faces[faceIndex].vertices
+      return loop.some((vertex, corner) => vertex === item.from && loop[(corner + 1) % loop.length] === item.to)
+    })
+    if (directedFace === undefined) throw new Error('Edge slide could not orient the selected edge chain')
+    const chosenFace = mesh.faces[amount > 0 ? directedFace : faces.find(faceIndex => faceIndex !== directedFace)!]
+    if (chosenFace.vertices.length !== 4) throw new Error('Edge slide currently supports quad faces only')
+    const corner = chosenFace.vertices.findIndex((vertex, index) => vertex === item.from && chosenFace.vertices[(index + 1) % 4] === item.to)
+    const reverseCorner = chosenFace.vertices.findIndex((vertex, index) => vertex === item.to && chosenFace.vertices[(index + 1) % 4] === item.from)
+    const face = chosenFace
+    const fromTarget = amount > 0 ? face.vertices[(corner + 3) % 4] : face.vertices[(reverseCorner + 2) % 4]
+    const toTarget = amount > 0 ? face.vertices[(corner + 2) % 4] : face.vertices[(reverseCorner + 3) % 4]
+    if (fromTarget === undefined || toTarget === undefined) throw new Error('Edge slide encountered an ambiguous quad correspondence')
+    proposals.set(item.from, [...(proposals.get(item.from) ?? []), mesh.vertices[fromTarget]])
+    proposals.set(item.to, [...(proposals.get(item.to) ?? []), mesh.vertices[toTarget]])
+  }
+
+  const vertices = mesh.vertices.map(point => [...point] as Vec3)
+  for (const [index, targets] of proposals) {
+    const current = mesh.vertices[index]
+    const target: Vec3 = [0, 0, 0]
+    for (const point of targets) for (let axis = 0; axis < 3; axis += 1) target[axis] += point[axis] / targets.length
+    vertices[index] = [
+      current[0] + (target[0] - current[0]) * Math.abs(amount),
+      current[1] + (target[1] - current[1]) * Math.abs(amount),
+      current[2] + (target[2] - current[2]) * Math.abs(amount),
+    ]
+  }
+  const result: MeshData = { ...mesh, vertices }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) throw new Error(`Edge slide produced invalid mesh data: ${resultValidation.errors.join('; ')}`)
+  return result
+}
+
 /** Split an existing edge by inserting a midpoint into every incident face loop. */
 export function splitEdge(mesh: MeshData, edgeIndex: number): MeshData {
   const validation = validateMeshData(mesh)
