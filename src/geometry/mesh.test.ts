@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, mergeVertices, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, rebuildEdges, splitEdge, splitEdges, setFaceUVs, triangulateMesh, validateMeshData, type MeshData } from './mesh'
+import { bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, mergeVertices, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, triangulateMesh, validateMeshData, type MeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
   it('creates a valid closed box with eight vertices, twelve edges and six faces', () => {
@@ -422,5 +422,31 @@ describe('dissolve selected coplanar edges', () => {
     expect(() => dissolveCoplanarEdges(square, [0])).toThrow('internal edge')
     expect(() => dissolveCoplanarEdges(square, [])).toThrow('empty')
     expect(() => dissolveCoplanarEdges(square, [diagonal,diagonal])).toThrow('duplicate')
+  })
+})
+
+
+describe('flip selected face normals', () => {
+  it('reverses selected face winding and keeps UVs attached to their vertices', () => {
+    const source = createBoxMesh()
+    const original = structuredClone(source)
+    const result = flipSelectedFaces(source, [0, 2])
+    expect(source).toEqual(original)
+    expect(result.faces[0].vertices).toEqual([...source.faces[0].vertices].reverse())
+    expect(result.faces[0].uvs).toEqual([...source.faces[0].uvs].reverse())
+    expect(result.faces[1]).toEqual(source.faces[1])
+    expect(result.faces[2].vertices).toEqual([...source.faces[2].vertices].reverse())
+    expect(result.edges).toEqual(rebuildEdges(result.faces))
+    expect(validateMeshData(result)).toEqual({ valid: true, errors: [] })
+  })
+
+  it('rejects empty, duplicate, out-of-range and invalid-mesh inputs', () => {
+    const mesh = createBoxMesh()
+    expect(() => flipSelectedFaces(mesh, [])).toThrow('at least one face')
+    expect(() => flipSelectedFaces(mesh, [0, 0])).toThrow('duplicate')
+    expect(() => flipSelectedFaces(mesh, [99])).toThrow('out-of-range')
+    const invalid = structuredClone(mesh)
+    invalid.faces[0].uvs.pop()
+    expect(() => flipSelectedFaces(invalid, [0])).toThrow('invalid mesh')
   })
 })
