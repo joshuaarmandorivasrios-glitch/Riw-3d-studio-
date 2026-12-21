@@ -650,3 +650,70 @@ export function simplifyCollinearVertices(mesh: MeshData, tolerance = 1e-7): Mes
   if (!resultValidation.valid) throw new Error(`Simplification produced invalid topology: ${resultValidation.errors.join('; ')}`)
   return result
 }
+
+
+/** Merge coplanar adjacent triangles into convex polygons when material and UVs agree. */
+export function mergeCoplanarTriangles(mesh: MeshData, tolerance = 1e-6): MeshData {
+  const sourceValidation = validateMeshData(mesh)
+  if (!sourceValidation.valid) throw new Error(`Cannot merge invalid mesh: ${sourceValidation.errors.join('; ')}`)
+  if (!Number.isFinite(tolerance) || tolerance <= 0 || tolerance > 0.01) throw new Error('Merge tolerance must be between 0 and 0.01')
+  let faces: MeshFace[] = mesh.faces.map(face => ({ ...face, vertices: [...face.vertices], uvs: face.uvs.map(([u,v]) => [u,v] as Vec2) }))
+  const point = (index: number) => mesh.vertices[index]
+  const normal = (face: MeshFace): Vec3 => {
+    const a=point(face.vertices[0]),b=point(face.vertices[1]),c=point(face.vertices[2])
+    const ab:Vec3=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],ac:Vec3=[c[0]-a[0],c[1]-a[1],c[2]-a[2]]
+    const n:Vec3=[ab[1]*ac[2]-ab[2]*ac[1],ab[2]*ac[0]-ab[0]*ac[2],ab[0]*ac[1]-ab[1]*ac[0]]
+    const length=Math.hypot(...n)
+    return length>tolerance?[n[0]/length,n[1]/length,n[2]/length]:[0,0,0]
+  }
+  let changed=true
+  while(changed){
+    changed=false
+    outer: for(let i=0;i<faces.length;i++){
+      const aFace=faces[i]
+      if(aFace.vertices.length!==3)continue
+      for(let j=i+1;j<faces.length;j++){
+        const bFace=faces[j]
+        if(bFace.vertices.length!==3||aFace.materialIndex!==bFace.materialIndex)continue
+        const shared=aFace.vertices.filter(v=>bFace.vertices.includes(v))
+        if(shared.length!==2)continue
+        const na=normal(aFace),nb=normal(bFace)
+        if(na[0]*nb[0]+na[1]*nb[1]+na[2]*nb[2]<1-tolerance)continue
+        const origin=point(aFace.vertices[0])
+        if(bFace.vertices.some(k=>Math.abs((point(k)[0]-origin[0])*na[0]+(point(k)[1]-origin[1])*na[1]+(point(k)[2]-origin[2])*na[2])>tolerance))continue
+        const uv=(face:MeshFace,k:number)=>face.uvs[face.vertices.indexOf(k)]
+        if(shared.some(k=>{const x=uv(aFace,k),y=uv(bFace,k);return !x||!y||Math.abs(x[0]-y[0])>tolerance||Math.abs(x[1]-y[1])>tolerance}))continue
+        const boundary=new Map<number,number>()
+        for(const face of [aFace,bFace])for(let k=0;k<3;k++){const x=face.vertices[k],y=face.vertices[(k+1)%3];if(!(shared.includes(x)&&shared.includes(y)))boundary.set(x,y)}
+        if(boundary.size!==4)continue
+        const start=[...boundary.keys()][0],loop=[start]
+        let cursor=boundary.get(start)
+        while(cursor!==undefined&&cursor!==start&&loop.length<=4){loop.push(cursor);cursor=boundary.get(cursor)}
+        if(cursor!==start||loop.length!==4)continue
+        let sign=0,convex=true
+        for(let k=0;k<4;k++){
+          const p=point(loop[k]),q=point(loop[(k+1)%4]),r=point(loop[(k+2)%4])
+          const u:Vec3=[q[0]-p[0],q[1]-p[1],q[2]-p[2]],v:Vec3=[r[0]-q[0],r[1]-q[1],r[2]-q[2]]
+          const cross:Vec3=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]]
+          const turn=cross[0]*na[0]+cross[1]*na[1]+cross[2]*na[2]
+          if(Math.abs(turn)<=tolerance){convex=false;break}
+          if(sign===0)sign=Math.sign(turn);else if(Math.sign(turn)!==sign){convex=false;break}
+        }
+        if(!convex)continue
+        const uvMap=new Map<number,Vec2>()
+        for(const face of [aFace,bFace])face.vertices.forEach((k,n)=>{if(!uvMap.has(k))uvMap.set(k,[...face.uvs[n]] as Vec2)})
+        const merged:MeshFace={vertices:loop,uvs:loop.map(k=>uvMap.get(k)!),materialIndex:aFace.materialIndex}
+        faces=[...faces.slice(0,i),merged,...faces.slice(i+1,j),...faces.slice(j+1)]
+        changed=true
+        break outer
+      }
+    }
+  }
+  const used=[...new Set(faces.flatMap(face=>face.vertices))].sort((a,b)=>a-b)
+  const remap=new Map(used.map((old,index)=>[old,index]))
+  const compact=faces.map(face=>({...face,vertices:face.vertices.map(index=>remap.get(index)!)}))
+  const result:MeshData={name:mesh.name,vertices:used.map(index=>[...mesh.vertices[index]] as Vec3),edges:rebuildEdges(compact),faces:compact}
+  const validation=validateMeshData(result)
+  if(!validation.valid)throw new Error(`Triangle merge produced invalid topology: ${validation.errors.join('; ')}`)
+  return result
+}
