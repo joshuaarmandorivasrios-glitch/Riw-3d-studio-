@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, rebuildEdges, splitEdge, splitEdges, setFaceUVs, triangulateMesh, validateMeshData } from './mesh'
+import { bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, rebuildEdges, splitEdge, splitEdges, setFaceUVs, triangulateMesh, validateMeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
   it('creates a valid closed box with eight vertices, twelve edges and six faces', () => {
@@ -208,3 +208,36 @@ describe('RIW editable mesh kernel', () => {
   })
 
 })
+
+
+  it('merges coplanar triangles while preserving vertex positions and source data', () => {
+    const source = { name:'Square', vertices:[[0,0,0],[1,0,0],[1,1,0],[0,1,0]] as [number,number,number][], edges:[] as [number,number][], faces:[
+      {vertices:[0,1,2],uvs:[[0,0],[1,0],[1,1]] as [number,number][],materialIndex:0},
+      {vertices:[0,2,3],uvs:[[0,0],[1,1],[0,1]] as [number,number][],materialIndex:0},
+    ]}
+    source.edges=rebuildEdges(source.faces)
+    const result=mergeCoplanarTriangles(source)
+    expect(result.faces).toHaveLength(1)
+    expect(result.faces[0].vertices).toHaveLength(4)
+    expect(result.vertices).toEqual(source.vertices)
+    expect(result.edges).toHaveLength(4)
+    expect(validateMeshData(result).valid).toBe(true)
+    expect(source.faces).toHaveLength(2)
+  })
+
+  it('preserves adjacent triangles with UV seams or different materials', () => {
+    const source = { name:'Square', vertices:[[0,0,0],[1,0,0],[1,1,0],[0,1,0]] as [number,number,number][], edges:[] as [number,number][], faces:[
+      {vertices:[0,1,2],uvs:[[0,0],[1,0],[1,1]] as [number,number][],materialIndex:0},
+      {vertices:[0,2,3],uvs:[[0.2,0],[0.8,1],[0,1]] as [number,number][],materialIndex:0},
+    ]}
+    source.edges=rebuildEdges(source.faces)
+    expect(mergeCoplanarTriangles(source).faces).toHaveLength(2)
+    source.faces[1].uvs=[[0,0],[1,1],[0,1]]
+    source.faces[1].materialIndex=1
+    expect(mergeCoplanarTriangles(source).faces).toHaveLength(2)
+  })
+
+  it('rejects unsafe triangle merge tolerances', () => {
+    expect(() => mergeCoplanarTriangles(createBoxMesh(),0)).toThrow('Merge tolerance')
+    expect(() => mergeCoplanarTriangles(createBoxMesh(),0.1)).toThrow('Merge tolerance')
+  })
