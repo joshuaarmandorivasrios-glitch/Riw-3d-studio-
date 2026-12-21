@@ -2009,7 +2009,7 @@ export function getUvIslandFaceGroups(mesh: MeshData, faceIndices: number[] = me
 }
 
 /** Detect positive-area overlaps between UV triangles. Shared borders alone are not overlaps. */
-export function inspectUvOverlaps(mesh: MeshData, faceIndices: number[] = mesh.faces.map((_, index) => index): UVOverlap[] {
+export function inspectUvOverlaps(mesh: MeshData, faceIndices: number[] = mesh.faces.map((_, index) => index)): UVOverlap[] {
   const validation=validateMeshData(mesh)
   if(!validation.valid)throw new Error(`Cannot inspect UV overlaps on invalid mesh: ${validation.errors.join('; ')}`)
   if(!Array.isArray(faceIndices)||new Set(faceIndices).size!==faceIndices.length||faceIndices.some(i=>!Number.isInteger(i)||i<0||i>=mesh.faces.length))throw new Error('UV overlap selection contains invalid or duplicate faces')
