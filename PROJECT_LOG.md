@@ -847,3 +847,13 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Fixed Catmull–Clark Subdivision to split each marked seam into its two child edges at every subdivision level. Per-face-corner UV interpolation remains independent, so the seam does not get welded by subdivision.
 - Added regression tests for Mirror seam reflection and Subdivision seam propagation over two levels, including topology validation.
 - This is a geometry-kernel correctness improvement; no claim of full Blender crease/sharp-edge weighting is made. Full latest-head GitHub Actions validation is required.
+
+
+## 2026-12-21 — Spatially hashed merge by distance
+
+- Added an immutable geometry-kernel operation that welds all vertex pairs within a configurable local-space distance using a spatial hash and transitive union-find clusters.
+- Each cluster is replaced by its centroid. The operation rebuilds compact topology, removes collapsed/degenerate and duplicate faces, preserves surviving per-corner UVs and material assignments, and remaps only still-valid UV seam edges.
+- Added the mobile Vertex-mode **Merge by distance · 0.001** action. It is separate from the existing explicit selected-vertex centroid merge and is undoable through the scene history pipeline.
+- Added regression tests for nearby-vertex welding, UV/material retention, seam remapping, immutability, no-op behavior, invalid meshes and threshold safety.
+- Scope note: distance is measured in mesh-local units; the current UI uses a conservative fixed 0.001-unit threshold. A user-adjustable tolerance control and broader cleanup tools remain future work.
+- GitHub Actions validation is required for this latest head before the operation is marked fully verified. No physical Android-device test is claimed.
