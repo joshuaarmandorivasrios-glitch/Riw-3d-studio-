@@ -173,3 +173,8 @@
   .workflow-step>button{min-height:34px;min-width:54px;font-size:10px}
   .properties>.panel-title{margin-top:13px}
 }
+
+.proportional-radius-control{display:grid;gap:6px;padding:8px 9px;border:1px solid #3b4b3c;border-radius:7px;background:#1b241d;color:#aab8ac;font-size:10px}
+.proportional-radius-control span{display:flex;justify-content:space-between;align-items:center}
+.proportional-radius-control b{color:#d5efb8;font-variant-numeric:tabular-nums}
+.proportional-radius-control input{width:100%;accent-color:#a8d77a;touch-action:pan-x}
