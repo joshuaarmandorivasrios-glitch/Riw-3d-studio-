@@ -732,3 +732,5 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Fixed the earlier UV margin E2E strict-mode ambiguity by selecting the first matching displayed percentage in commit `5d5f7d3f79c3aae45a6290e21191beb313ef7df9`.
 - Current implementation commits include `1f4819a0f9a31f965754654208d05baa68c173e0`, `8947f065c233955c0b4f31e84d37a278fe279937`, `31956888a0d22953373b007a940bf088db0596f7`, `bcb1c5242dbef61787280ca9d9e384edb9ecf2e1` and `d8880e62133febd7e8263efc0d55a3534d747dcc`.
 - Validation is pending for the final branch head; do not mark complete until TypeScript, geometry tests, production build and Android-sized browser E2E all pass. No physical Android-device validation is claimed.
+
+- Follow-up: standard Three.js primitive geometry now receives a UV2 copy of UV0 when needed, so AO maps also have a valid second channel before conversion to editable mesh; commit `3a71e4e5185c313190debfe7b036d80e227464e9`. The generated per-triangle atlas remains specific to editable triangulated meshes.
