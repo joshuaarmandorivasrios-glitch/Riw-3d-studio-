@@ -717,3 +717,89 @@ export function mergeCoplanarTriangles(mesh: MeshData, tolerance = 1e-6): MeshDa
   if(!validation.valid)throw new Error(`Triangle merge produced invalid topology: ${validation.errors.join('; ')}`)
   return result
 }
+
+
+/**
+ * Merge two or more selected vertices into their centroid.
+ * Face-corner UVs are retained for surviving corners; collapsed/degenerate
+ * polygons are removed, and the returned mesh is compact and revalidated.
+ */
+export function mergeVertices(mesh: MeshData, vertexIndices: number[]): MeshData {
+  const sourceValidation = validateMeshData(mesh)
+  if (!sourceValidation.valid) throw new Error(`Cannot merge vertices on invalid mesh: ${sourceValidation.errors.join('; ')}`)
+  if (!Array.isArray(vertexIndices) || vertexIndices.length < 2) throw new Error('Select at least two vertices to merge')
+  if (vertexIndices.some(index => !Number.isInteger(index) || index < 0 || index >= mesh.vertices.length)) {
+    throw new Error('Vertex selection contains an out-of-range index')
+  }
+  if (new Set(vertexIndices).size !== vertexIndices.length) throw new Error('Vertex selection contains duplicate indices')
+
+  const selected = new Set(vertexIndices)
+  const survivor = Math.min(...vertexIndices)
+  const center: Vec3 = [0, 0, 0]
+  for (const index of vertexIndices) {
+    const point = mesh.vertices[index]
+    center[0] += point[0] / vertexIndices.length
+    center[1] += point[1] / vertexIndices.length
+    center[2] += point[2] / vertexIndices.length
+  }
+
+  const mergedVertices = mesh.vertices.map((point, index) => index === survivor
+    ? [...center] as Vec3
+    : [...point] as Vec3)
+  const remapSelected = (index: number) => selected.has(index) ? survivor : index
+  const areaMagnitude = (indices: number[]): number => {
+    let nx = 0
+    let ny = 0
+    let nz = 0
+    for (let i = 0; i < indices.length; i += 1) {
+      const a = mergedVertices[indices[i]]
+      const b = mergedVertices[indices[(i + 1) % indices.length]]
+      nx += (a[1] - b[1]) * (a[2] + b[2])
+      ny += (a[2] - b[2]) * (a[0] + b[0])
+      nz += (a[0] - b[0]) * (a[1] + b[1])
+    }
+    return Math.hypot(nx, ny, nz)
+  }
+
+  const seenFaces = new Set<string>()
+  const faces: MeshFace[] = []
+  for (const face of mesh.faces) {
+    const corners: Array<{ vertex: number; uv: Vec2 }> = []
+    face.vertices.forEach((oldIndex, cornerIndex) => {
+      const vertex = remapSelected(oldIndex)
+      const previous = corners[corners.length - 1]
+      if (previous?.vertex !== vertex) corners.push({ vertex, uv: [...face.uvs[cornerIndex]] as Vec2 })
+    })
+    if (corners.length > 1 && corners[0].vertex === corners[corners.length - 1].vertex) corners.pop()
+
+    const uniqueCorners = corners.filter((corner, index) => corners.findIndex(candidate => candidate.vertex === corner.vertex) === index)
+    const indices = uniqueCorners.map(corner => corner.vertex)
+    if (indices.length < 3 || areaMagnitude(indices) <= 1e-10) continue
+
+    const faceKey = [...indices].sort((a, b) => a - b).join(':')
+    if (seenFaces.has(faceKey)) continue
+    seenFaces.add(faceKey)
+    faces.push({
+      vertices: indices,
+      uvs: uniqueCorners.map(corner => corner.uv),
+      materialIndex: face.materialIndex,
+    })
+  }
+
+  if (!faces.length) throw new Error('Vertex merge would remove every face')
+  const used = [...new Set(faces.flatMap(face => face.vertices))].sort((a, b) => a - b)
+  const compactIndex = new Map(used.map((oldIndex, newIndex) => [oldIndex, newIndex]))
+  const compactFaces = faces.map(face => ({
+    ...face,
+    vertices: face.vertices.map(index => compactIndex.get(index)!),
+  }))
+  const result: MeshData = {
+    name: mesh.name,
+    vertices: used.map(index => [...mergedVertices[index]] as Vec3),
+    edges: rebuildEdges(compactFaces),
+    faces: compactFaces,
+  }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) throw new Error(`Vertex merge produced invalid topology: ${resultValidation.errors.join('; ')}`)
+  return result
+}
