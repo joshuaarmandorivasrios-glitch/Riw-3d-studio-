@@ -371,7 +371,7 @@ test('safe optimization preserves curved sphere triangle count while reducing co
   await expect(report.getByText('LAST OPTIMIZATION REPORT')).toBeVisible()
   const faceCounts = await report.locator('span').filter({ hasText: /^Polygon faces/ }).innerText()
   const triangleCounts = await report.locator('span').filter({ hasText: /^Triangulated triangles/ }).innerText()
-  const parseCounts = (value: string) => (value.match(/\\d[\\d,]*/g) ?? []).map(count => Number(count.replace(/,/g, '')))
+  const parseCounts = (value: string) => (value.match(/\d[\d,]*/g) ?? []).map(count => Number(count.replace(/,/g, '')))
   const [facesBefore, facesAfter] = parseCounts(faceCounts)
   const [trianglesBefore, trianglesAfter] = parseCounts(triangleCounts)
   expect(facesAfter).toBeLessThan(facesBefore)
