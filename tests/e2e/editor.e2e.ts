@@ -155,7 +155,7 @@ test('mesh editing controls remain reachable in the Android-sized layout', async
   await expect(page.getByRole('button', { name: /Material 2/ })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Assign to selected faces' })).toBeDisabled()
   await page.getByRole('button', { name: 'Import texture' }).tap()
-  await page.locator('input[type="file"][accept="image/png,image/jpeg,image/webp"]').setInputFiles({ name: 'checker.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/pXcAAAAASUVORK5CYII=', 'base64') })
+  await page.locator('input[type="file"][accept="image/png,image/jpeg,image/webp"]').setInputFiles({ name: 'checker.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a5Z8AAAAASUVORK5CYII=', 'base64') })
   await expect(page.getByText(/checker\.png/)).toBeVisible()
   const textureSaved = await page.evaluate(() => JSON.parse(localStorage.getItem('riw3d-scene') || '[]').some((item: any) => item.materials?.some((slot: any) => slot.mapName === 'checker.png' && slot.mapData?.startsWith('data:image/png;base64,'))))
   expect(textureSaved).toBe(true)
@@ -301,7 +301,7 @@ test('adds a side-view image reference with its alignment preset', async ({ page
   await page.getByRole('button', { name: 'Create' }).tap()
   await page.locator('.reference-view-picker').getByRole('button', { name: 'Side' }).tap()
   await page.getByRole('button', { name: /Add image reference/ }).click()
-  await page.locator('input[type="file"][accept^="image/"]').setInputFiles({
+  await page.locator('input[type="file"][accept="image/png,image/jpeg,image/webp,image/gif"]').setInputFiles({
     name: 'vehicle-side.png',
     mimeType: 'image/png',
     buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a5Z8AAAAASUVORK5CYII=', 'base64'),
