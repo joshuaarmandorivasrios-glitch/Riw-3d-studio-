@@ -779,3 +779,13 @@ A roadmap item is complete only when its implementation exists, automated checks
 - The GLB AO/UV2 compatibility fix now supplies both `uv2` (Three.js r171 AO shader) and `uv1` (GLTFExporter `TEXCOORD_1`) from the dedicated generated AO atlas. Its E2E check still needs a fresh complete run.
 - Relevant commits: `4da7d7d2d25b5393a6af4efec6a9fb3e282fc0ef`, `ebfc9ca4a74c1a188051a5b42d635bbbb9be45b7`, `c0e3ac281f9195533acbee7f1ce11c35f084b421`, `df87cf060adbe40922776ebad7040aa6c7d09461`, `9b1d723c60725dd1b7927f116c2e0c41365d8b0a`.
 - Validation pending on the consolidated branch head. Previous run #50881659755 passed TypeScript, 126 tests and production build; its only browser failure was the missing glTF `TEXCOORD_1` attribute. No physical Android-device test is claimed.
+
+
+## 2026-12-21 — UV seam selection workflow
+
+- Added `getSeamEdgeSelection(mesh)`, which resolves seam metadata against actual mesh edges using undirected edge identity and returns the corresponding edge-selection indices.
+- Added mobile Edge-mode **Select marked seams** action. It selects every currently marked UV seam so users can quickly inspect, clear, or reuse a seam layout without manually tapping each edge.
+- Added unit coverage for reversed endpoint ordering, empty seam arrays, and meshes without seam metadata.
+- This is selection-only and does not mutate mesh topology or UV coordinates. Existing undo/history behavior is unchanged.
+- The preceding branch head passed all GitHub Actions checks, including TypeScript, 126 geometry tests, production build and Android-sized browser smoke tests. This new commit sequence requires its own fresh CI run before validation is claimed.
+- Commits: `7e973f0887be3b94e3df7dd5f9ebac9c8e0193ea`, `d5517fc4fabf9f96ea4ad10866a4be1cb31d8938`, `350c4e49443b0ed0cadaeca37730d28ecdd1dcf8`.
