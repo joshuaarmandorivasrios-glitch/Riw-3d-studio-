@@ -32,7 +32,7 @@
 - [x] Spatially hashed merge-by-distance welding with transitive clustering, compact topology, UV/material preservation and seam remapping
 - [x] Linked vertex and edge component selection with multi-seed graph traversal
 - [x] One-ring Grow and boundary-ring Shrink for vertex and edge selections
-- [x] Constrained vertex slide along valence-two edge-chain tangents with UV/material/seam preservation
+- [x] Constrained vertex slide along valence-two edge-chain tangents with UV/material/seam preservation and signed touch slider
 - [ ] Full interactive edge slide with quad-strip constraints and continuous preview
 - [x] Quad edge-loop cut through connected faces with UV interpolation and undo history
 - [x] Multi-face selection with batch extrude, inset and bevel for non-adjacent faces
