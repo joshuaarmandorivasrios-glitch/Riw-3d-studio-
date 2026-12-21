@@ -80,3 +80,8 @@
 .quality-options button{min-width:0;padding:7px 5px;border:1px solid #39463c;border-radius:6px;background:#1b241d;color:#9aa99c;font:9px 'DM Mono';touch-action:manipulation}
 .quality-options button.active{border-color:#a8d77a;background:#293a27;color:#d5f5b1}
 .quality-options button:focus-visible{outline:2px solid #b9f36c;outline-offset:2px}
+
+/* Scene complexity analysis */
+.scene-health{grid-column:1/-1;margin-top:3px;padding:8px 9px;border:1px solid #344238;border-radius:7px;background:#1a231c}
+.scene-health>b{color:#c8f59a;font-size:8px;letter-spacing:.1em}
+.scene-health p{margin:5px 0 0;color:#9aa79b;font:8px/1.5 'DM Mono'}
