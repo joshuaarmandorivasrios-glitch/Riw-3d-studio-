@@ -623,6 +623,7 @@ export default function App() {
             return
           }
           let meshData:MeshData
+          let mergedVertices=0
           if(detail.method==='mesh.extrudeFaces'){
             const faceIndices=indexList(params.faceIndices,'face',mesh.faces.length)
             if(typeof params.distance!=='number'||!Number.isFinite(params.distance)||Math.abs(params.distance)>100)throw new Error('Invalid extrusion distance')
@@ -639,6 +640,12 @@ export default function App() {
             const vertexIndices=indexList(params.vertexIndices,'vertex',mesh.vertices.length)
             if(!validVector(params.delta))throw new Error('Invalid vertex movement delta')
             meshData=moveVertices(mesh,vertexIndices,params.delta)
+          }else if(detail.method==='mesh.mergeByDistance'){
+            const distance=params.distance===undefined?0.001:params.distance
+            if(typeof distance!=='number'||!Number.isFinite(distance)||distance<=0||distance>1)throw new Error('Merge distance must be greater than zero and no more than 1 mesh unit')
+            const result=mergeVerticesByDistance(mesh,distance)
+            meshData=result.mesh
+            mergedVertices=result.mergedVertices
           }else if(detail.method==='mesh.splitEdges'){
             const edgeIndices=indexList(params.edgeIndices,'edge',mesh.edges.length)
             meshData=splitEdges(mesh,edgeIndices)
@@ -661,7 +668,7 @@ export default function App() {
           applyScene(items.map(item=>item.id===object.id?{...item,meshData,modifiers:(item.modifiers??[]).filter(modifier=>modifier.type!=='bevel')}:item))
           setSelected(object.id);setMeshEdit(true);setMobileTab('settings')
           notify('Operación de malla aplicada por MCP')
-          detail.respond({success:true,objectId:object.id,operation:detail.method,vertices:meshData.vertices.length,edges:meshData.edges.length,faces:meshData.faces.length})
+          detail.respond({success:true,objectId:object.id,operation:detail.method,vertices:meshData.vertices.length,edges:meshData.edges.length,faces:meshData.faces.length,...(detail.method==='mesh.mergeByDistance'?{mergedVertices}: {})})
           return
         }
         throw new Error('Unsupported MCP command')
