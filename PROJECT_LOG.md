@@ -252,3 +252,14 @@ A roadmap item is complete only when its implementation exists, automated checks
 - CI verifies typechecking, tests, build and browser smoke behavior. It does not yet prove texture sampling from edited UVs in the live viewport, physical Android performance, Termux startup, remote tunneling or a ChatGPT MCP handshake.
 - Draft PR #15 remains open and unmerged; `main` remains untouched.
 - Next slice: inspect the existing project persistence/export and history APIs, then expose safe MCP save/export and undo/redo operations with tests. Verify UV-to-renderer behavior separately before claiming end-to-end UV texturing.
+
+
+### MCP project workflow — save, export and history implementation submitted for CI
+
+- Added `riw3d_project_save`: persists the current scene object array to the connected editor's local browser storage and returns a save receipt.
+- Added `riw3d_project_export`: triggers a local browser download of the native `.riw3d.json` project or binary `.glb` model. The MCP caller receives a structured operation receipt; the file itself remains on the editor device.
+- Added `riw3d_history_undo` and `riw3d_history_redo`, reusing the editor's existing bounded 60-state history and returning the updated history capability state.
+- GLB export requests receive a 30-second bridge timeout; ordinary editor bridge requests retain the 8-second timeout.
+- Added MCP tool inventory, bridge-forwarding and invalid-export-format tests; updated `docs/MCP_CONNECTION.md`.
+- These changes are submitted on the feature branch and are **awaiting a dedicated CI run**. No pass is claimed yet. Browser download behavior and undo/redo state transitions still need E2E coverage; local Android/Termux and remote ChatGPT connection remain unverified.
+- Next: run CI on this exact head, fix any failures, then add browser-level tests for save/export/history and inspect GLB UV preservation.
