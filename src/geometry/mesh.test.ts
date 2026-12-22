@@ -1082,9 +1082,10 @@ describe('delete selected faces', () => {
     }
     source.edges = rebuildEdges(source.faces)
     const result = deleteSelectedFaces(source, [0])
-    expect(result.vertices).toEqual([[0,0,0],[2,0,0],[2,1,0],[0,1,0]])
-    expect(result.faces[0]).toEqual({ vertices: [0,1,2,3], uvs: source.faces[1].uvs, materialIndex: 2 })
-    expect(result.seams).toEqual([[0,1]])
+    // Compaction preserves the original vertex order: old indices 1, 2, 4, 5.
+    expect(result.vertices).toEqual([[0,0,0],[0,1,0],[2,0,0],[2,1,0]])
+    expect(result.faces[0]).toEqual({ vertices: [0,2,3,1], uvs: source.faces[1].uvs, materialIndex: 2 })
+    expect(result.seams).toEqual([[0,2]])
     expect(validateMeshData(result).valid).toBe(true)
   })
 
