@@ -229,7 +229,7 @@ test('3D cursor placement on a mesh surface preserves the selected object', asyn
   await canvas.evaluate((element) => {
     const rect = element.getBoundingClientRect()
     const clientX = rect.left + rect.width / 2
-    const clientY = rect.top + rect.height / 2
+    const clientY = rect.top + rect.height * 0.44
     const pointer = (type: 'pointerdown' | 'pointerup') => new PointerEvent(type, {
       bubbles: true,
       pointerId: 2,
@@ -256,6 +256,7 @@ test('3D cursor placement on a mesh surface preserves the selected object', asyn
 test('3D cursor placement can be cancelled without moving the cursor', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Tools' }).click()
+  await page.getByRole('combobox', { name: 'Transform pivot' }).selectOption('cursor')
   const before = await page.getByLabel('3D cursor X').first().inputValue()
   await page.getByRole('button', { name: 'Place 3D cursor' }).click()
   await expect(page.getByRole('button', { name: 'Cancel cursor placement' })).toHaveAttribute('aria-pressed', 'true')
