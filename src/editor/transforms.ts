@@ -58,3 +58,8 @@ export function applyMultiObjectTransform<T extends TransformableObject>(
     return { ...item, position: nextPosition, rotation: nextEuler, scale: nextScale }
   })
 }
+
+/** A cancelled gizmo drag must never be committed on pointer release. */
+export function shouldCommitTransformDrag(cancelled: boolean): boolean {
+  return !cancelled
+}
