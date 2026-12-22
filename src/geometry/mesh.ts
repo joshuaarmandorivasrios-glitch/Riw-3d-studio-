@@ -2101,7 +2101,7 @@ export function knifeCutCoplanarPatch(mesh: MeshData, startFaceIndex: number, st
   const endpointNear=(point:Vec3,hit:Hit)=>Math.hypot(point[0]-hit.point[0],point[1]-hit.point[1],point[2]-hit.point[2])<=eps*2
   if(!boundaryHits.some(hit=>endpointNear(start,hit))||!boundaryHits.some(hit=>endpointNear(end,hit)))throw new Error('Knife stroke must start and end on the coplanar patch boundary')
   const vertices=mesh.vertices.map(v=>[...v] as Vec3),edgeInsertions=new Map<string,{index:number;t:number}>()
-  for(const [key,hit] of uniqueHits){const index=vertices.length;vertices.push([...hit.point] as Vec3);const canonicalT=hit.a<hit.b?hit.t:1-hit.t;edgeInsertions.set(key,{index,t:canonicalT})}
+  for(const [key,hit] of uniqueHits){const index=vertices.length;vertices.push([...hit.point] as Vec3);const canonicalT=hit.a<hit.b?hit.t:1-hit.t;edgeInsertions.set(hit.edgeKey,{index,t:canonicalT})}
   const faces:MeshFace[]=[]
   for(let fi=0;fi<mesh.faces.length;fi++){const face=mesh.faces[fi],hits=hitsByFace.get(fi)
     if(!hits){faces.push({vertices:[...face.vertices],uvs:face.uvs.map(uv=>[...uv] as Vec2),materialIndex:face.materialIndex});continue}
