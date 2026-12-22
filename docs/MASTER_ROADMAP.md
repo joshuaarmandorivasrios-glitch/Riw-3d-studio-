@@ -54,7 +54,7 @@ Indicative track estimates (qualitative planning estimates; not additive):
 - Physics/simulation: 0%
 - Advanced rendering/compositing/nodes: 0%
 
-Recent milestones: three boundary/topology operations are available both in the mesh-edit UI and through MCP: dissolve coplanar edges, fill one boundary loop, and bridge two boundary loops. Knife now has a first interactive single-face workflow; its initial CI run exposed two TypeScript integration errors, corrected in the latest source update and awaiting a fresh full validation. Their dedicated MCP-to-editor forwarding tests passed in Actions push run `50934605925` and PR run `50934616000`. A new direct **Delete selected faces** operation has now been implemented with topology compaction and preservation of surviving face UVs, materials and seams; its new geometry tests and UI integration await the next CI run. Android-sized browser tests are automated viewport tests, **not** physical Android-device evidence.
+Recent milestones: three boundary/topology operations are available both in the mesh-edit UI and through MCP: dissolve coplanar edges, fill one boundary loop, and bridge two boundary loops. Knife has a validated first interactive single-face workflow: the boundary-endpoint containment correction passed full GitHub Actions push run #861 (run ID `50961929346`), including TypeScript, geometry tests, production build and Android-sized browser smoke tests. Connected multi-face traversal and multi-cut networks remain pending. Their dedicated MCP-to-editor forwarding tests passed in Actions push run `50934605925` and PR run `50934616000`. A new direct **Delete selected faces** operation has now been implemented with topology compaction and preservation of surviving face UVs, materials and seams; its new geometry tests and UI integration await the next CI run. Android-sized browser tests are automated viewport tests, **not** physical Android-device evidence.
 
 ## 4. Status legend
 
@@ -88,8 +88,8 @@ A feature is not [x] merely because a button exists. It must perform real work, 
 - [x] Selected-face triangulation, concave polygon ear clipping and normal/winding tools.
 - [x] Mesh diagnostics for boundary/non-manifold edges, loose vertices and degenerate faces.
 - [x] Remove loose vertices, proportional editing and touch transform snapping.
-- [~] Coplanar edge dissolve, boundary-loop fill and bridge-loop geometry kernels exist and are now exposed through the authenticated MCP bridge; full direct UI workflows, grid fill and broader delete modes remain.
-- [~] Knife first interactive release: touch/mouse stroke, live and pending previews, confirm/cancel, one undo step; currently one convex planar face with open boundary edges. Multi-face connected strokes and multi-cut networks remain a substantial follow-up. Axis-aligned Bisect and capped simple-loop cuts are implemented.
+- [x] Coplanar edge dissolve, boundary-loop fill, bridge-loop, rectangular Grid Fill, Bisect, and face/vertex/edge deletion workflows are implemented with geometry validation and regression coverage.
+- [x] Knife first interactive single-face release: touch/mouse stroke, live and pending previews, confirm/cancel, one undo step, UV interpolation, material/seam preservation and topology validation; full CI passed in push run #861. Scope is one strictly convex planar face with open boundary edges. Connected multi-face strokes and multi-cut networks remain pending. Axis-aligned Bisect and capped simple-loop cuts are implemented.
 - [ ] Full transform workflows: pivot modes, orientations, numeric entry, constraints, snapping targets and duplication arrays.
 - [ ] Advanced selection: shortest path, checker deselect, select similar, linked islands, sharp/material/normal criteria.
 - [ ] Retopology tools, shrinkwrap workflows and surface snapping.
@@ -217,7 +217,7 @@ Only promote an item from this section into the core roadmap if it introduces a 
 Current stack: React, TypeScript, Vite, Three.js / React Three Fiber / Drei, PWA, geometry kernel under `src/geometry`, editor in `src`, MCP server under `server`.
 
 Current branch: `feat/uv-workflow-sculpt-batch`.  
-Current head: `4afe8e847bd6d40d54809a66388911866f1c1c80` (Grid Fill boundary-fixture correction; verify latest Actions before proceeding).  
+Current source head at Knife validation: `05884d7fd4c0d8667ca6872fbdf4e0d526039bb1`; subsequent documentation commits update this branch.  
 PR #17: open, draft, unmerged. Its current base is `feat/riw-ai-agent-foundation`.  
 Other draft PRs #15 and #16 remain open/unmerged.  
 `main` remains untouched.
