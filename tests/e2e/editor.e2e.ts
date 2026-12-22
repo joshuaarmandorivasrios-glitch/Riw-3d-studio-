@@ -223,13 +223,17 @@ test('3D cursor placement on a mesh surface preserves the selected object', asyn
   await page.getByRole('button', { name: 'Scene' }).last().click()
   await expect(page.locator('.scene-row.selected button').first()).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: 'Tools' }).click()
+  await page.getByRole('spinbutton', { name: 'scale X' }).fill('3')
+  await page.getByRole('spinbutton', { name: 'scale Y' }).fill('3')
+  await page.getByRole('spinbutton', { name: 'scale Z' }).fill('3')
+  await page.getByRole('button', { name: 'Apply numeric transform' }).click()
   await page.getByRole('combobox', { name: 'Transform pivot' }).selectOption('cursor')
   await page.getByRole('button', { name: 'Place 3D cursor' }).click()
   const canvas = page.locator('canvas').first()
   await canvas.evaluate((element) => {
     const rect = element.getBoundingClientRect()
     const clientX = rect.left + rect.width / 2
-    const clientY = rect.top + rect.height * 0.44
+    const clientY = rect.top + rect.height / 2
     const pointer = (type: 'pointerdown' | 'pointerup') => new PointerEvent(type, {
       bubbles: true,
       pointerId: 1,
