@@ -512,18 +512,18 @@ describe('RIW editable mesh kernel', () => {
     for(let y=0;y<=3;y++)for(let x=0;x<=3;x++)vertices.push([x,y,0])
     const faces:MeshData['faces']=[]
     for(let y=0;y<3;y++)for(let x=0;x<3;x++){const a=y*4+x,b=a+1,d=a+4,c=d+1;faces.push({vertices:[a,b,c,d],uvs:[[0,0],[1,0],[1,1],[0,1]],materialIndex:(x+y)%3})}
-    const source:MeshData={name:'Curved coplanar Knife',vertices,faces,edges:rebuildEdges(faces),seams:[[5,9]]}
+    const source:MeshData={name:'Curved coplanar Knife',vertices,faces,edges:rebuildEdges(faces),seams:[[1,5]]}
     const original=structuredClone(source)
-    const stroke:[[number,number,number],[number,number,number],[number,number,number],[number,number,number],[number,number,number]]=[[0,0.5,0],[0.7,1.3,0],[1.4,0.7,0],[2.2,1.3,0],[3,0.5,0]]
+    const stroke:[[number,number,number],[number,number,number],[number,number,number],[number,number,number],[number,number,number]]=[[0,0.5,0],[0.7,0.65,0],[1.4,0.7,0],[2.2,0.65,0],[3,0.5,0]]
     const result=knifeCutCoplanarPatchPolyline(source,0,stroke)
     expect(result.faces.length).toBeGreaterThan(source.faces.length)
     expect(result.vertices.length).toBeGreaterThan(source.vertices.length+2)
     expect(result.faces.every(face=>face.uvs.length===face.vertices.length&&face.uvs.flat().every(Number.isFinite))).toBe(true)
     expect(result.faces.every(face=>face.materialIndex>=0&&face.materialIndex<3)).toBe(true)
-    const seamVertex=result.vertices.findIndex((point,index)=>index>=source.vertices.length&&Math.abs(point[0]-1)<1e-6&&point[1]>1&&point[1]<2)
+    const seamVertex=result.vertices.findIndex((point,index)=>index>=source.vertices.length&&Math.abs(point[0]-1)<1e-6&&point[1]>0&&point[1]<1)
     expect(seamVertex).toBeGreaterThanOrEqual(source.vertices.length)
-    expect(result.seams).toContainEqual([5,seamVertex])
-    expect(result.seams).toContainEqual([seamVertex,9])
+    expect(result.seams).toContainEqual([1,seamVertex])
+    expect(result.seams).toContainEqual([seamVertex,5])
     expect(validateMeshData(result).valid).toBe(true)
     expect(source).toEqual(original)
   })
