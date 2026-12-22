@@ -304,3 +304,9 @@ Key source areas:
 - UI coverage: face-index tracking, live/pending stroke state, explicit confirm/cancel, undo integration and Android-sized E2E checks for Knife controls and safe cancellation.
 - Not supported: warped/non-planar or concave faces, ambiguous/corner transitions, revisiting a face within one stroke, branching/non-manifold path networks and arbitrary multi-cut arrangements. Do not describe this as full Blender Knife parity.
 - No physical Android device test is claimed. PR #17 remains open/draft/unmerged and main remains untouched.
+
+## 2026-12-22 — Solidify modifier foundation
+- [x] Solidify modifier integrated into the non-destructive modifier stack.
+- [x] Thickness, offset, boundary rim toggle, UV/material retention, seam propagation and safety checks.
+- [x] Geometry tests for open and closed meshes, one-sided offsets, disabled state and invalid settings.
+- [ ] Advanced parity: self-intersection prevention, even-thickness correction, vertex-group weighting, custom rim material and complex non-manifold workflows.
