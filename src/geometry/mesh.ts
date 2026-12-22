@@ -1932,7 +1932,14 @@ export function knifeCutFace(mesh: MeshData, faceIndex: number, start: Vec3, end
     let inside=false
     for(let i=0,j=projected.length-1;i<projected.length;j=i++){
       const [xi,yi]=projected[i],[xj,yj]=projected[j]
-      const intersects=((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi)
+      const dx=xj-xi,dy=yj-yi
+      const cross=(x-xi)*dy-(y-yi)*dx
+      const dot=(x-xi)*dx+(y-yi)*dy
+      const length2=dx*dx+dy*dy
+      // A Knife endpoint on the polygon boundary is valid; the following
+      // edge lookup will then decide whether it lies strictly inside an edge.
+      if(Math.abs(cross)<=epsilon*Math.sqrt(length2)&&dot>=-epsilon&&dot<=length2+epsilon) return true
+      const intersects=((yi>y)!==(yj>y))&&(x<dx*(y-yi)/dy+xi)
       if(intersects) inside=!inside
     }
     return inside
