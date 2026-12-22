@@ -90,7 +90,7 @@ A feature is not [x] merely because a button exists. It must perform real work, 
 - [x] Remove loose vertices, proportional editing and touch transform snapping.
 - [x] Coplanar edge dissolve, boundary-loop fill, bridge-loop, rectangular Grid Fill, Bisect, and face/vertex/edge deletion workflows are implemented with geometry validation and regression coverage.
 - [x] Knife interactive workflow across a single convex planar face, connected coplanar convex patches, sampled curved polylines across coplanar faces, and connected folded planar convex faces. Includes touch/mouse sample tracking, live/pending previews, confirm/cancel, one undo step, UV interpolation, material/seam preservation, welded shared-edge transitions and topology validation. Full CI passed in run #939 (run ID 51105634479). Non-planar/warped and concave faces, ambiguous/corner transitions, face revisits, branching paths and arbitrary multi-cut networks remain unsupported. Axis-aligned Bisect and capped simple-loop cuts are implemented.
-- [ ] Full transform workflows: pivot modes, orientations, numeric entry, constraints, snapping targets and duplication arrays.
+- [~] Transform workflow foundations: Global/Local orientation, axis constraints, degree-based numeric drafts with apply/cancel, batch duplication, and a visible 3D cursor pivot for numeric rotation/scale. Remaining: multi-object median/individual pivots, gizmo pivot attachment, interactive cursor placement, modal gizmo preview/cancel, snapping to vertices/edges/faces and duplication arrays.
 - [ ] Advanced selection: shortest path, checker deselect, select similar, linked islands, sharp/material/normal criteria.
 - [ ] Retopology tools, shrinkwrap workflows and surface snapping.
 - [ ] Reliable mesh repair suite and non-manifold repair actions.
@@ -244,7 +244,7 @@ This is the fixed count of **13 major workstreams** still to complete or mature 
 
 ### P0 — Current editor foundations and modeling core
 1. [~] **Project, scene and workspace system** — multi-scene, linked/reusable assets, asset browser foundation, robust autosave/crash recovery/version migration/backup, saved workspaces and panel/editor layouts.
-2. [~] **Professional transform and interaction tools** — pivot/orientation modes, numeric transforms, axis constraints, snapping targets, duplication workflows, modal preview/confirm/cancel and consistent touch/mouse/keyboard behavior.
+2. [~] **Professional transform and interaction tools** — Global/Local orientation, X/Y/Z constraints, numeric draft/apply/cancel, batch duplication, and a visible 3D cursor used by numeric rotation/scale. Remaining: multi-object pivot modes, gizmo pivot integration, interactive cursor placement, geometry snapping targets and full modal transform parity.
 3. [~] **Advanced mesh modeling, selection and repair** — shortest-path/checker/select-similar/linked selection; robust non-manifold repair; retopology, shrinkwrap and surface snapping; complex Knife path graphs and multi-cut topology; cancellable large-mesh operations.
 
 ### P1 — Geometry authoring systems
@@ -327,3 +327,11 @@ This is the fixed count of **13 major workstreams** still to complete or mature 
 - [x] Thickness, offset, boundary rim toggle, UV/material retention, seam propagation and safety checks.
 - [x] Geometry tests for open and closed meshes, one-sided offsets, disabled state and invalid settings.
 - [ ] Advanced parity: self-intersection prevention, even-thickness correction, vertex-group weighting, custom rim material and complex non-manifold workflows.
+
+
+### 2026-12-22 — 3D cursor pivot foundation
+- Added a visible 3D cursor marker in the viewport with editable X/Y/Z coordinates in the numeric transform panel.
+- Added Object Origin / 3D Cursor pivot selection. Numeric rotation and scale can now orbit the selected object's position around the cursor; direct position edits remain absolute.
+- Kept transform changes as one undoable scene commit. Added Android-sized browser coverage for a 90-degree rotation around the cursor.
+- Scope boundary: this first cursor pivot applies to numeric transforms on one selected object. Multi-object median/individual pivots, gizmo attachment to the cursor, click-to-place cursor and full modal gizmo preview remain pending.
+- No physical Android-device test is claimed.
