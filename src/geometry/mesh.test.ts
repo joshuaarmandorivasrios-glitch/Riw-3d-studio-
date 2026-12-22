@@ -458,6 +458,38 @@ describe('RIW editable mesh kernel', () => {
     expect(()=>knifeCutCoplanarPatch(source,99,[0,1,0],[2,1,0])).toThrow('out of range')
   })
 
+  it('knife-cuts a three-face span across a larger coplanar grid with one shared vertex per crossed edge', () => {
+    const vertices:Array<[number,number,number]>=[]
+    for(let y=0;y<=3;y++)for(let x=0;x<=3;x++)vertices.push([x,y,0])
+    const faces:MeshData['faces']=[]
+    for(let y=0;y<3;y++)for(let x=0;x<3;x++){
+      const a=y*4+x,b=a+1,d=a+4,c=d+1
+      faces.push({vertices:[a,b,c,d],uvs:[[0,0],[1,0],[1,1],[0,1]],materialIndex:(x+y)%3})
+    }
+    const source:MeshData={name:'Three-face Knife span',vertices,faces,edges:rebuildEdges(faces),seams:[[1,5],[2,6]]}
+    const original=structuredClone(source)
+    const result=knifeCutCoplanarPatch(source,3,[0,1.5,0],[3,1.5,0])
+    expect(result.faces).toHaveLength(12)
+    expect(result.vertices).toHaveLength(20)
+    expect(result.faces.filter(face=>face.materialIndex===1)).toHaveLength(4)
+    expect(result.faces.every(face=>face.uvs.length===face.vertices.length)).toBe(true)
+    expect(result.seams).toContainEqual([1,16])
+    expect(result.seams).toContainEqual([16,5])
+    expect(validateMeshData(result).valid).toBe(true)
+    expect(source).toEqual(original)
+  })
+
+  it('does not silently extend a coplanar Knife stroke onto a folded neighboring face', () => {
+    const faces=[
+      {vertices:[0,1,4,3],uvs:[[0,0],[1,0],[1,1],[0,1]] as [number,number][],materialIndex:0},
+      {vertices:[1,2,5,4],uvs:[[0,0],[1,0],[1,1],[0,1]] as [number,number][],materialIndex:1},
+    ]
+    const source:MeshData={name:'Folded Knife surface',vertices:[[0,0,0],[1,0,0],[2,0,0],[0,2,0],[1,2,0],[2,2,0.4]],faces,edges:rebuildEdges(faces)}
+    expect(()=>knifeCutCoplanarPatch(source,0,[0,1,0],[2,1,0.2])).toThrow('starting face plane')
+    expect(()=>knifeCutCoplanarPatch(source,0,[0,1,0],[2,1,0])).toThrow('boundary')
+    expect(validateMeshData(source).valid).toBe(true)
+  })
+
   it('bisects a box with a capped planar cut while preserving source and face-corner attributes', () => {
     const source = createBoxMesh()
     const original = structuredClone(source)
