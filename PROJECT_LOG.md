@@ -959,3 +959,17 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Files: `src/geometry/mesh.ts`, `src/geometry/mesh.test.ts`, `src/App.tsx`, `docs/MASTER_ROADMAP.md`.
 - Limitations: this adds face deletion only; vertex/edge delete modes and knife/bisect are still outstanding. Browser viewport CI is not physical Android validation.
 - Next: wait for CI; then add delete-edge modes with explicit topology semantics and tests.
+
+## 2026-12-21 — Batched mesh deletion and selection workflow
+
+- Goal: close the basic delete workflow across face, vertex and edge edit modes in one cohesive delivery.
+- Geometry: extracted a shared immutable face-removal/vertex-compaction path that rebuilds edges, remaps surviving UV seams, and preserves per-corner UVs and material assignments.
+- Vertex mode: added Delete vertices + faces. Every polygon incident to a selected vertex is removed; the remaining mesh is compacted and validated.
+- Edge mode: added Delete edges + faces. Every polygon incident to a selected edge is removed; edge dissolve remains a separate operation for supported coplanar merging.
+- Selection workflow: added Select all, Invert selection and Clear selection for the active vertex/edge/face mode.
+- Safety: empty, duplicate, invalid and whole-mesh destructive selections are rejected; operations use scene history/undo and clear stale topology selections.
+- Tests: added regression coverage for vertex/edge deletion, incidence, compaction, UV/material preservation, seam survival, source immutability and invalid inputs.
+- Validation baseline: preceding face-delete correction passed GitHub Actions PR run #811 (TypeScript, geometry tests, production build and Android-sized browser smoke tests). This new batch requires a fresh full CI run.
+- Files: `src/geometry/mesh.ts`, `src/geometry/mesh.test.ts`, `src/App.tsx`, `docs/MASTER_ROADMAP.md`.
+- Limitations: edge deletion removes adjacent faces; use Dissolve edges for supported coplanar face merging. Physical Android device validation remains outstanding.
+- Next: Knife/Bisect and Grid Fill as the next cohesive topology phase.
