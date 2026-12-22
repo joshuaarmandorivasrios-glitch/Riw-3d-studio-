@@ -139,6 +139,17 @@ test('professional transforms expose global/local orientation, axis constraints,
   await expect(page.getByText('4 OBJECTS')).toBeVisible()
 })
 
+test('3D cursor pivot rotates a selected object around the cursor and exposes cursor coordinates', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Tools' }).click()
+  await page.getByRole('combobox', { name: 'Transform pivot' }).selectOption('cursor')
+  await expect(page.getByLabel('3D cursor X')).toHaveValue('0')
+  await page.getByRole('spinbutton', { name: 'rotation Z' }).fill('90')
+  await page.getByRole('button', { name: 'Apply numeric transform' }).click()
+  await expect(page.getByRole('spinbutton', { name: 'position X' })).toHaveValue('-0.5')
+  await expect(page.getByRole('spinbutton', { name: 'position Y' })).toHaveValue('0')
+})
+
 test('mesh editing controls remain reachable in the Android-sized layout', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Create' }).click()
