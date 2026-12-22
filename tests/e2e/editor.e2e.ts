@@ -229,6 +229,7 @@ test('3D cursor placement on a mesh surface preserves the selected object', asyn
   await page.getByRole('button', { name: 'Apply numeric transform' }).click()
   await page.getByRole('combobox', { name: 'Transform pivot' }).selectOption('cursor')
   await page.getByRole('button', { name: 'Place 3D cursor' }).click()
+  await expect(page.getByRole('button', { name: 'Cancel cursor placement' })).toHaveAttribute('aria-pressed', 'true')
   const canvas = page.locator('canvas').first()
   await canvas.evaluate((element) => {
     const rect = element.getBoundingClientRect()
@@ -253,6 +254,7 @@ test('3D cursor placement on a mesh surface preserves the selected object', asyn
   ]
   expect(cursor.every(Number.isFinite)).toBe(true)
   expect(cursor.some(value => Math.abs(value) > 0.2)).toBe(true)
+  await expect(page.getByRole('button', { name: 'Place 3D cursor' })).toHaveAttribute('aria-pressed', 'false')
   await page.getByRole('button', { name: 'Scene' }).last().click()
   await expect(page.locator('.scene-row.selected button').first()).toHaveAttribute('aria-pressed', 'true')
 })
