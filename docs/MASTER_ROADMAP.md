@@ -335,3 +335,9 @@ This is the fixed count of **13 major workstreams** still to complete or mature 
 - Kept transform changes as one undoable scene commit. Added Android-sized browser coverage for a 90-degree rotation around the cursor.
 - Scope boundary: this first cursor pivot applies to numeric transforms on one selected object. Multi-object median/individual pivots, gizmo attachment to the cursor, click-to-place cursor and full modal gizmo preview remain pending.
 - No physical Android-device test is claimed.
+
+
+### 2026-12-22 — 3D cursor pivot numerical precision fix
+- The duplicate-label E2E issue was resolved; the next browser run reached the rotation result and exposed harmless IEEE-754 residue (`1.1102230246251565e-16`) instead of exact zero.
+- Pivot-computed coordinates now normalize values with absolute magnitude below `1e-10` to zero. The fix is intentionally limited to near-zero numerical noise.
+- Await full latest-head CI before advancing the transform workstream.
