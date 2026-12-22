@@ -76,7 +76,7 @@ describe('world-space geometry snapping', () => {
       name: 'triangle',
       vertices: [[0, 0, 0], [1, 0, 0], [0, 1, 0]] as [number, number, number][],
       edges: [[0, 1], [1, 2], [2, 0]] as [number, number][],
-      faces: [{ vertices: [0, 1, 2], uvs: [[0, 0], [1, 0], [0, 1]], materialIndex: 0 }],
+      faces: [{ vertices: [0, 1, 2], uvs: [[0, 0], [1, 0], [0, 1]] as [number, number][], materialIndex: 0 }],
     }
     const point = findNearestGeometryPoint(
       [8, 2, 1],
