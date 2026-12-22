@@ -218,6 +218,52 @@ test('3D cursor can be placed by tapping the viewport ground without changing ob
   await expect(page.locator('.scene-row.selected button').first()).toHaveAttribute('aria-pressed', 'true')
 })
 
+test('3D cursor placement on a mesh surface preserves the selected object', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Scene' }).last().click()
+  await expect(page.locator('.scene-row.selected button').first()).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Tools' }).click()
+  await page.getByRole('combobox', { name: 'Transform pivot' }).selectOption('cursor')
+  await page.getByRole('button', { name: 'Place 3D cursor' }).click()
+  const canvas = page.locator('canvas').first()
+  await canvas.evaluate((element) => {
+    const rect = element.getBoundingClientRect()
+    const clientX = rect.left + rect.width / 2
+    const clientY = rect.top + rect.height / 2
+    const pointer = (type: 'pointerdown' | 'pointerup') => new PointerEvent(type, {
+      bubbles: true,
+      pointerId: 2,
+      pointerType: 'touch',
+      isPrimary: true,
+      clientX,
+      clientY,
+      buttons: type === 'pointerdown' ? 1 : 0,
+    })
+    element.dispatchEvent(pointer('pointerdown'))
+    element.dispatchEvent(pointer('pointerup'))
+  })
+  const cursor = [
+    Number(await page.getByLabel('3D cursor X').first().inputValue()),
+    Number(await page.getByLabel('3D cursor Y').first().inputValue()),
+    Number(await page.getByLabel('3D cursor Z').first().inputValue()),
+  ]
+  expect(cursor.every(Number.isFinite)).toBe(true)
+  expect(cursor.some(value => Math.abs(value) > 0.2)).toBe(true)
+  await page.getByRole('button', { name: 'Scene' }).last().click()
+  await expect(page.locator('.scene-row.selected button').first()).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('3D cursor placement can be cancelled without moving the cursor', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Tools' }).click()
+  const before = await page.getByLabel('3D cursor X').first().inputValue()
+  await page.getByRole('button', { name: 'Place 3D cursor' }).click()
+  await expect(page.getByRole('button', { name: 'Cancel cursor placement' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Cancel cursor placement' }).click()
+  await expect(page.getByRole('button', { name: 'Place 3D cursor' })).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.getByLabel('3D cursor X').first()).toHaveValue(before)
+})
+
 test('multi-object median pivot rotates the selected group around its center and undo restores it', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Create' }).click()
