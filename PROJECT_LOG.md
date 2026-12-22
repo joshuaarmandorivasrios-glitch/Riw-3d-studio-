@@ -1090,3 +1090,9 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Added an Android-sized E2E regression test for rotation around the cursor and cursor coordinate controls.
 - This is a single-object numeric pivot foundation, not full Blender pivot parity. Gizmo attachment, multi-object pivots, click-to-place cursor and full modal gizmo previews remain outstanding.
 - Awaiting fresh full GitHub Actions validation; no physical Android test is claimed.
+
+
+## 2026-12-22 — 3D cursor pivot floating-point hardening
+- After disambiguating the duplicate desktop/mobile cursor-coordinate selector, the browser regression reached the transform assertion and exposed a floating-point residue (`1.1102230246251565e-16`) where the mathematically expected coordinate was zero.
+- Normalized only near-zero computed pivot coordinates (absolute magnitude below `1e-10`) to exact zero. This prevents numerical noise from leaking into editable transform fields without rounding meaningful coordinates.
+- TypeScript, geometry, production build passed on the previous head; full browser suite is being rerun on the new head. No physical Android testing is claimed.
