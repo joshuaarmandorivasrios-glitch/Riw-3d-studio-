@@ -1577,4 +1577,53 @@ describe('quad edge-loop slide', () => {
     expect(source).toEqual(original)
   })
 
+
+  it('cuts a three-face folded chain through two shared edges without duplicate transition vertices', () => {
+    const faces = [
+      { vertices: [0,1,3,2], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 1 },
+      { vertices: [1,4,5,3], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 2 },
+      { vertices: [4,6,7,5], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 3 },
+    ]
+    const source: MeshData = {
+      name: 'Three-face folded chain',
+      vertices: [[0,0,0],[1,0,0],[0,1,0],[1,1,0],[1,0,1],[1,1,1],[2,0,1],[2,1,1]],
+      faces,
+      edges: rebuildEdges(faces),
+      seams: [[1,3],[4,5]],
+    }
+    const original = structuredClone(source)
+    const result = knifeCutSurfacePolyline(source, [
+      { point: [0,0.5,0], faceIndex: 0 },
+      { point: [1,0.5,0.5], faceIndex: 1 },
+      { point: [1.5,0.5,1], faceIndex: 2 },
+    ])
+    expect(result.faces).toHaveLength(6)
+    expect(result.vertices).toHaveLength(13)
+    expect(result.vertices.filter(point => Math.hypot(point[0]-1,point[1]-0.5,point[2])<1e-6)).toHaveLength(1)
+    expect(result.vertices.filter(point => Math.hypot(point[0]-1,point[1]-0.5,point[2]-1)<1e-6)).toHaveLength(1)
+    expect(result.seams).toHaveLength(4)
+    expect(result.faces.map(face => face.materialIndex).sort()).toEqual([1,1,2,2,3,3])
+    expect(result.faces.every(face => face.uvs.length===face.vertices.length)).toBe(true)
+    expect(validateMeshData(result).valid).toBe(true)
+    expect(source).toEqual(original)
+  })
+
+  it('rejects a surface Knife stroke that revisits a face', () => {
+    const faces = [
+      { vertices: [0,1,3,2], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 0 },
+      { vertices: [1,4,5,3], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 0 },
+    ]
+    const source: MeshData = {
+      name: 'Folded revisit',
+      vertices: [[0,0,0],[1,0,0],[0,1,0],[1,1,0],[1,0,1],[1,1,1]],
+      faces,
+      edges: rebuildEdges(faces),
+    }
+    expect(() => traceKnifeSurfacePath(source, [
+      { point: [0.5,0.25,0], faceIndex: 0 },
+      { point: [1,0.25,0.5], faceIndex: 1 },
+      { point: [0.5,0.75,0], faceIndex: 0 },
+    ])).toThrow('cannot revisit a face')
+  })
+
 })
