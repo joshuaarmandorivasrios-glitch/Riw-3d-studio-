@@ -223,6 +223,7 @@ Other draft PRs #15 and #16 remain open/unmerged.
 `main` remains untouched.
 
 Latest CI evidence on current head:
+- Latest PR validation: GitHub Actions run #811 passed on commit `802a3fcfadb39aac38c5ed4886994ee26970a9b9`; TypeScript, geometry tests, production build and Android-sized browser smoke tests all succeeded.  
 - Push run #788: success on previous documentation head.
 - PR run #789: success on previous documentation head.
 - TypeScript validation, geometry tests, production build and Android-sized browser smoke tests all passed.
@@ -239,7 +240,7 @@ Key source areas:
 
 ## 9. Next priorities (recommended order)
 
-1. Finish core mesh-editing gaps: knife/bisect, delete vertices/edges modes, grid fill and robust topology cleanup; selected-face deletion is now implemented and awaits CI.
+1. Advance core mesh editing: Knife/Bisect, Grid Fill, loop-aware topology cleanup and modal preview; direct face, vertex and edge deletion modes are implemented, with edge/vertex deletion explicitly removing incident faces.
 2. Improve modeling interaction: live modal preview, numeric input, constraints, snapping and cancellation.
 3. Expand modifier coverage (Solidify, weighted normals, decimate/remesh) while preserving non-destructive evaluation.
 4. Advance sculpting with symmetry, masks and remesh strategy.
