@@ -994,3 +994,14 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Limits: this first version requires one rectangular-like loop, four detectable corners and matching opposite side segment counts; it does not claim Blender's full Grid Fill span/offset controls.
 - CI: pending on current PR head; no physical-device test claimed.
 - Next: Knife stroke workflow and modal preview/cancel.
+
+
+## 2026-12-21 — Grid Fill boundary-loop regression correction
+
+- GitHub Actions run #833 correctly exposed that the original 5×5 grid-hole test selected every open boundary edge in the fixture: both the intended inner hole and the outer perimeter. The kernel correctly rejected that disconnected multi-loop selection.
+- Corrected the success fixture to select only the eight edges on the inner rectangular hole and added an explicit regression proving that a selection containing multiple disconnected boundary loops is rejected.
+- This preserves the kernel's safety contract; it does not weaken validation or silently choose one of several loops.
+- TypeScript passed in the failed run; geometry tests stopped at this fixture before build/browser checks. Fresh full CI is required for commit `4afe8e847bd6d40d54809a66388911866f1c1c80` and the documentation follow-up.
+- Files: `src/geometry/mesh.test.ts`, `docs/MASTER_ROADMAP.md`, `PROJECT_LOG.md`.
+- No physical Android-device validation is claimed. PR #17 remains draft/unmerged and `main` remains untouched.
+- Next: verify the corrected Grid Fill phase, then begin the next substantial topology block (Knife geometry foundation, interaction preview/commit/cancel, and topology cleanup only where they can be implemented and tested safely).
