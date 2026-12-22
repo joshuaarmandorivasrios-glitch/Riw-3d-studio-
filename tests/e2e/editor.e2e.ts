@@ -157,6 +157,9 @@ test('3D cursor pivot rotates a selected object around the cursor and exposes cu
 
 test('3D cursor can be placed by tapping the viewport ground without changing object selection', async ({ page }) => {
   await page.goto('/')
+  await page.getByRole('button', { name: 'Scene' }).last().click()
+  const selectedBefore = page.locator('.scene-row.selected button').first()
+  await expect(selectedBefore).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: 'Tools' }).click()
   await page.getByRole('combobox', { name: 'Transform pivot' }).selectOption('cursor')
   await page.getByRole('button', { name: 'Place 3D cursor' }).click()
@@ -184,6 +187,8 @@ test('3D cursor can be placed by tapping the viewport ground without changing ob
   expect(cursorY).toBeLessThan(-0.04)
   expect(cursorY).toBeGreaterThan(-0.07)
   await expect(page.getByRole('button', { name: 'Place 3D cursor' })).toHaveAttribute('aria-pressed', 'false')
+  await page.getByRole('button', { name: 'Scene' }).last().click()
+  await expect(page.locator('.scene-row.selected button').first()).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('multi-object median pivot rotates the selected group around its center and undo restores it', async ({ page }) => {
