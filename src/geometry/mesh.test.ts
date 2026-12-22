@@ -4,7 +4,7 @@ import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyColli
 describe('RIW editable mesh kernel', () => {
   it('creates separate packed UV islands at marked seams and shares UVs across uncut edges', () => {
     const faces = [
-      { vertices: [0, 1, 4, 3], uvs: [[0, 0], [1, 0], [1, 1], [0, 1]] as [number, number][], materialIndex: 0 },
+      { vertices: [0, 1, 3, 2], uvs: [[0, 0], [1, 0], [1, 1], [0, 1]] as [number, number][], materialIndex: 0 },
       { vertices: [1, 2, 5, 4], uvs: [[0, 0], [1, 0], [1, 1], [0, 1]] as [number, number][], materialIndex: 0 },
     ]
     const source: MeshData = {
@@ -1303,7 +1303,7 @@ describe('delete selected faces', () => {
         { vertices: [1,4,5,2], uvs: [[0.1,0.2],[0.8,0.2],[0.8,0.9],[0.1,0.9]], materialIndex: 2 },
       ],
       edges: [],
-      seams: [[1,4]],
+      seams: [[1,3]],
     }
     source.edges = rebuildEdges(source.faces)
     const result = deleteSelectedFaces(source, [0])
@@ -1505,11 +1505,11 @@ describe('quad edge-loop slide', () => {
   it('traces a Knife stroke across a folded pair of adjacent faces by unfolding their shared edge', () => {
     const faces = [
       { vertices: [0, 1, 4, 3], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 2 },
-      { vertices: [1, 6, 7, 4], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 3 },
+      { vertices: [1, 4, 5, 3], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 3 },
     ]
     const source: MeshData = {
       name: 'Folded strip',
-      vertices: [[0,0,0],[1,0,0],[0,1,0],[0,0,0],[1,1,0],[0,0,0],[1,0,1],[1,1,1]],
+      vertices: [[0,0,0],[1,0,0],[0,1,0],[1,1,0],[1,0,1],[1,1,1]],
       faces,
       edges: rebuildEdges(faces),
       seams: [[1,4]],
@@ -1521,7 +1521,7 @@ describe('quad edge-loop slide', () => {
     ])
     expect(trace.facePaths.map(path => path.faceIndex)).toEqual([0,1])
     expect(trace.transitions).toHaveLength(1)
-    expect(trace.transitions[0].edge).toEqual([1,4])
+    expect(trace.transitions[0].edge).toEqual([1,3])
     expect(trace.transitions[0].point[0]).toBeCloseTo(1, 6)
     expect(trace.transitions[0].point[1]).toBeCloseTo(0.5, 6)
     expect(trace.transitions[0].point[2]).toBeCloseTo(0, 6)
@@ -1532,13 +1532,13 @@ describe('quad edge-loop slide', () => {
 
   it('rejects surface Knife samples on the wrong face and non-adjacent face jumps', () => {
     const faces = [
-      { vertices: [0,1,4,3], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 0 },
-      { vertices: [1,6,7,4], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 0 },
-      { vertices: [6,8,9,7], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 0 },
+      { vertices: [0,1,3,2], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 0 },
+      { vertices: [1,4,5,3], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 0 },
+      { vertices: [4,6,7,5], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 0 },
     ]
     const source: MeshData = {
       name: 'Folded chain',
-      vertices: [[0,0,0],[1,0,0],[0,1,0],[0,0,0],[1,1,0],[0,0,0],[1,0,1],[1,1,1],[2,0,1],[2,1,1]],
+      vertices: [[0,0,0],[1,0,0],[0,1,0],[1,1,0],[1,0,1],[1,1,1],[2,0,1],[2,1,1]],
       faces,
       edges: rebuildEdges(faces),
     }
