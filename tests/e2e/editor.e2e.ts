@@ -191,7 +191,7 @@ test('multi-object transform exposes median and individual pivots', async ({ pag
   await page.getByRole('button', { name: 'Create' }).click()
   await page.getByRole('button', { name: /Sphere/ }).click()
   await page.getByRole('button', { name: 'Scene' }).last().click()
-  await page.getByRole('button', { name: 'Sphere', exact: true }).click({ modifiers: ['Shift'] })
+  await page.getByRole('button', { name: 'Cube', exact: true }).click({ modifiers: ['Shift'] })
   await page.getByRole('button', { name: 'Tools' }).click()
   await expect(page.getByRole('region', { name: 'Multi-object transform' })).toBeVisible()
   await page.getByRole('combobox', { name: 'Multi-object pivot' }).selectOption('individual')
