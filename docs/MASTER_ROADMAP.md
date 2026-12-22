@@ -275,3 +275,10 @@ Key source areas:
 - Roadmap items updated:
 - Next:
 ```
+
+
+### Knife tool — interactive release
+- Added a validated geometry operation for cutting one convex planar face along a chord between two boundary edges. Intersection vertices are inserted; face-corner UVs are interpolated; material indices and surviving UV seams are retained; topology is rebuilt and validated.
+- Added pointer/touch drag capture in Face edit mode, a live dashed preview, a pending cut preview, and explicit confirm/cancel controls. Confirmation creates one undo-history entry; cancel and pointer-cancel leave geometry unchanged.
+- Camera orbit is suspended during the active Knife gesture. Shared-edge faces, concave faces, multi-face strokes and multi-cut networks remain unsupported and are rejected rather than leaving T-junctions.
+- Full GitHub Actions validation is required before marking the feature complete. Browser viewport checks are not physical Android-device validation.
