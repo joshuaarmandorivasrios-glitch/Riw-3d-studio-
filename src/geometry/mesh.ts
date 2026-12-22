@@ -3330,8 +3330,17 @@ export function traceKnifeSurfacePath(mesh: MeshData, samples: KnifeSurfaceSampl
       return mesh.faces[to].vertices.some((v,j)=>edgeKey(v,mesh.faces[to].vertices[(j+1)%mesh.faces[to].vertices.length])===edgeKey(a,b)) ? [{a,b,key:edgeKey(a,b)}] : []
     })
     if (shared.length!==1) throw new Error('Surface Knife transition must cross exactly one shared edge between adjacent faces')
-    const edge=shared[0],hit=closestSegmentIntersection(previous.point,current.point,mesh.vertices[edge.a],mesh.vertices[edge.b])
-    if (!hit) throw new Error('Surface Knife stroke does not cross the shared edge unambiguously; add samples near the face transition')
+    const edge=shared[0],edgeStart=mesh.vertices[edge.a],edgeEnd=mesh.vertices[edge.b]
+    const fromNormal=faceNormal(mesh,mesh.faces[from]),toNormal=faceNormal(mesh,mesh.faces[to])
+    const axisVector:Vec3=[edgeEnd[0]-edgeStart[0],edgeEnd[1]-edgeStart[1],edgeEnd[2]-edgeStart[2]]
+    const axisLength=Math.hypot(...axisVector)
+    const axis:Vec3=[axisVector[0]/axisLength,axisVector[1]/axisLength,axisVector[2]/axisLength]
+    const cross3=(a:Vec3,b:Vec3):Vec3=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
+    const dot3=(a:Vec3,b:Vec3)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
+    const angle=Math.atan2(dot3(axis,cross3(toNormal,fromNormal)),dot3(toNormal,fromNormal))
+    const unfoldedCurrent:Vec3=(()=>{const p:Vec3=[current.point[0]-edgeStart[0],current.point[1]-edgeStart[1],current.point[2]-edgeStart[2]],c=cross3(axis,p),d=dot3(axis,p),cos=Math.cos(angle),sin=Math.sin(angle);return [edgeStart[0]+p[0]*cos+c[0]*sin+axis[0]*d*(1-cos),edgeStart[1]+p[1]*cos+c[1]*sin+axis[1]*d*(1-cos),edgeStart[2]+p[2]*cos+c[2]*sin+axis[2]*d*(1-cos)]})()
+    const hit=closestSegmentIntersection(previous.point,unfoldedCurrent,edgeStart,edgeEnd)
+    if (!hit) throw new Error('Surface Knife stroke misses the shared edge after unfolding; add samples near the face transition')
     const fromPath=facePaths.get(from)
     if (!fromPath || fromPath.length<1) throw new Error('Surface Knife face traversal is discontinuous')
     fromPath.push([...hit.point])
