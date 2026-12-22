@@ -1596,6 +1596,7 @@ describe('quad edge-loop slide', () => {
       { point: [0,0.5,0], faceIndex: 0 },
       { point: [1,0.5,0.5], faceIndex: 1 },
       { point: [1.5,0.5,1], faceIndex: 2 },
+      { point: [2,0.5,1], faceIndex: 2 },
     ])
     expect(result.faces).toHaveLength(6)
     expect(result.vertices).toHaveLength(13)
