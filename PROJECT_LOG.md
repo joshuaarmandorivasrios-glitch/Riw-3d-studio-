@@ -1014,3 +1014,12 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Workflow: added Start Knife, Confirm cut and Cancel controls. Confirmation applies through the scene history pipeline as one undoable operation; cancellation leaves the mesh unchanged.
 - Limits: one convex planar face with open boundary edges only. Multi-face strokes, concave polygons and connected shared-edge propagation remain future extensions and are not claimed.
 - Full latest-head GitHub Actions validation is required. No PR merge, no main-branch changes and no physical Android-device test claimed.
+
+
+## 2026-12-22 — Knife interactive release: CI correction
+- Goal: complete and validate the first touch/mouse Knife workflow rather than leave an unverified UI integration.
+- Implementation: fixed nullable triangle-to-polygon face mapping before submitting a Knife preview; moved the confirm handler above the JSX toolbar that references it, avoiding temporal-dead-zone TypeScript errors.
+- Files: `src/App.tsx`.
+- Tests / CI evidence: the first validation attempt (#849) caught these two TypeScript integration issues; a fresh full Actions run is required after this correction.
+- Limitations: current geometry kernel remains a single-face chord cut on convex faces with open boundary edges. Continuous multi-face Knife paths, cutting across shared topology, and multi-cut networks are a separate substantial topology phase and are not claimed as complete.
+- Next: run typecheck, geometry tests, production build and browser smoke tests on the corrected head; then plan the multi-face Knife topology phase.
