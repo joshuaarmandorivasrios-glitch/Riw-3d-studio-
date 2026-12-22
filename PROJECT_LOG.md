@@ -1033,3 +1033,12 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Explicit limitations remain: connected multi-face strokes, shared-edge traversal and multi-cut networks are not yet implemented. CI viewport tests do not establish physical Android-device performance.
 - Branch: feat/uv-workflow-sculpt-batch; commit: 05884d7fd4c0d8667ca6872fbdf4e0d526039bb1. PR #17 remains open/draft/unmerged; main untouched.
 - Next: implement connected multi-face Knife traversal with safe edge splitting and UV/material/seam propagation, beginning with a well-defined supported surface class and regression tests.
+
+
+## 2026-12-22 — Knife multi-segment face stroke foundation
+
+- Added a sampled polyline Knife kernel for one strictly convex face. The stroke must begin and end on distinct open boundary edges; intermediate samples stay inside the face and on its plane.
+- The kernel inserts the sampled path as shared cut vertices, splits the face into two consistently wound polygons, interpolates face-corner UVs over the face triangulation, retains the source material assignment, and splits a marked UV seam when an endpoint subdivides its edge.
+- Added bounded stroke sampling in the viewport (maximum 128 points), a live yellow polyline preview, pending green preview, confirm/cancel flow, and one undoable geometry commit. Straight strokes continue to use the connected coplanar multi-face kernel; non-straight strokes currently route to the single-face polyline kernel.
+- Added tests for a multi-segment cut, UV/material/seam retention, source immutability, and rejection of off-plane, outside-face, duplicate-sample, undersampled, and self-intersecting paths.
+- **Still not complete:** curved strokes traversing multiple faces, surface-following across non-coplanar faces, and a robust multi-face path graph remain unsupported. Such paths are rejected by the face kernel rather than approximated across folds. Full GitHub Actions validation is required before this batch is accepted; Android-sized browser tests are not physical-device validation.
