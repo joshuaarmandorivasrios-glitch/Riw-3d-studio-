@@ -3259,3 +3259,87 @@ export function mergeVerticesByDistance(mesh: MeshData, distance = 1e-4): { mesh
   if (!resultValidation.valid) throw new Error(`Merge by distance produced invalid topology: ${resultValidation.errors.join('; ')}`)
   return { mesh: result, mergedVertices }
 }
+
+export type KnifeSurfaceSample = { point: Vec3; faceIndex: number }
+export type KnifeSurfaceTrace = {
+  facePaths: Array<{ faceIndex: number; points: Vec3[] }>
+  transitions: Array<{ fromFace: number; toFace: number; edge: Edge; point: Vec3 }>
+}
+
+/**
+ * Resolve a sampled Knife stroke onto a sequence of adjacent mesh faces.
+ * This is the validated surface-tracing stage; it deliberately does not
+ * mutate or split topology. Every face transition must cross one shared edge
+ * unambiguously, and every sample must lie on its declared face.
+ */
+export function traceKnifeSurfacePath(mesh: MeshData, samples: KnifeSurfaceSample[]): KnifeSurfaceTrace {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot trace Knife on invalid mesh: ${validation.errors.join('; ')}`)
+  if (!Array.isArray(samples) || samples.length < 2 || samples.length > 128) throw new Error('Surface Knife requires 2 to 128 samples')
+  if (samples.some(sample => !sample || !Number.isInteger(sample.faceIndex) || sample.faceIndex < 0 || sample.faceIndex >= mesh.faces.length || !Array.isArray(sample.point) || sample.point.length !== 3 || !sample.point.every(Number.isFinite))) throw new Error('Surface Knife contains an invalid face index or point')
+  const scale = Math.max(1, ...mesh.vertices.map(point => Math.hypot(...point)))
+  const eps = scale * 1e-6
+  const edgeFaces = new Map<string, number[]>()
+  mesh.faces.forEach((face, faceIndex) => face.vertices.forEach((a, corner) => {
+    const key = edgeKey(a, face.vertices[(corner + 1) % face.vertices.length])
+    edgeFaces.set(key, [...(edgeFaces.get(key) ?? []), faceIndex])
+  }))
+  if ([...edgeFaces.values()].some(owners => owners.length > 2)) throw new Error('Surface Knife cannot traverse non-manifold edges')
+  const pointOnFace = (point: Vec3, faceIndex: number) => {
+    const face = mesh.faces[faceIndex], normal = faceNormal(mesh, face), origin = mesh.vertices[face.vertices[0]]
+    const distance = Math.abs((point[0]-origin[0])*normal[0] + (point[1]-origin[1])*normal[1] + (point[2]-origin[2])*normal[2])
+    if (distance > eps) return false
+    const drop = Math.abs(normal[0]) > Math.abs(normal[1]) && Math.abs(normal[0]) > Math.abs(normal[2]) ? 0 : Math.abs(normal[1]) > Math.abs(normal[2]) ? 1 : 2
+    const project = (p: Vec3): [number, number] => drop === 0 ? [p[1],p[2]] : drop === 1 ? [p[0],p[2]] : [p[0],p[1]]
+    const p = project(point), polygon = face.vertices.map(index => project(mesh.vertices[index]))
+    let inside = false
+    for (let i=0,j=polygon.length-1;i<polygon.length;j=i++) {
+      const a=polygon[i],b=polygon[j],dx=b[0]-a[0],dy=b[1]-a[1]
+      const cross=(p[0]-a[0])*dy-(p[1]-a[1])*dx
+      const dot=(p[0]-a[0])*dx+(p[1]-a[1])*dy
+      if (Math.abs(cross)<=eps*Math.hypot(dx,dy) && dot>=-eps && dot<=dx*dx+dy*dy+eps) return true
+      if ((a[1]>p[1]) !== (b[1]>p[1]) && p[0] < (b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0]) inside=!inside
+    }
+    return inside
+  }
+  for (let i=0;i<samples.length;i++) {
+    if (!pointOnFace(samples[i].point,samples[i].faceIndex)) throw new Error('Surface Knife sample does not lie on its declared face')
+    if (i && Math.hypot(samples[i].point[0]-samples[i-1].point[0],samples[i].point[1]-samples[i-1].point[1],samples[i].point[2]-samples[i-1].point[2])<=eps) throw new Error('Surface Knife contains duplicate consecutive samples')
+  }
+  const facePaths = new Map<number, Vec3[]>()
+  const transitions: KnifeSurfaceTrace['transitions'] = []
+  const firstFace = samples[0].faceIndex
+  facePaths.set(firstFace, [[...samples[0].point]])
+  const closestSegmentIntersection = (p0:Vec3,p1:Vec3,q0:Vec3,q1:Vec3) => {
+    const u:Vec3=[p1[0]-p0[0],p1[1]-p0[1],p1[2]-p0[2]],v:Vec3=[q1[0]-q0[0],q1[1]-q0[1],q1[2]-q0[2]],w:Vec3=[p0[0]-q0[0],p0[1]-q0[1],p0[2]-q0[2]]
+    const dot=(a:Vec3,b:Vec3)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
+    const a=dot(u,u),b=dot(u,v),c=dot(v,v),d=dot(u,w),e=dot(v,w),den=a*c-b*b
+    if (a<=eps*eps||c<=eps*eps||Math.abs(den)<=eps*eps) return null
+    const t=(b*e-c*d)/den,s=(a*e-b*d)/den
+    if (t<=1e-5||t>=1-1e-5||s<=1e-5||s>=1-1e-5) return null
+    const onStroke:Vec3=[p0[0]+u[0]*t,p0[1]+u[1]*t,p0[2]+u[2]*t]
+    const onEdge:Vec3=[q0[0]+v[0]*s,q0[1]+v[1]*s,q0[2]+v[2]*s]
+    if (Math.hypot(onStroke[0]-onEdge[0],onStroke[1]-onEdge[1],onStroke[2]-onEdge[2])>eps*4) return null
+    return {point:onStroke,t,s}
+  }
+  for (let i=1;i<samples.length;i++) {
+    const previous=samples[i-1],current=samples[i],from=previous.faceIndex,to=current.faceIndex
+    if (from===to) { facePaths.get(from)!.push([...current.point]); continue }
+    const shared=mesh.faces[from].vertices.flatMap((a,corner) => {
+      const b=mesh.faces[from].vertices[(corner+1)%mesh.faces[from].vertices.length]
+      return mesh.faces[to].vertices.some((v,j)=>edgeKey(v,mesh.faces[to].vertices[(j+1)%mesh.faces[to].vertices.length])===edgeKey(a,b)) ? [{a,b,key:edgeKey(a,b)}] : []
+    })
+    if (shared.length!==1) throw new Error('Surface Knife transition must cross exactly one shared edge between adjacent faces')
+    const edge=shared[0],hit=closestSegmentIntersection(previous.point,current.point,mesh.vertices[edge.a],mesh.vertices[edge.b])
+    if (!hit) throw new Error('Surface Knife stroke does not cross the shared edge unambiguously; add samples near the face transition')
+    const fromPath=facePaths.get(from)
+    if (!fromPath || fromPath.length<1) throw new Error('Surface Knife face traversal is discontinuous')
+    fromPath.push([...hit.point])
+    if (facePaths.has(to)) throw new Error('Surface Knife cannot revisit a face in one stroke yet')
+    facePaths.set(to,[[...hit.point],[...current.point]])
+    transitions.push({fromFace:from,toFace:to,edge:[Math.min(edge.a,edge.b),Math.max(edge.a,edge.b)],point:[...hit.point]})
+  }
+  if (transitions.length===0) throw new Error('Surface Knife trace must cross at least one non-coplanar or adjacent face boundary')
+  return { facePaths:[...facePaths.entries()].map(([faceIndex,points])=>({faceIndex,points})), transitions }
+}
+
