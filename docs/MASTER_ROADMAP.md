@@ -352,3 +352,6 @@ This is the fixed count of **13 major workstreams** still to complete or mature 
 - Added an Android-sized Playwright regression test for ground-plane placement and the mode's automatic exit.
 - The two source/test commits are newer than the last validated head; await a complete latest-head Actions run before calling this milestone verified. No physical Android device test is claimed.
 - Next: attach the Transform gizmo to the cursor pivot without corrupting the object's world transform, then add snapping targets and modal preview/cancel.
+
+
+- Cursor placement E2E follow-up: the first run showed the mobile transform panel overlays the center of the canvas, so Playwright's physical hit-tested `canvas.click()` could not reach it. The regression now dispatches a touch PointerEvent directly to the canvas at the same viewport coordinate, exercising React Three Fiber's raycast path without confusing panel hit-testing with the 3D placement behavior. The app still needs the full latest-head CI run.
