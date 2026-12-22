@@ -1055,3 +1055,11 @@ A roadmap item is complete only when its implementation exists, automated checks
 - GitHub Actions run #939 (run ID 51105634479) passed: TypeScript validation, geometry tests, production build and Android-sized browser smoke tests.
 - Scope limits remain intentional: only connected planar convex faces are supported for folded traversal; non-planar/warped faces, concave faces, face revisits, corner/ambiguous transitions, unsupported branching and arbitrary multi-cut networks are rejected or remain unsupported. This is not full Blender Knife parity.
 - PR #17 remains draft/open/unmerged; main remains untouched.
+
+## 2026-12-22 — Solidify modifier foundation
+- Added a non-destructive Solidify modifier with bounded thickness (0.001–100), offset (-1..1), and optional boundary rim generation.
+- Generates inner and outer shells from vertex normals, closes open boundaries when rim is enabled, and retains face-corner UVs, material indices, and duplicated seam metadata.
+- Integrated with ordered modifier evaluation, editor controls, undo/redo scene updates, project persistence, and GLB export through the existing evaluation pipeline.
+- Safety checks reject invalid meshes, degenerate normals/edges, non-manifold edges, and topology above bounded limits.
+- Tests cover open planes, closed cubes, centered/one-sided offsets, rim control, seams, metadata, disabled modifiers, and invalid settings.
+- Known limits: no self-intersection resolution, variable thickness weights, even-thickness correction, or custom rim material.
