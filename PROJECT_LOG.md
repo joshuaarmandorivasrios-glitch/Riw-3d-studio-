@@ -1072,3 +1072,12 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Kept overall Blender-like scope at the conservative 19% estimate; the count is a workstream plan, not a count of individual tools or a claim of parity.
 - PR #17 remains open/draft/unmerged; main remains untouched.
 - Next: finish Solidify hardening, then execute a cohesive transform/interaction phase before moving to advanced mesh selection and repair.
+
+
+## 2026-12-22 — Professional transform foundations
+- Added Global/Local orientation selection to the object transform gizmo.
+- Added X/Y/Z gizmo-handle filtering with a guard that keeps at least one axis available.
+- Rotation values in the object properties panel are now displayed and entered in degrees while the scene continues storing radians.
+- Batch duplication now supports 1–10 copies and a configurable world-X spacing offset; generated copies preserve object data and transform orientation/scale while receiving distinct IDs and names.
+- Added Android-sized browser assertions for orientation, axis constraints, degree entry and batch duplication. These are automated browser checks, not a physical Android-device test.
+- Still pending in this workstream: true pivot modes (including 3D cursor), numeric transform draft/apply/cancel workflow, transform snapping targets and deeper modal interaction parity.
