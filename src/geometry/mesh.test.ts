@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, mergeVerticesByDistance, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, setEdgeSeams, preserveEdgeSeams, unwrapSeamIslands, getUvIslandFaceGroups, inspectUvOverlaps, packUvIslands, projectCurvedUVs, sculptMesh, sculptMeshStroke, slideVertices, slideEdgeLoop, separateSelectedFaces, deleteSelectedFaces, deleteSelectedVertices, deleteSelectedEdges, validateMeshData, type MeshData } from './mesh'
+import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, mergeVerticesByDistance, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, setEdgeSeams, preserveEdgeSeams, unwrapSeamIslands, getUvIslandFaceGroups, inspectUvOverlaps, packUvIslands, projectCurvedUVs, sculptMesh, sculptMeshStroke, slideVertices, slideEdgeLoop, separateSelectedFaces, deleteSelectedFaces, deleteSelectedVertices, deleteSelectedEdges, bisectMesh, validateMeshData, type MeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
   it('creates separate packed UV islands at marked seams and shares UVs across uncut edges', () => {
@@ -400,6 +400,28 @@ describe('RIW editable mesh kernel', () => {
   it('rejects invalid simplification tolerances', () => {
     expect(() => simplifyCollinearVertices(createBoxMesh(), 0)).toThrow('tolerance')
     expect(() => simplifyCollinearVertices(createBoxMesh(), 1)).toThrow('tolerance')
+  })
+
+  it('bisects a box with a capped planar cut while preserving source and face-corner attributes', () => {
+    const source = createBoxMesh()
+    const original = structuredClone(source)
+    const result = bisectMesh(source, 0, 0)
+    expect(result.faces).toHaveLength(11)
+    expect(result.vertices.length).toBe(12)
+    expect(result.faces.at(-1)?.vertices).toHaveLength(4)
+    expect(result.faces.every(face => face.uvs.length === face.vertices.length)).toBe(true)
+    expect(result.faces.every(face => face.uvs.every(uv => uv.every(Number.isFinite)))).toBe(true)
+    expect(result.vertices.slice(8).every(vertex => Math.abs(vertex[0]) < 1e-8)).toBe(true)
+    expect(validateMeshData(result).valid).toBe(true)
+    expect(source).toEqual(original)
+  })
+
+  it('rejects bisect planes that miss the mesh, cross existing vertices or create unsupported cuts', () => {
+    const source = createBoxMesh()
+    expect(() => bisectMesh(source, 0, 2)).toThrow('pass through the mesh')
+    expect(() => bisectMesh(source, 0, 0.5)).toThrow('existing vertices')
+    expect(() => bisectMesh(source, 1, Number.NaN)).toThrow('invalid')
+    expect(() => bisectMesh(source, 0, 0.5)).toThrow()
   })
 
 })
