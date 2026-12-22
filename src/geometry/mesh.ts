@@ -3279,6 +3279,19 @@ export function traceKnifeSurfacePath(mesh: MeshData, samples: KnifeSurfaceSampl
   if (samples.some(sample => !sample || !Number.isInteger(sample.faceIndex) || sample.faceIndex < 0 || sample.faceIndex >= mesh.faces.length || !Array.isArray(sample.point) || sample.point.length !== 3 || !sample.point.every(Number.isFinite))) throw new Error('Surface Knife contains an invalid face index or point')
   const scale = Math.max(1, ...mesh.vertices.map(point => Math.hypot(...point)))
   const eps = scale * 1e-6
+  const isPlanarFace = (faceIndex: number) => {
+    const face = mesh.faces[faceIndex]
+    const normal = faceNormal(mesh, face)
+    const origin = mesh.vertices[face.vertices[0]]
+    return face.vertices.every(vertexIndex => {
+      const point = mesh.vertices[vertexIndex]
+      const distance = Math.abs((point[0]-origin[0])*normal[0] + (point[1]-origin[1])*normal[1] + (point[2]-origin[2])*normal[2])
+      return distance <= eps
+    })
+  }
+  for (const faceIndex of new Set(samples.map(sample => sample.faceIndex))) {
+    if (!isPlanarFace(faceIndex)) throw new Error('Surface Knife requires planar faces')
+  }
   const edgeFaces = new Map<string, number[]>()
   mesh.faces.forEach((face, faceIndex) => face.vertices.forEach((a, corner) => {
     const key = edgeKey(a, face.vertices[(corner + 1) % face.vertices.length])
