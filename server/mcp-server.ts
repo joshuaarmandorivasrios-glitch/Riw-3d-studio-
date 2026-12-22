@@ -222,7 +222,10 @@ wsServer.on('connection', socket => {
     } catch { /* Ignore malformed messages. */ }
   })
   socket.on('close', () => {
-    if (editor === socket) editor = null
+    // A replaced editor socket may close after its successor is already active.
+    // Only the currently registered socket may clear the bridge or reject its requests.
+    if (editor !== socket) return
+    editor = null
     for (const [id, request] of pending) {
       clearTimeout(request.timer)
       request.reject(new Error('Editor disconnected'))
