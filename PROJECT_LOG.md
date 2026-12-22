@@ -941,3 +941,10 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Added all three tools to MCP tool-discovery regression coverage. Existing geometry tests already cover the underlying topology kernels; latest-head GitHub Actions must validate the bridge wiring.
 - Updated `docs/MASTER_ROADMAP.md`: these geometry kernels are now marked partial because their authenticated agent interface exists, while direct UI workflows, grid fill and broader delete modes remain outstanding.
 - No PR merge and no changes to `main`.
+
+## 2026-12-21 — Boundary topology MCP forwarding validation
+
+- Confirmed the geometry kernel already has focused regression coverage for coplanar-edge dissolve, boundary-loop fill and bridging two boundary loops; no duplicate geometry tests were added.
+- Added an end-to-end MCP HTTP/WebSocket test that invokes all three registered tools, verifies their exact editor bridge methods and confirms their edge-index parameters are forwarded.
+- Added a schema rejection check for a boundary fill request with fewer than three edges.
+- The two CI runs for the preceding implementation commit both passed TypeScript validation, geometry tests, production build and Android-sized browser smoke tests. This new forwarding test requires a fresh CI run before it is considered validated.
