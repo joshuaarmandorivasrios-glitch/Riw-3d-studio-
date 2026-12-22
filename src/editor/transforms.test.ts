@@ -55,6 +55,7 @@ describe('gizmo drag transaction', () => {
 describe('world-space geometry snapping', () => {
   it('projects onto the closest point of a non-uniformly scaled edge in world space', () => {
     const mesh = {
+      name: 'edge',
       vertices: [[0, 0, 0], [1, 1, 0]] as [number, number, number][],
       edges: [[0, 1]] as [number, number][],
       faces: [],
@@ -72,9 +73,10 @@ describe('world-space geometry snapping', () => {
 
   it('projects onto the closest point of a non-uniformly scaled face in world space', () => {
     const mesh = {
+      name: 'triangle',
       vertices: [[0, 0, 0], [1, 0, 0], [0, 1, 0]] as [number, number, number][],
       edges: [[0, 1], [1, 2], [2, 0]] as [number, number][],
-      faces: [{ vertices: [0, 1, 2] }],
+      faces: [{ vertices: [0, 1, 2], uvs: [[0, 0], [1, 0], [0, 1]], materialIndex: 0 }],
     }
     const point = findNearestGeometryPoint(
       [8, 2, 1],
@@ -89,6 +91,7 @@ describe('world-space geometry snapping', () => {
 
   it('honors target rotation and translation and returns null for an empty target', () => {
     const mesh = {
+      name: 'single vertex',
       vertices: [[1, 0, 0]] as [number, number, number][],
       edges: [],
       faces: [],
@@ -103,14 +106,41 @@ describe('world-space geometry snapping', () => {
     expect(point?.[1]).toBeCloseTo(4, 8)
     expect(findNearestGeometryPoint(
       [0, 0, 0],
-      { vertices: [], edges: [], faces: [] },
+      { name: 'empty', vertices: [], edges: [], faces: [] },
       { id: 'empty', position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
       'vertex',
     )).toBeNull()
   })
 
+  it('does not snap into the empty notch of a concave polygon', () => {
+    const vertices: [number, number, number][] = [
+      [0, 0, 0], [3, 0, 0], [3, 3, 0], [2, 3, 0],
+      [2, 1, 0], [1, 1, 0], [1, 3, 0], [0, 3, 0],
+    ]
+    const mesh = {
+      name: 'concave U',
+      vertices,
+      edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 0]] as [number, number][],
+      faces: [{
+        vertices: [0, 1, 2, 3, 4, 5, 6, 7],
+        uvs: vertices.map(([x, y]) => [x / 3, y / 3] as [number, number]),
+        materialIndex: 0,
+      }],
+    }
+    const point = findNearestGeometryPoint(
+      [1.5, 2, 0.1],
+      mesh,
+      { id: 'target', position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+      'face',
+    )
+    expect(point).not.toBeNull()
+    expect([1, 2].some(x => Math.abs(point![0] - x) < 1e-6)).toBe(true)
+    expect(point?.[1]).toBeCloseTo(2, 8)
+    expect(point?.[2]).toBeCloseTo(0, 8)
+  })
+
   it('rejects singular or non-finite target transforms', () => {
-    const mesh = { vertices: [[0, 0, 0]] as [number, number, number][], edges: [], faces: [] }
+    const mesh = { name: 'single vertex', vertices: [[0, 0, 0]] as [number, number, number][], edges: [], faces: [] }
     expect(() => findNearestGeometryPoint(
       [0, 0, 0], mesh,
       { id: 'target', position: [0, 0, 0], rotation: [0, 0, 0], scale: [0, 1, 1] },
