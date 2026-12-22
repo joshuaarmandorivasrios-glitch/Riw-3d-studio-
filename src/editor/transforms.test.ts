@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyMultiObjectTransform, shouldCommitTransformDrag, type TransformableObject } from './transforms'
+import { applyMultiObjectTransform, findNearestGeometryPoint, shouldCommitTransformDrag, type TransformableObject } from './transforms'
 
 const scene: TransformableObject[] = [
   { id: 'left', position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
@@ -48,5 +48,78 @@ describe('gizmo drag transaction', () => {
 
   it('commits a drag when it ends normally', () => {
     expect(shouldCommitTransformDrag(false)).toBe(true)
+  })
+})
+
+
+describe('world-space geometry snapping', () => {
+  it('projects onto the closest point of a non-uniformly scaled edge in world space', () => {
+    const mesh = {
+      vertices: [[0, 0, 0], [1, 1, 0]] as [number, number, number][],
+      edges: [[0, 1]] as [number, number][],
+      faces: [],
+    }
+    const point = findNearestGeometryPoint(
+      [5, 0, 0],
+      mesh,
+      { id: 'target', position: [0, 0, 0], rotation: [0, 0, 0], scale: [10, 1, 1] },
+      'edge',
+    )
+    expect(point?.[0]).toBeCloseTo(500 / 101, 8)
+    expect(point?.[1]).toBeCloseTo(50 / 101, 8)
+    expect(point?.[2]).toBeCloseTo(0, 8)
+  })
+
+  it('projects onto the closest point of a non-uniformly scaled face in world space', () => {
+    const mesh = {
+      vertices: [[0, 0, 0], [1, 0, 0], [0, 1, 0]] as [number, number, number][],
+      edges: [[0, 1], [1, 2], [2, 0]] as [number, number][],
+      faces: [{ vertices: [0, 1, 2] }],
+    }
+    const point = findNearestGeometryPoint(
+      [8, 2, 1],
+      mesh,
+      { id: 'target', position: [0, 0, 0], rotation: [0, 0, 0], scale: [10, 1, 1] },
+      'face',
+    )
+    expect(point?.[0]).toBeCloseTo(790 / 101, 8)
+    expect(point?.[1]).toBeCloseTo(22 / 101, 8)
+    expect(point?.[2]).toBeCloseTo(0, 8)
+  })
+
+  it('honors target rotation and translation and returns null for an empty target', () => {
+    const mesh = {
+      vertices: [[1, 0, 0]] as [number, number, number][],
+      edges: [],
+      faces: [],
+    }
+    const point = findNearestGeometryPoint(
+      [2, 4, 0],
+      mesh,
+      { id: 'target', position: [2, 3, 0], rotation: [0, 0, Math.PI / 2], scale: [1, 1, 1] },
+      'vertex',
+    )
+    expect(point?.[0]).toBeCloseTo(2, 8)
+    expect(point?.[1]).toBeCloseTo(4, 8)
+    expect(findNearestGeometryPoint(
+      [0, 0, 0],
+      { vertices: [], edges: [], faces: [] },
+      { id: 'empty', position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+      'vertex',
+    )).toBeNull()
+  })
+
+  it('rejects singular or non-finite target transforms', () => {
+    const mesh = { vertices: [[0, 0, 0]] as [number, number, number][], edges: [], faces: [] }
+    expect(() => findNearestGeometryPoint(
+      [0, 0, 0], mesh,
+      { id: 'target', position: [0, 0, 0], rotation: [0, 0, 0], scale: [0, 1, 1] },
+      'vertex',
+    )).toThrow(/scale/)
+    expect(() => findNearestGeometryPoint(
+      [0, 0, 0], mesh,
+      { id: 'target', position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, Infinity, 1] },
+      'vertex',
+    )).toThrow(/finite/)
   })
 })
