@@ -227,6 +227,19 @@ test('mesh editing controls remain reachable in the Android-sized layout', async
   await page.getByRole('slider', { name: 'UV island margin' }).press('ArrowRight')
   await expect(page.getByRole('slider', { name: 'UV island margin' })).toHaveValue('0.03')
   await expect(page.getByText('Select one or more faces to edit their UV islands').last()).toBeVisible()
+
+  const knife = page.getByRole('region', { name: 'Knife tool' })
+  await expect(knife).toBeVisible()
+  await expect(knife.getByRole('button', { name: 'Start Knife stroke' })).toBeVisible()
+  await expect(knife.getByRole('button', { name: 'Confirm cut' })).toBeDisabled()
+  await expect(knife.getByText(/including folded surfaces/)).toBeVisible()
+  await knife.getByRole('button', { name: 'Start Knife stroke' }).tap()
+  await expect(knife.getByRole('button', { name: 'Exit Knife mode' })).toBeVisible()
+  await expect(knife.getByRole('button', { name: 'Cancel' })).toBeEnabled()
+  await expect(knife.getByRole('button', { name: 'Confirm cut' })).toBeDisabled()
+  await knife.getByRole('button', { name: 'Cancel' }).tap()
+  await expect(knife.getByRole('button', { name: 'Start Knife stroke' })).toBeVisible()
+  await expect(knife.getByRole('button', { name: 'Confirm cut' })).toBeDisabled()
 })
 
 test('exports a binary GLB model from the Android-sized editor', async ({ page }) => {
