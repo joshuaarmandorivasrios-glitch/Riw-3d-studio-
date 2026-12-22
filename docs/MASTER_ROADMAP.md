@@ -89,7 +89,7 @@ A feature is not [x] merely because a button exists. It must perform real work, 
 - [x] Mesh diagnostics for boundary/non-manifold edges, loose vertices and degenerate faces.
 - [x] Remove loose vertices, proportional editing and touch transform snapping.
 - [x] Coplanar edge dissolve, boundary-loop fill, bridge-loop, rectangular Grid Fill, Bisect, and face/vertex/edge deletion workflows are implemented with geometry validation and regression coverage.
-- [x] Knife first interactive single-face release: touch/mouse stroke, live and pending previews, confirm/cancel, one undo step, UV interpolation, material/seam preservation and topology validation; full CI passed in push run #861. Scope is one strictly convex planar face with open boundary edges. Connected multi-face strokes and multi-cut networks remain pending. Axis-aligned Bisect and capped simple-loop cuts are implemented.
+- [x] Knife interactive workflow across a single convex planar face, connected coplanar convex patches, sampled curved polylines across coplanar faces, and connected folded planar convex faces. Includes touch/mouse sample tracking, live/pending previews, confirm/cancel, one undo step, UV interpolation, material/seam preservation, welded shared-edge transitions and topology validation. Full CI passed in run #939 (run ID 51105634479). Non-planar/warped and concave faces, ambiguous/corner transitions, face revisits, branching paths and arbitrary multi-cut networks remain unsupported. Axis-aligned Bisect and capped simple-loop cuts are implemented.
 - [ ] Full transform workflows: pivot modes, orientations, numeric entry, constraints, snapping targets and duplication arrays.
 - [ ] Advanced selection: shortest path, checker deselect, select similar, linked islands, sharp/material/normal criteria.
 - [ ] Retopology tools, shrinkwrap workflows and surface snapping.
@@ -294,3 +294,13 @@ Key source areas:
 - Added a sampled polyline cut for one strictly convex face, with boundary-to-boundary endpoints, interior samples, UV interpolation, material retention, seam subdivision, immutable source data, topology validation, and bounded self-intersection/invalid-input rejection.
 - The viewport captures up to 128 stroke samples and displays a live path preview with confirm/cancel and one undo-history commit. Straight strokes continue to use the connected coplanar convex-patch operation.
 - Remaining Knife parity work: curved paths across multiple faces, surface-following across non-coplanar faces, robust path-graph reconstruction and broader topology stress tests. Do not mark Knife complete until those capabilities and full CI pass.
+
+
+## 2026-12-22 — Knife surface-following milestone
+
+- Validated in GitHub Actions run #939 (run ID 51105634479): TypeScript, geometry tests, production build and Android-sized browser smoke tests all passed.
+- Supported paths: one-face straight/curved strokes; straight cuts through connected coplanar convex patches; sampled curved paths across coplanar convex faces; sampled surface-following paths across connected folded planar convex faces.
+- Geometry safety: planar-face guard, adjacency and transition validation, bounded samples, source immutability, topology validation, one shared welded vertex per crossed shared edge, UV corner interpolation, material retention and seam subdivision.
+- UI coverage: face-index tracking, live/pending stroke state, explicit confirm/cancel, undo integration and Android-sized E2E checks for Knife controls and safe cancellation.
+- Not supported: warped/non-planar or concave faces, ambiguous/corner transitions, revisiting a face within one stroke, branching/non-manifold path networks and arbitrary multi-cut arrangements. Do not describe this as full Blender Knife parity.
+- No physical Android device test is claimed. PR #17 remains open/draft/unmerged and main remains untouched.
