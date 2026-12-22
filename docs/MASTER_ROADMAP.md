@@ -54,7 +54,7 @@ Indicative track estimates (qualitative planning estimates; not additive):
 - Physics/simulation: 0%
 - Advanced rendering/compositing/nodes: 0%
 
-Recent milestones: three boundary/topology operations are available both in the mesh-edit UI and through MCP: dissolve coplanar edges, fill one boundary loop, and bridge two boundary loops. Knife has a validated first interactive single-face workflow: the boundary-endpoint containment correction passed full GitHub Actions push run #861 (run ID `50961929346`), including TypeScript, geometry tests, production build and Android-sized browser smoke tests. Connected multi-face traversal and multi-cut networks remain pending. Their dedicated MCP-to-editor forwarding tests passed in Actions push run `50934605925` and PR run `50934616000`. A new direct **Delete selected faces** operation has now been implemented with topology compaction and preservation of surviving face UVs, materials and seams; its new geometry tests and UI integration await the next CI run. Android-sized browser tests are automated viewport tests, **not** physical Android-device evidence.
+Recent milestones: boundary/topology operations include dissolve coplanar edges, fill one boundary loop, bridge two boundary loops, Grid Fill, Bisect and direct face/vertex/edge deletion. Knife now supports interactive single-face cuts, connected coplanar convex patches, sampled curved coplanar paths and surface-following traversal across connected folded planar convex faces. The latest source and safety guard passed full GitHub Actions run #939 (run ID `51105634479`), including TypeScript, geometry tests, production build and Android-sized browser smoke tests. The UI E2E test covers mobile Knife controls and safe cancellation; it does not simulate a full pointer-drawn surface cut on physical Android hardware. Non-planar/concave faces, ambiguous transitions, face revisits, branching paths and arbitrary multi-cut networks remain outside the supported scope. Android-sized browser tests are automated viewport tests, not physical Android-device evidence.
 
 ## 4. Status legend
 
@@ -293,7 +293,7 @@ Key source areas:
 ### Knife tool — sampled multi-segment face strokes (in progress)
 - Added a sampled polyline cut for one strictly convex face, with boundary-to-boundary endpoints, interior samples, UV interpolation, material retention, seam subdivision, immutable source data, topology validation, and bounded self-intersection/invalid-input rejection.
 - The viewport captures up to 128 stroke samples and displays a live path preview with confirm/cancel and one undo-history commit. Straight strokes continue to use the connected coplanar convex-patch operation.
-- Remaining Knife parity work: curved paths across multiple faces, surface-following across non-coplanar faces, robust path-graph reconstruction and broader topology stress tests. Do not mark Knife complete until those capabilities and full CI pass.
+- Knife current scope: sampled curved paths across connected coplanar convex faces and surface-following paths across connected folded planar convex faces are implemented and passed full CI run #939. Remaining parity work includes non-planar/concave face support, robust branching/path-graph reconstruction, complex multi-cut networks and broader stress coverage. Do not describe this bounded implementation as full Blender Knife parity.
 
 
 ## 2026-12-22 — Knife surface-following milestone
