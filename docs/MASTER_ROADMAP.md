@@ -54,7 +54,7 @@ Indicative track estimates (qualitative planning estimates; not additive):
 - Physics/simulation: 0%
 - Advanced rendering/compositing/nodes: 0%
 
-Recent verified milestones: merge-by-distance MCP tool and master roadmap were added. The latest verified Actions push run #788 and PR run #789 passed on commit `a985ccfd05159c2a2dae7cee2bce28f806ce8b57`. Three additional boundary/topology operations are now being exposed through MCP; await CI for the new head before treating them as validated. Android-sized browser tests are automated viewport tests, **not** physical Android-device evidence.
+Recent verified milestones: merge-by-distance MCP tool and master roadmap were added. The latest verified Actions push run #788 and PR run #789 passed on commit `a985ccfd05159c2a2dae7cee2bce28f806ce8b57`. Three boundary/topology operations are exposed through MCP: dissolve coplanar edges, fill one boundary loop, and bridge two boundary loops. Their geometry-kernel tests already pass; dedicated MCP-to-editor forwarding coverage has now been added and awaits CI on the latest head. Android-sized browser tests are automated viewport tests, **not** physical Android-device evidence.
 
 ## 4. Status legend
 
