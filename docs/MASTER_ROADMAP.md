@@ -54,7 +54,7 @@ Indicative track estimates (qualitative planning estimates; not additive):
 - Physics/simulation: 0%
 - Advanced rendering/compositing/nodes: 0%
 
-Recent verified milestones: three boundary/topology operations are available both in the mesh-edit UI and through MCP: dissolve coplanar edges, fill one boundary loop, and bridge two boundary loops. Their dedicated MCP-to-editor forwarding tests passed in Actions push run `50934605925` and PR run `50934616000`. A new direct **Delete selected faces** operation has now been implemented with topology compaction and preservation of surviving face UVs, materials and seams; its new geometry tests and UI integration await the next CI run. Android-sized browser tests are automated viewport tests, **not** physical Android-device evidence.
+Recent milestones: three boundary/topology operations are available both in the mesh-edit UI and through MCP: dissolve coplanar edges, fill one boundary loop, and bridge two boundary loops. Knife now has a first interactive single-face workflow; its initial CI run exposed two TypeScript integration errors, corrected in the latest source update and awaiting a fresh full validation. Their dedicated MCP-to-editor forwarding tests passed in Actions push run `50934605925` and PR run `50934616000`. A new direct **Delete selected faces** operation has now been implemented with topology compaction and preservation of surviving face UVs, materials and seams; its new geometry tests and UI integration await the next CI run. Android-sized browser tests are automated viewport tests, **not** physical Android-device evidence.
 
 ## 4. Status legend
 
@@ -89,7 +89,7 @@ A feature is not [x] merely because a button exists. It must perform real work, 
 - [x] Mesh diagnostics for boundary/non-manifold edges, loose vertices and degenerate faces.
 - [x] Remove loose vertices, proportional editing and touch transform snapping.
 - [~] Coplanar edge dissolve, boundary-loop fill and bridge-loop geometry kernels exist and are now exposed through the authenticated MCP bridge; full direct UI workflows, grid fill and broader delete modes remain.
-- [ ] Knife tool, bisect, boolean cuts, loop/ring cut refinements and interactive modal previews.
+- [~] Knife first interactive release: touch/mouse stroke, live and pending previews, confirm/cancel, one undo step; currently one convex planar face with open boundary edges. Multi-face connected strokes and multi-cut networks remain a substantial follow-up. Axis-aligned Bisect and capped simple-loop cuts are implemented.
 - [ ] Full transform workflows: pivot modes, orientations, numeric entry, constraints, snapping targets and duplication arrays.
 - [ ] Advanced selection: shortest path, checker deselect, select similar, linked islands, sharp/material/normal criteria.
 - [ ] Retopology tools, shrinkwrap workflows and surface snapping.
@@ -240,7 +240,7 @@ Key source areas:
 
 ## 9. Next priorities (recommended order)
 
-1. Advance core mesh editing: axis-aligned Bisect with capped simple-loop cuts and rectangular quad Grid Fill are implemented (Grid Fill test fixture correction awaiting CI); next add Knife strokes, loop-aware topology cleanup and modal preview. Direct face, vertex and edge deletion modes are implemented, with edge/vertex deletion explicitly removing incident faces.
+1. Advance core mesh editing: axis-aligned Bisect, capped simple-loop cuts and rectangular quad Grid Fill are implemented; Knife has a bounded single-face interactive release, with connected multi-face Knife paths and loop-aware topology cleanup as the next substantial topology phase. Direct face, vertex and edge deletion modes are implemented, with edge/vertex deletion explicitly removing incident faces.
 2. Improve modeling interaction: live modal preview, numeric input, constraints, snapping and cancellation.
 3. Expand modifier coverage (Solidify, weighted normals, decimate/remesh) while preserving non-destructive evaluation.
 4. Advance sculpting with symmetry, masks and remesh strategy.
@@ -282,3 +282,9 @@ Key source areas:
 - Added pointer/touch drag capture in Face edit mode, a live dashed preview, a pending cut preview, and explicit confirm/cancel controls. Confirmation creates one undo-history entry; cancel and pointer-cancel leave geometry unchanged.
 - Camera orbit is suspended during the active Knife gesture. Shared-edge faces, concave faces, multi-face strokes and multi-cut networks remain unsupported and are rejected rather than leaving T-junctions.
 - Full GitHub Actions validation is required before marking the feature complete. Browser viewport checks are not physical Android-device validation.
+
+
+### Knife validation correction — 2026-12-22
+- The initial full CI run on the interactive Knife integration failed at TypeScript validation: the triangle-to-face mapper can return `null`, and the confirm handler was referenced before its declaration.
+- Both source issues have been corrected on the active feature branch. The next full Actions run must pass before the Knife release is marked validated.
+- Do not describe the current single-face Knife as Blender-equivalent: connected multi-face path traversal and multi-cut topology remain unimplemented.
