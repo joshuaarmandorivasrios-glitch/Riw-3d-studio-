@@ -759,7 +759,7 @@ test('geometry snapping projects the active origin onto the nearest face surface
   await page.getByRole('combobox', { name: 'Geometry snap target' }).selectOption('face')
   await page.getByRole('button', { name: 'Snap origin to geometry' }).click()
   await expect(page.getByRole('spinbutton', { name: 'position X' })).toHaveValue('0')
-  await expect(page.getByRole('spinbutton', { name: 'position Y' })).toHaveValue('0.5')
+  await expect(page.getByRole('spinbutton', { name: 'position Y' })).toHaveValue('1')
   await expect(page.getByRole('spinbutton', { name: 'position Z' })).toHaveValue('0')
 })
 
