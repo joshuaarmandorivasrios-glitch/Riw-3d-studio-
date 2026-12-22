@@ -466,15 +466,15 @@ describe('RIW editable mesh kernel', () => {
       const a=y*4+x,b=a+1,d=a+4,c=d+1
       faces.push({vertices:[a,b,c,d],uvs:[[0,0],[1,0],[1,1],[0,1]],materialIndex:(x+y)%3})
     }
-    const source:MeshData={name:'Three-face Knife span',vertices,faces,edges:rebuildEdges(faces),seams:[[1,5],[2,6]]}
+    const source:MeshData={name:'Three-face Knife span',vertices,faces,edges:rebuildEdges(faces),seams:[[5,9],[6,10]]}
     const original=structuredClone(source)
     const result=knifeCutCoplanarPatch(source,3,[0,1.5,0],[3,1.5,0])
     expect(result.faces).toHaveLength(12)
     expect(result.vertices).toHaveLength(20)
     expect(result.faces.filter(face=>face.materialIndex===1)).toHaveLength(4)
     expect(result.faces.every(face=>face.uvs.length===face.vertices.length)).toBe(true)
-    expect(result.seams).toContainEqual([1,16])
-    expect(result.seams).toContainEqual([16,5])
+    expect(result.seams).toContainEqual([5,16])
+    expect(result.seams).toContainEqual([16,9])
     expect(validateMeshData(result).valid).toBe(true)
     expect(source).toEqual(original)
   })
