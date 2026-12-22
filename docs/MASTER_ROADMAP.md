@@ -54,7 +54,7 @@ Indicative track estimates (qualitative planning estimates; not additive):
 - Physics/simulation: 0%
 - Advanced rendering/compositing/nodes: 0%
 
-Recent verified milestones: merge-by-distance MCP tool and master roadmap were added. The latest verified Actions push run #788 and PR run #789 passed on commit `a985ccfd05159c2a2dae7cee2bce28f806ce8b57`. Three boundary/topology operations are exposed through MCP: dissolve coplanar edges, fill one boundary loop, and bridge two boundary loops. Their geometry-kernel tests already pass; dedicated MCP-to-editor forwarding coverage has now been added and awaits CI on the latest head. Android-sized browser tests are automated viewport tests, **not** physical Android-device evidence.
+Recent verified milestones: three boundary/topology operations are available both in the mesh-edit UI and through MCP: dissolve coplanar edges, fill one boundary loop, and bridge two boundary loops. Their dedicated MCP-to-editor forwarding tests passed in Actions push run `50934605925` and PR run `50934616000`. A new direct **Delete selected faces** operation has now been implemented with topology compaction and preservation of surviving face UVs, materials and seams; its new geometry tests and UI integration await the next CI run. Android-sized browser tests are automated viewport tests, **not** physical Android-device evidence.
 
 ## 4. Status legend
 
@@ -239,7 +239,7 @@ Key source areas:
 
 ## 9. Next priorities (recommended order)
 
-1. Finish core mesh-editing gaps: dissolve/fill/bridge/knife and robust delete modes, with tests and undo.
+1. Finish core mesh-editing gaps: knife/bisect, delete vertices/edges modes, grid fill and robust topology cleanup; selected-face deletion is now implemented and awaits CI.
 2. Improve modeling interaction: live modal preview, numeric input, constraints, snapping and cancellation.
 3. Expand modifier coverage (Solidify, weighted normals, decimate/remesh) while preserving non-destructive evaluation.
 4. Advance sculpting with symmetry, masks and remesh strategy.
