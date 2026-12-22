@@ -2152,7 +2152,7 @@ export function knifeCutCoplanarPatchPolyline(mesh: MeshData, startFaceIndex: nu
       else if(distance2(path[path.length-1],from)<=eps*3){if(distance2(path[path.length-1],to)>eps)path.push(to)}
       else throw new Error('Knife polyline enters the same face more than once; split the stroke into separate cuts')
     }
-    if(path.length){if(path.length<2||distance2(path[0],path[path.length-1])<=eps)throw new Error('Knife polyline touches a face tangentially');facePaths.set(fi,path)}
+    if(path.length){if(path.length<2||distance2(path[0],path[path.length-1])<=eps)throw new Error('Knife polyline touches a face tangentially');for(const point of path.slice(1,-1))for(let edge=0;edge<polygon.length;edge++){const a=polygon[edge],b=polygon[(edge+1)%polygon.length],side=sign*cross([b[0]-a[0],b[1]-a[1]],[point[0]-a[0],point[1]-a[1]]);if(side<=eps)throw new Error('Knife path samples cannot lie along an existing face boundary')}facePaths.set(fi,path)}
   }
   if(facePaths.size===0)throw new Error('Knife polyline does not cross the coplanar patch')
   const endpointFor=(fi:number,p:[number,number])=>{const face=mesh.faces[fi],polygon=facePolygons.get(fi)!,matches:Array<{edge:number;t:number;key:string}>=[]
@@ -2178,10 +2178,9 @@ export function knifeCutCoplanarPatchPolyline(mesh: MeshData, startFaceIndex: nu
     const first=corners.findIndex(c=>c.index===ends[0].index),last=corners.findIndex(c=>c.index===ends[1].index);if(first<0||last<0)throw new Error('Knife could not reconstruct a face boundary')
     const walk=(from:number,to:number)=>{const out:Array<{index:number;uv:Vec2}>=[];let at=from;while(true){out.push(corners[at]);if(at===to)break;at=(at+1)%corners.length;if(out.length>corners.length)throw new Error('Knife face reconstruction failed')}return out}
     const left=walk(first,last),right=walk(last,first),middle=path.slice(1,-1)
-    left.push(...middle.slice().reverse().map(point=>({index:vertices.length+0,uv:[0,0] as Vec2})))
     const interiorIndices:number[]=[]
     for(const point of middle){const world:Vec3=drop===0?[0,point[0],point[1]]:drop===1?[point[0],0,point[1]]:[point[0],point[1],0];if(drop===0)world[0]=origin[0]-(normal[1]*(world[1]-origin[1])+normal[2]*(world[2]-origin[2]))/normal[0];else if(drop===1)world[1]=origin[1]-(normal[0]*(world[0]-origin[0])+normal[2]*(world[2]-origin[2]))/normal[1];else world[2]=origin[2]-(normal[0]*(world[0]-origin[0])+normal[1]*(world[1]-origin[1]))/normal[2];interiorIndices.push(vertices.length);vertices.push(world)}
-    left.splice(left.length-middle.length,middle.length,...middle.slice().reverse().map((point,i)=>({index:interiorIndices[interiorIndices.length-1-i],uv:uvAt(fi,point)})))
+    left.push(...middle.slice().reverse().map((point,i)=>({index:interiorIndices[interiorIndices.length-1-i],uv:uvAt(fi,point)})))
     right.push(...middle.map((point,i)=>({index:interiorIndices[i],uv:uvAt(fi,point)})))
     if(left.length<3||right.length<3)throw new Error('Knife path would create a degenerate face')
     faces.push({vertices:left.map(c=>c.index),uvs:left.map(c=>[...c.uv] as Vec2),materialIndex:face.materialIndex},{vertices:right.map(c=>c.index),uvs:right.map(c=>[...c.uv] as Vec2),materialIndex:face.materialIndex})
