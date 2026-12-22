@@ -288,3 +288,9 @@ Key source areas:
 - The initial full CI run on the interactive Knife integration failed at TypeScript validation: the triangle-to-face mapper can return `null`, and the confirm handler was referenced before its declaration.
 - Both source issues have been corrected on the active feature branch. The next full Actions run must pass before the Knife release is marked validated.
 - Do not describe the current single-face Knife as Blender-equivalent: connected multi-face path traversal and multi-cut topology remain unimplemented.
+
+
+### Knife tool — sampled multi-segment face strokes (in progress)
+- Added a sampled polyline cut for one strictly convex face, with boundary-to-boundary endpoints, interior samples, UV interpolation, material retention, seam subdivision, immutable source data, topology validation, and bounded self-intersection/invalid-input rejection.
+- The viewport captures up to 128 stroke samples and displays a live path preview with confirm/cancel and one undo-history commit. Straight strokes continue to use the connected coplanar convex-patch operation.
+- Remaining Knife parity work: curved paths across multiple faces, surface-following across non-coplanar faces, robust path-graph reconstruction and broader topology stress tests. Do not mark Knife complete until those capabilities and full CI pass.
