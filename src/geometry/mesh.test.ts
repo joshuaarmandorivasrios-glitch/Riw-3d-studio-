@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, mergeVerticesByDistance, fillBoundaryLoop, gridFillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, setEdgeSeams, preserveEdgeSeams, unwrapSeamIslands, getUvIslandFaceGroups, inspectUvOverlaps, packUvIslands, projectCurvedUVs, sculptMesh, sculptMeshStroke, slideVertices, slideEdgeLoop, separateSelectedFaces, deleteSelectedFaces, deleteSelectedVertices, deleteSelectedEdges, bisectMesh, knifeCutFace, knifeCutFacePolyline, knifeCutCoplanarPatch, validateMeshData, type MeshData } from './mesh'
+import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, mergeVerticesByDistance, fillBoundaryLoop, gridFillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, setEdgeSeams, preserveEdgeSeams, unwrapSeamIslands, getUvIslandFaceGroups, inspectUvOverlaps, packUvIslands, projectCurvedUVs, sculptMesh, sculptMeshStroke, slideVertices, slideEdgeLoop, separateSelectedFaces, deleteSelectedFaces, deleteSelectedVertices, deleteSelectedEdges, bisectMesh, knifeCutFace, knifeCutFacePolyline, knifeCutCoplanarPatch, knifeCutCoplanarPatchPolyline, validateMeshData, type MeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
   it('creates separate packed UV islands at marked seams and shares UVs across uncut edges', () => {
@@ -504,6 +504,35 @@ describe('RIW editable mesh kernel', () => {
     expect(result.seams).toContainEqual([16,9])
     expect(validateMeshData(result).valid).toBe(true)
     expect(source).toEqual(original)
+  })
+
+
+  it('knife-cuts a curved sampled stroke across multiple coplanar faces with welded edge hits', () => {
+    const vertices:Array<[number,number,number]>=[]
+    for(let y=0;y<=3;y++)for(let x=0;x<=3;x++)vertices.push([x,y,0])
+    const faces:MeshData['faces']=[]
+    for(let y=0;y<3;y++)for(let x=0;x<3;x++){const a=y*4+x,b=a+1,d=a+4,c=d+1;faces.push({vertices:[a,b,c,d],uvs:[[0,0],[1,0],[1,1],[0,1]],materialIndex:(x+y)%3})}
+    const source:MeshData={name:'Curved coplanar Knife',vertices,faces,edges:rebuildEdges(faces),seams:[[5,9]]}
+    const original=structuredClone(source)
+    const stroke:[[number,number,number],[number,number,number],[number,number,number],[number,number,number],[number,number,number]]=[[0,0.5,0],[0.7,1.3,0],[1.4,0.7,0],[2.2,1.3,0],[3,0.5,0]]
+    const result=knifeCutCoplanarPatchPolyline(source,0,stroke)
+    expect(result.faces.length).toBeGreaterThan(source.faces.length)
+    expect(result.vertices.length).toBeGreaterThan(source.vertices.length+2)
+    expect(result.faces.every(face=>face.uvs.length===face.vertices.length&&face.uvs.flat().every(Number.isFinite))).toBe(true)
+    expect(result.faces.every(face=>face.materialIndex>=0&&face.materialIndex<3)).toBe(true)
+    const seamVertex=result.vertices.findIndex((point,index)=>index>=source.vertices.length&&Math.abs(point[0]-1)<1e-6&&point[1]>1&&point[1]<2)
+    expect(seamVertex).toBeGreaterThanOrEqual(source.vertices.length)
+    expect(result.seams).toContainEqual([5,seamVertex])
+    expect(result.seams).toContainEqual([seamVertex,9])
+    expect(validateMeshData(result).valid).toBe(true)
+    expect(source).toEqual(original)
+  })
+
+  it('rejects a sampled Knife path that revisits a face or leaves the coplanar patch', () => {
+    const faces=[{vertices:[0,1,2,3],uvs:[[0,0],[1,0],[1,1],[0,1]] as [number,number][],materialIndex:0}]
+    const source:MeshData={name:'Knife path safety',vertices:[[0,0,0],[2,0,0],[2,2,0],[0,2,0]],faces,edges:rebuildEdges(faces)}
+    expect(()=>knifeCutCoplanarPatchPolyline(source,0,[[0.5,0,0],[1,2.5,0],[1.5,2,0]])).toThrow()
+    expect(()=>knifeCutCoplanarPatchPolyline(source,0,[[0.5,0,0],[1,1,0],[1.5,2,0.1]])).toThrow('starting face plane')
   })
 
   it('does not silently extend a coplanar Knife stroke onto a folded neighboring face', () => {
