@@ -1907,7 +1907,7 @@ export function bridgeBoundaryLoops(mesh: MeshData, edgeIndices: number[]): Mesh
  */
 export function knifeCutFace(mesh: MeshData, faceIndex: number, start: Vec3, end: Vec3): MeshData {
   const sourceValidation = validateMeshData(mesh)
-  if (!sourceValidation.valid) throw new Error(\`Cannot knife-cut invalid mesh: \${sourceValidation.errors.join('; ')}\`)
+  if (!sourceValidation.valid) throw new Error(`Cannot knife-cut invalid mesh: ${sourceValidation.errors.join('; ')}`)
   if (!Number.isInteger(faceIndex) || faceIndex < 0 || faceIndex >= mesh.faces.length) throw new Error('Knife face index is out of range')
   if (!Array.isArray(start) || !Array.isArray(end) || start.length !== 3 || end.length !== 3 ||
       ![...start, ...end].every(Number.isFinite)) throw new Error('Knife endpoints must contain finite 3D coordinates')
@@ -2017,7 +2017,7 @@ export function knifeCutFace(mesh: MeshData, faceIndex: number, start: Vec3, end
   }
   const result:MeshData={name:mesh.name,vertices,faces,edges:rebuildEdges(faces),seams:splitSeams}
   const resultValidation=validateMeshData(result)
-  if(!resultValidation.valid) throw new Error(\`Knife cut produced invalid topology: \${resultValidation.errors.join('; ')}\`)
+  if(!resultValidation.valid) throw new Error(`Knife cut produced invalid topology: ${resultValidation.errors.join('; ')}`)
   return result
 }
 
