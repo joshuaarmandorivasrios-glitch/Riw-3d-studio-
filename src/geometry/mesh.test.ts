@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, mergeVerticesByDistance, fillBoundaryLoop, gridFillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, setEdgeSeams, preserveEdgeSeams, unwrapSeamIslands, getUvIslandFaceGroups, inspectUvOverlaps, packUvIslands, projectCurvedUVs, sculptMesh, sculptMeshStroke, slideVertices, slideEdgeLoop, separateSelectedFaces, deleteSelectedFaces, deleteSelectedVertices, deleteSelectedEdges, bisectMesh, knifeCutFace, knifeCutFacePolyline, knifeCutCoplanarPatch, knifeCutCoplanarPatchPolyline, traceKnifeSurfacePath, validateMeshData, type MeshData } from './mesh'
+import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, mergeVerticesByDistance, fillBoundaryLoop, gridFillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, setEdgeSeams, preserveEdgeSeams, unwrapSeamIslands, getUvIslandFaceGroups, inspectUvOverlaps, packUvIslands, projectCurvedUVs, sculptMesh, sculptMeshStroke, slideVertices, slideEdgeLoop, separateSelectedFaces, deleteSelectedFaces, deleteSelectedVertices, deleteSelectedEdges, bisectMesh, knifeCutFace, knifeCutFacePolyline, knifeCutCoplanarPatch, knifeCutCoplanarPatchPolyline, traceKnifeSurfacePath, knifeCutSurfacePolyline, validateMeshData, type MeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
   it('creates separate packed UV islands at marked seams and shares UVs across uncut edges', () => {
@@ -1550,6 +1550,31 @@ describe('quad edge-loop slide', () => {
       { point: [0.5,0.5,0.2], faceIndex: 0 },
       { point: [1,0.5,0.5], faceIndex: 1 },
     ])).toThrow('does not lie on its declared face')
+  })
+
+  it('cuts a folded two-face surface with one welded transition vertex and preserved metadata', () => {
+    const faces = [
+      { vertices: [0,1,3,2], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 2 },
+      { vertices: [1,4,5,3], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 3 },
+    ]
+    const source: MeshData = {
+      name: 'Folded cut fixture',
+      vertices: [[0,0,0],[1,0,0],[0,1,0],[1,1,0],[1,0,1],[1,1,1]],
+      faces, edges: rebuildEdges(faces), seams: [[1,3]],
+    }
+    const original = structuredClone(source)
+    const result = knifeCutSurfacePolyline(source, [
+      { point: [0,0.5,0], faceIndex: 0 },
+      { point: [1,0.5,1], faceIndex: 1 },
+    ])
+    expect(result.faces).toHaveLength(4)
+    expect(result.vertices).toHaveLength(9)
+    expect(result.vertices.filter(point => Math.hypot(point[0]-1,point[1]-0.5,point[2])<1e-6)).toHaveLength(1)
+    expect(result.seams).toHaveLength(2)
+    expect(result.faces.map(face => face.materialIndex).sort()).toEqual([2,2,3,3])
+    expect(result.faces.every(face => face.uvs.length===face.vertices.length)).toBe(true)
+    expect(validateMeshData(result).valid).toBe(true)
+    expect(source).toEqual(original)
   })
 
 })
