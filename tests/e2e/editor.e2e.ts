@@ -158,7 +158,22 @@ test('3D cursor can be placed by tapping the viewport ground without changing ob
   const canvas = page.locator('canvas').first()
   const bounds = await canvas.boundingBox()
   expect(bounds).not.toBeNull()
-  await canvas.click({ position: { x: bounds!.width / 2, y: bounds!.height / 2 } })
+  await canvas.evaluate((element) => {
+    const rect = element.getBoundingClientRect()
+    const clientX = rect.left + rect.width / 2
+    const clientY = rect.top + rect.height / 2
+    const pointer = (type: 'pointerdown' | 'pointerup') => new PointerEvent(type, {
+      bubbles: true,
+      pointerId: 1,
+      pointerType: 'touch',
+      isPrimary: true,
+      clientX,
+      clientY,
+      buttons: type === 'pointerdown' ? 1 : 0,
+    })
+    element.dispatchEvent(pointer('pointerdown'))
+    element.dispatchEvent(pointer('pointerup'))
+  })
   const cursorY = Number(await page.getByLabel('3D cursor Y').first().inputValue())
   expect(cursorY).toBeLessThan(-0.04)
   expect(cursorY).toBeGreaterThan(-0.07)
