@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, mergeVerticesByDistance, fillBoundaryLoop, gridFillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, setEdgeSeams, preserveEdgeSeams, unwrapSeamIslands, getUvIslandFaceGroups, inspectUvOverlaps, packUvIslands, projectCurvedUVs, sculptMesh, sculptMeshStroke, slideVertices, slideEdgeLoop, separateSelectedFaces, deleteSelectedFaces, deleteSelectedVertices, deleteSelectedEdges, bisectMesh, knifeCutFace, knifeCutCoplanarPatch, validateMeshData, type MeshData } from './mesh'
+import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, mergeVerticesByDistance, fillBoundaryLoop, gridFillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, setEdgeSeams, preserveEdgeSeams, unwrapSeamIslands, getUvIslandFaceGroups, inspectUvOverlaps, packUvIslands, projectCurvedUVs, sculptMesh, sculptMeshStroke, slideVertices, slideEdgeLoop, separateSelectedFaces, deleteSelectedFaces, deleteSelectedVertices, deleteSelectedEdges, bisectMesh, knifeCutFace, knifeCutFacePolyline, knifeCutCoplanarPatch, validateMeshData, type MeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
   it('creates separate packed UV islands at marked seams and shares UVs across uncut edges', () => {
@@ -426,6 +426,33 @@ describe('RIW editable mesh kernel', () => {
     expect(()=>knifeCutFace(source,8,[0,0.5,0],[1,0.5,0])).toThrow('out of range')
   })
 
+
+
+  it('knife-cuts a convex face with a sampled multi-segment stroke and preserves UVs, material and seams', () => {
+    const faces=[{vertices:[0,1,2,3],uvs:[[0,0],[1,0],[1,1],[0,1]] as [number,number][],materialIndex:2}]
+    const source:MeshData={name:'Polyline Knife',vertices:[[0,0,0],[2,0,0],[2,2,0],[0,2,0]],faces,edges:rebuildEdges(faces),seams:[[0,1]]}
+    const original=structuredClone(source)
+    const result=knifeCutFacePolyline(source,0,[[0.5,0,0],[0.9,0.8,0],[1.1,1.1,0],[1.5,2,0]])
+    expect(result.faces).toHaveLength(2)
+    expect(result.vertices).toHaveLength(8)
+    expect(result.faces.every(face=>face.materialIndex===2)).toBe(true)
+    expect(result.faces.every(face=>face.uvs.length===face.vertices.length&&face.uvs.flat().every(Number.isFinite))).toBe(true)
+    expect(result.seams).toEqual([[0,4],[4,1]])
+    expect(validateMeshData(result).valid).toBe(true)
+    expect(source).toEqual(original)
+  })
+
+  it('rejects unsafe multi-segment Knife paths without changing the source mesh', () => {
+    const faces=[{vertices:[0,1,2,3],uvs:[[0,0],[1,0],[1,1],[0,1]] as [number,number][],materialIndex:0}]
+    const source:MeshData={name:'Polyline Knife safety',vertices:[[0,0,0],[2,0,0],[2,2,0],[0,2,0]],faces,edges:rebuildEdges(faces)}
+    const original=structuredClone(source)
+    expect(()=>knifeCutFacePolyline(source,0,[[0.5,0,0],[1,1,0],[1.5,2,0.1]])).toThrow('face plane')
+    expect(()=>knifeCutFacePolyline(source,0,[[0.5,0,0],[2.5,1,0],[1.5,2,0]])).toThrow('inside')
+    expect(()=>knifeCutFacePolyline(source,0,[[0.5,0,0],[1,1,0],[1,1,0],[1.5,2,0]])).toThrow('duplicate')
+    expect(()=>knifeCutFacePolyline(source,0,[[0.5,0,0],[1.5,2,0]])).toThrow('3 to 128')
+    expect(()=>knifeCutFacePolyline(source,0,[[0.5,0,0],[1,1,0],[0.5,1.5,0],[1.5,2,0]])).toThrow('self-intersect')
+    expect(source).toEqual(original)
+  })
 
   it('knife-cuts across connected coplanar faces with shared intersection vertices and per-face UV/material preservation', () => {
     const faces=[
