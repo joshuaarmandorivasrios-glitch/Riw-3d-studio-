@@ -186,6 +186,21 @@ test('3D cursor can be placed by tapping the viewport ground without changing ob
   await expect(page.getByRole('button', { name: 'Place 3D cursor' })).toHaveAttribute('aria-pressed', 'false')
 })
 
+test('multi-object transform exposes median and individual pivots', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Create' }).click()
+  await page.getByRole('button', { name: /Sphere/ }).click()
+  await page.getByRole('button', { name: 'Scene' }).last().click()
+  await page.getByRole('button', { name: 'Cube', exact: true }).click()
+  await page.getByRole('button', { name: 'Sphere', exact: true }).click({ modifiers: ['Shift'] })
+  await page.getByRole('button', { name: 'Tools' }).click()
+  await expect(page.getByRole('region', { name: 'Multi-object transform' })).toBeVisible()
+  await page.getByRole('combobox', { name: 'Multi-object pivot' }).selectOption('individual')
+  await page.getByRole('spinbutton', { name: 'Multi rotation Z' }).fill('15')
+  await page.getByRole('button', { name: 'Apply to 2 objects' }).click()
+  await page.getByRole('button', { name: 'Undo' }).first().click()
+})
+
  test('mesh editing controls remain reachable in the Android-sized layout', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Create' }).click()
