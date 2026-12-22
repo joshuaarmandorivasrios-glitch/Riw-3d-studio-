@@ -450,7 +450,7 @@ describe('RIW editable mesh kernel', () => {
     expect(()=>knifeCutFacePolyline(source,0,[[0.5,0,0],[2.5,1,0],[1.5,2,0]])).toThrow('inside')
     expect(()=>knifeCutFacePolyline(source,0,[[0.5,0,0],[1,1,0],[1,1,0],[1.5,2,0]])).toThrow('duplicate')
     expect(()=>knifeCutFacePolyline(source,0,[[0.5,0,0],[1.5,2,0]])).toThrow('3 to 128')
-    expect(()=>knifeCutFacePolyline(source,0,[[0.5,0,0],[1,1,0],[0.5,1.5,0],[1.5,2,0]])).toThrow('self-intersect')
+    expect(()=>knifeCutFacePolyline(source,0,[[0.5,0,0],[1.5,1.5,0],[0.5,0.1,0],[1.5,2,0]])).toThrow('self-intersect')
     expect(source).toEqual(original)
   })
 
