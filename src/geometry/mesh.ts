@@ -3352,3 +3352,111 @@ export function traceKnifeSurfacePath(mesh: MeshData, samples: KnifeSurfaceSampl
   return { facePaths:[...facePaths.entries()].map(([faceIndex,points])=>({faceIndex,points})), transitions }
 }
 
+/**
+ * Split a sampled Knife path across a simple sequence of adjacent mesh faces.
+ * Adjacent faces are unfolded only to resolve their shared-edge crossing; the
+ * resulting cut remains on the original 3D surface. Concave faces, revisited
+ * faces, corner hits, repeated edge hits and ambiguous paths are rejected.
+ */
+export function knifeCutSurfacePolyline(mesh: MeshData, samples: KnifeSurfaceSample[]): MeshData {
+  const trace = traceKnifeSurfacePath(mesh, samples)
+  const scale = Math.max(1, ...mesh.vertices.map(point => Math.hypot(...point)))
+  const eps = scale * 1e-6
+  type Hit = { index: number; t: number; point: Vec3 }
+  const hits = new Map<string, Hit>()
+  const faceEnds = new Map<number, [string, string]>()
+  const vertices = mesh.vertices.map(point => [...point] as Vec3)
+  const addHit = (faceIndex: number, point: Vec3): string => {
+    const face = mesh.faces[faceIndex], matches: Array<{ key: string; t: number }> = []
+    for (let i=0;i<face.vertices.length;i++) {
+      const a=face.vertices[i],b=face.vertices[(i+1)%face.vertices.length],p=mesh.vertices[a],q=mesh.vertices[b]
+      const d:Vec3=[q[0]-p[0],q[1]-p[1],q[2]-p[2]],length2=d[0]*d[0]+d[1]*d[1]+d[2]*d[2]
+      const t=((point[0]-p[0])*d[0]+(point[1]-p[1])*d[1]+(point[2]-p[2])*d[2])/length2
+      if(t<=1e-5||t>=1-1e-5) continue
+      const projected:Vec3=[p[0]+d[0]*t,p[1]+d[1]*t,p[2]+d[2]*t]
+      if(Math.hypot(point[0]-projected[0],point[1]-projected[1],point[2]-projected[2])<=eps*4) matches.push({key:edgeKey(a,b),t:a<b?t:1-t})
+    }
+    if(matches.length!==1) throw new Error('Surface Knife endpoints must land unambiguously inside face boundary edges, not at corners')
+    const {key,t}=matches[0],existing=hits.get(key)
+    if(existing) {
+      if(Math.abs(existing.t-t)>1e-5) throw new Error('Surface Knife crosses one mesh edge more than once')
+      return key
+    }
+    const index=vertices.length
+    vertices.push([...point])
+    hits.set(key,{index,t,point:[...point]})
+    return key
+  }
+  const transitionsByFace = new Map<number, string[]>()
+  for(const transition of trace.transitions) {
+    const key=edgeKey(transition.edge[0],transition.edge[1])
+    const fromKey=addHit(transition.fromFace,transition.point)
+    const toKey=addHit(transition.toFace,transition.point)
+    if(fromKey!==key||toKey!==key) throw new Error('Surface Knife transition does not resolve to its shared edge')
+    transitionsByFace.set(transition.fromFace,[...(transitionsByFace.get(transition.fromFace)??[]),key])
+    transitionsByFace.set(transition.toFace,[...(transitionsByFace.get(transition.toFace)??[]),key])
+  }
+  for(const path of trace.facePaths) {
+    const first=addHit(path.faceIndex,path.points[0]),last=addHit(path.faceIndex,path.points[path.points.length-1])
+    if(first===last) throw new Error('Surface Knife must enter and leave each face through distinct edges')
+    faceEnds.set(path.faceIndex,[first,last])
+  }
+  const edgeInsertions = new Map<string, Hit[]>()
+  for(const [key,hit] of hits) edgeInsertions.set(key,[hit])
+  const facePathMap=new Map(trace.facePaths.map(path=>[path.faceIndex,path.points]))
+  const faces:MeshFace[]=[]
+  const projectFace=(faceIndex:number,point:Vec3):[number,number]=>{
+    const normal=faceNormal(mesh,mesh.faces[faceIndex]),drop=Math.abs(normal[0])>Math.abs(normal[1])&&Math.abs(normal[0])>Math.abs(normal[2])?0:Math.abs(normal[1])>Math.abs(normal[2])?1:2
+    return drop===0?[point[1],point[2]]:drop===1?[point[0],point[2]]:[point[0],point[1]]
+  }
+  const cross2=(a:[number,number],b:[number,number],c:[number,number])=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
+  const uvAt=(faceIndex:number,point:Vec3):Vec2=>{
+    const face=mesh.faces[faceIndex],polygon=face.vertices.map(index=>projectFace(faceIndex,mesh.vertices[index])),p=projectFace(faceIndex,point),a=polygon[0],ua=face.uvs[0]
+    for(let i=1;i<polygon.length-1;i++){
+      const b=polygon[i],c=polygon[i+1],den=cross2(a,b,c)
+      if(Math.abs(den)<=eps*eps) continue
+      const wb=cross2(a,p,c)/den,wc=cross2(a,b,p)/den,wa=1-wb-wc
+      if(wa>=-1e-5&&wb>=-1e-5&&wc>=-1e-5) return [ua[0]*wa+face.uvs[i][0]*wb+face.uvs[i+1][0]*wc,ua[1]*wa+face.uvs[i][1]*wb+face.uvs[i+1][1]*wc]
+    }
+    throw new Error('Surface Knife could not interpolate face-corner UVs')
+  }
+  for(let faceIndex=0;faceIndex<mesh.faces.length;faceIndex++){
+    const face=mesh.faces[faceIndex],path=facePathMap.get(faceIndex),polygon=face.vertices.map(index=>projectFace(faceIndex,mesh.vertices[index]))
+    if(path){
+      let turn=0
+      for(let i=0;i<polygon.length;i++){const value=cross2(polygon[i],polygon[(i+1)%polygon.length],polygon[(i+2)%polygon.length]);if(Math.abs(value)<=eps*eps)throw new Error('Surface Knife requires strictly convex faces');if(turn&&Math.sign(value)!==turn)throw new Error('Surface Knife currently supports convex faces only');turn=Math.sign(value)}
+      const p=path.map(point=>projectFace(faceIndex,point))
+      const inside=(point:[number,number])=>{let result=false;for(let i=0,j=polygon.length-1;i<polygon.length;j=i++){const a=polygon[i],b=polygon[j],dx=b[0]-a[0],dy=b[1]-a[1];if(Math.abs((point[0]-a[0])*dy-(point[1]-a[1])*dx)<=eps*Math.hypot(dx,dy)){const dot=(point[0]-a[0])*dx+(point[1]-a[1])*dy;if(dot>=-eps&&dot<=dx*dx+dy*dy+eps)return false}if((a[1]>point[1])!==(b[1]>point[1])&&point[0]<(b[0]-a[0])*(point[1]-a[1])/(b[1]-a[1])+a[0])result=!result}return result}
+      if(p.slice(1,-1).some(point=>!inside(point))) throw new Error('Surface Knife interior samples must stay strictly inside their traversed face')
+      for(let i=0;i<p.length-1;i++)for(let j=i+2;j<p.length-1;j++)if(cross2(p[i],p[i+1],p[j])*cross2(p[i],p[i+1],p[j+1])< -eps*eps&&cross2(p[j],p[j+1],p[i])*cross2(p[j],p[j+1],p[i+1])< -eps*eps)throw new Error('Surface Knife path cannot self-intersect inside a face')
+    }
+    const corners:Array<{index:number;uv:Vec2}>=[]
+    for(let i=0;i<face.vertices.length;i++){
+      const a=face.vertices[i],b=face.vertices[(i+1)%face.vertices.length]
+      corners.push({index:a,uv:[...face.uvs[i]]})
+      const insertions=edgeInsertions.get(edgeKey(a,b))??[]
+      for(const hit of insertions.slice().sort((x,y)=>(a<b?x.t-y.t:y.t-x.t))){
+        const t=a<b?hit.t:1-hit.t,next=face.uvs[(i+1)%face.uvs.length]
+        corners.push({index:hit.index,uv:[face.uvs[i][0]+(next[0]-face.uvs[i][0])*t,face.uvs[i][1]+(next[1]-face.uvs[i][1])*t]})
+      }
+    }
+    if(!path){faces.push({vertices:corners.map(c=>c.index),uvs:corners.map(c=>[...c.uv] as Vec2),materialIndex:face.materialIndex});continue}
+    const ends=faceEnds.get(faceIndex)!
+    const firstIndex=hits.get(ends[0])!.index,lastIndex=hits.get(ends[1])!.index
+    const first=corners.findIndex(c=>c.index===firstIndex),last=corners.findIndex(c=>c.index===lastIndex)
+    if(first<0||last<0) throw new Error('Surface Knife could not rebuild a traversed face boundary')
+    const walk=(from:number,to:number)=>{const result:Array<{index:number;uv:Vec2}>=[];let at=from;while(true){result.push(corners[at]);if(at===to)break;at=(at+1)%corners.length;if(result.length>corners.length)throw new Error('Surface Knife face boundary reconstruction failed')}return result}
+    const left=walk(first,last),right=walk(last,first),middle=path.slice(1,-1).map(point=>{const index=vertices.length;vertices.push([...point]);return {index,uv:uvAt(faceIndex,point)}})
+    left.push(...middle.slice().reverse().map(c=>({index:c.index,uv:[...c.uv] as Vec2})))
+    right.push(...middle.map(c=>({index:c.index,uv:[...c.uv] as Vec2})))
+    if(left.length<3||right.length<3) throw new Error('Surface Knife would create a degenerate face')
+    faces.push({vertices:left.map(c=>c.index),uvs:left.map(c=>[...c.uv] as Vec2),materialIndex:face.materialIndex},{vertices:right.map(c=>c.index),uvs:right.map(c=>[...c.uv] as Vec2),materialIndex:face.materialIndex})
+  }
+  const seams:Edge[]=[]
+  for(const [a,b] of mesh.seams??[]){const key=edgeKey(a,b),insertion=hits.get(key);if(insertion)seams.push([a,insertion.index],[insertion.index,b]);else seams.push([a,b])}
+  const result:MeshData={name:mesh.name,vertices,faces,edges:rebuildEdges(faces),seams}
+  const resultValidation=validateMeshData(result)
+  if(!resultValidation.valid) throw new Error(`Surface Knife produced invalid topology: ${resultValidation.errors.join('; ')}`)
+  return result
+}
+
