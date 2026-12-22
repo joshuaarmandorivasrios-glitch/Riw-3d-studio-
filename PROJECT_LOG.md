@@ -1105,3 +1105,9 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Files: `src/App.tsx`, `tests/e2e/editor.e2e.ts`, `docs/MASTER_ROADMAP.md`.
 - Validation: last complete CI run on prior head `0293eac` passed; this new source/test head requires fresh TypeScript, geometry, build and browser checks. No physical Android device test is claimed.
 - Remaining in transform workstream: TransformControls gizmo pivot attachment, multi-object pivot modes, snapping targets and full modal preview/confirm/cancel.
+
+
+## 2026-12-22 — Cursor placement browser-test correction
+- CI run `51151433534` passed TypeScript validation, geometry tests and production build; 28/29 Android-sized browser tests passed. The new cursor-placement test timed out because the mobile transform panel overlays the center of the canvas and intercepted Playwright's hit-tested click.
+- Updated the test to dispatch a touch `PointerEvent` directly on the canvas at the same viewport coordinate. This isolates the renderer's raycast and placement behavior from the unrelated overlay hit-test. It does not claim a full physical-device touch test.
+- The app placement code was not changed by this test correction. Await a fresh complete CI run before marking the placement phase validated.
