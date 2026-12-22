@@ -15,7 +15,7 @@ if (!TOKEN) {
 }
 
 let editor: WebSocket | null = null
-const pending = new Map<string, { resolve: (value: unknown) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }>()
+const pending = new Map<string, { socket: WebSocket; resolve: (value: unknown) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }>()
 
 function authorized(req: IncomingMessage): boolean {
   const supplied = Buffer.from(req.headers.authorization || '')
@@ -27,14 +27,15 @@ function askEditor(method: string, params: Record<string, unknown> = {}): Promis
   if (!editor || editor.readyState !== WebSocket.OPEN) {
     throw new Error('RIW 3D Studio editor is offline. Open the editor on this device and start the local bridge.')
   }
+  const targetEditor = editor
   const id = randomUUID()
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       pending.delete(id)
       reject(new Error('Editor response timed out'))
     }, method === 'project.exportGLB' ? 30000 : 8000)
-    pending.set(id, { resolve, reject, timer })
-    editor!.send(JSON.stringify({ type: 'request', id, method, params }))
+    pending.set(id, { socket: targetEditor!, resolve, reject, timer })
+    targetEditor!.send(JSON.stringify({ type: 'request', id, method, params }))
   })
 }
 
@@ -222,11 +223,10 @@ wsServer.on('connection', socket => {
     } catch { /* Ignore malformed messages. */ }
   })
   socket.on('close', () => {
-    // A replaced editor socket may close after its successor is already active.
-    // Only the currently registered socket may clear the bridge or reject its requests.
-    if (editor !== socket) return
-    editor = null
+    // A replaced editor socket must not reject requests already sent to its successor.
+    if (editor === socket) editor = null
     for (const [id, request] of pending) {
+      if (request.socket !== socket) continue
       clearTimeout(request.timer)
       request.reject(new Error('Editor disconnected'))
       pending.delete(id)
