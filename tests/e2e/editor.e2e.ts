@@ -143,7 +143,7 @@ test('3D cursor pivot rotates a selected object around the cursor and exposes cu
   await page.goto('/')
   await page.getByRole('button', { name: 'Tools' }).click()
   await page.getByRole('combobox', { name: 'Transform pivot' }).selectOption('cursor')
-  await expect(page.getByLabel('3D cursor X')).toHaveValue('0')
+  await expect(page.getByLabel('3D cursor X').first()).toHaveValue('0')
   await page.getByRole('spinbutton', { name: 'rotation Z' }).fill('90')
   await page.getByRole('button', { name: 'Apply numeric transform' }).click()
   await expect(page.getByRole('spinbutton', { name: 'position X' })).toHaveValue('-0.5')
