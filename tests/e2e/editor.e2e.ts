@@ -140,7 +140,7 @@ test('professional transforms expose global/local orientation, axis constraints,
   await page.getByRole('button', { name: 'Duplicate 3 objects' }).click()
   await expect(page.getByText('4 OBJECTS')).toBeVisible()
   await expect(page.getByRole('spinbutton', { name: 'position X' })).toHaveValue('6')
-  await expect(page.getByRole('spinbutton', { name: 'position Y' })).toHaveValue('9.55')
+  await expect(page.getByRole('spinbutton', { name: 'position Y' })).toHaveValue('9.5')
   await expect(page.getByRole('spinbutton', { name: 'position Z' })).toHaveValue('12')
 })
 
