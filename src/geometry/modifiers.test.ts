@@ -6,6 +6,7 @@ import {
   mirrorMesh,
   moveModifierInStack,
   subdivideCatmullClark,
+  solidifyMesh,
   type ArrayModifier,
   type BevelModifier,
   type MirrorModifier,
@@ -132,4 +133,14 @@ describe('Catmull-Clark subdivision surface', () => {
     expect(result.faces).toHaveLength(24); expect(source.faces).toHaveLength(6)
     expect(()=>evaluateMeshModifiers(source,[{id:'subd',type:'subdivision',enabled:true,levels:4}])).toThrow('from 1 to 3')
   })
+})
+
+describe('Solidify thickness modifier',()=>{
+ const solidify=(overrides:Partial<import('./modifiers').SolidifyModifier>={})=>({id:'solidify-1',type:'solidify' as const,enabled:true,thickness:.2,offset:0,rim:true,...overrides})
+ const plane=()=>({name:'Plane',vertices:[[0,0,0],[1,0,0],[1,1,0],[0,1,0]] as [number,number,number][],edges:[[0,1],[1,2],[2,3],[0,3]] as [number,number][],faces:[{vertices:[0,1,2,3],uvs:[[0,0],[1,0],[1,1],[0,1]] as [number,number][],materialIndex:2}]})
+ it('creates two shells and boundary rims for an open plane',()=>{const result=solidifyMesh(plane(),solidify());expect(result.vertices).toHaveLength(8);expect(result.faces).toHaveLength(6);expect(result.faces.every(face=>face.uvs.length===face.vertices.length)).toBe(true);expect(result.faces[2].materialIndex).toBe(2);expect(validateMeshData(result).valid).toBe(true)})
+ it('supports centered and one-sided offsets and optional rims',()=>{const source=plane(),centered=solidifyMesh(source,solidify()),one=solidifyMesh(source,solidify({offset:-1,rim:false}));expect(centered.vertices[0][2]).toBeCloseTo(.1);expect(centered.vertices[4][2]).toBeCloseTo(-.1);expect(one.vertices[0][2]).toBeCloseTo(0);expect(one.vertices[4][2]).toBeCloseTo(-.2);expect(one.faces).toHaveLength(2)})
+ it('preserves closed cube topology, seam metadata and source immutability',()=>{const source=setEdgeSeams(createBoxMesh(),[0],true),snapshot=JSON.stringify(source),result=solidifyMesh(source,solidify());expect(result.vertices).toHaveLength(16);expect(result.faces).toHaveLength(12);expect(result.seams).toHaveLength(2);expect(validateMeshData(result).valid).toBe(true);expect(JSON.stringify(source)).toBe(snapshot)})
+ it('evaluates in the modifier stack and skips disabled modifiers',()=>{const source=createBoxMesh();expect(evaluateMeshModifiers(source,[solidify()]).faces).toHaveLength(12);expect(evaluateMeshModifiers(source,[solidify({enabled:false})])).toBe(source)})
+ it('rejects unsafe thickness, offset and rim settings',()=>{const source=createBoxMesh();expect(()=>evaluateMeshModifiers(source,[solidify({thickness:0})])).toThrow('greater than zero');expect(()=>evaluateMeshModifiers(source,[solidify({offset:1.1})])).toThrow('between -1 and 1');expect(()=>evaluateMeshModifiers(source,[solidify({rim:1 as unknown as boolean})])).toThrow('boolean')})
 })
