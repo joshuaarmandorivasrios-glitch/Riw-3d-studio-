@@ -150,7 +150,22 @@ test('3D cursor pivot rotates a selected object around the cursor and exposes cu
   await expect(page.getByRole('spinbutton', { name: 'position Y' })).toHaveValue('0')
 })
 
-test('mesh editing controls remain reachable in the Android-sized layout', async ({ page }) => {
+test('3D cursor can be placed by tapping the viewport ground without changing object selection', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Tools' }).click()
+  await page.getByRole('combobox', { name: 'Transform pivot' }).selectOption('cursor')
+  await page.getByRole('button', { name: 'Place 3D cursor' }).click()
+  const canvas = page.locator('canvas').first()
+  const bounds = await canvas.boundingBox()
+  expect(bounds).not.toBeNull()
+  await canvas.click({ position: { x: bounds!.width / 2, y: bounds!.height / 2 } })
+  const cursorY = Number(await page.getByLabel('3D cursor Y').first().inputValue())
+  expect(cursorY).toBeLessThan(-0.04)
+  expect(cursorY).toBeGreaterThan(-0.07)
+  await expect(page.getByRole('button', { name: 'Place 3D cursor' })).toHaveAttribute('aria-pressed', 'false')
+})
+
+ test('mesh editing controls remain reachable in the Android-sized layout', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Create' }).click()
   await page.getByRole('button', { name: /Cube/ }).click()
