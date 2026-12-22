@@ -1005,3 +1005,12 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Files: `src/geometry/mesh.test.ts`, `docs/MASTER_ROADMAP.md`, `PROJECT_LOG.md`.
 - No physical Android-device validation is claimed. PR #17 remains draft/unmerged and `main` remains untouched.
 - Next: verify the corrected Grid Fill phase, then begin the next substantial topology block (Knife geometry foundation, interaction preview/commit/cancel, and topology cleanup only where they can be implemented and tested safely).
+
+
+## 2026-12-22 — Knife tool: geometry and interactive workflow
+- Repaired escaped template-literal syntax in the first Knife kernel commit after GitHub Actions exposed TypeScript parser errors.
+- Geometry: the Knife kernel splits one convex planar face along a chord between two distinct boundary edges, inserts intersection vertices, interpolates face-corner UVs, retains material indices, remaps affected seam edges, rebuilds topology and validates an immutable result.
+- Viewport: added touch/mouse drag capture on the selected face, local-space stroke tracking, live dashed preview, pending green preview, pointer-cancel cleanup and camera-orbit suspension while drawing.
+- Workflow: added Start Knife, Confirm cut and Cancel controls. Confirmation applies through the scene history pipeline as one undoable operation; cancellation leaves the mesh unchanged.
+- Limits: one convex planar face with open boundary edges only. Multi-face strokes, concave polygons and connected shared-edge propagation remain future extensions and are not claimed.
+- Full latest-head GitHub Actions validation is required. No PR merge, no main-branch changes and no physical Android-device test claimed.
