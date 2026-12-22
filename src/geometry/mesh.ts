@@ -1927,6 +1927,17 @@ export function knifeCutFace(mesh: MeshData, faceIndex: number, start: Vec3, end
   const project = (point: Vec3): [number,number] => drop === 0 ? [point[1],point[2]] : drop === 1 ? [point[0],point[2]] : [point[0],point[1]]
   const cross2 = (a:[number,number],b:[number,number],c:[number,number]) => (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
   const projected = points.map(project)
+  const isInsideFace = (point:Vec3) => {
+    const [x,y]=project(point)
+    let inside=false
+    for(let i=0,j=projected.length-1;i<projected.length;j=i++){
+      const [xi,yi]=projected[i],[xj,yj]=projected[j]
+      const intersects=((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi)
+      if(intersects) inside=!inside
+    }
+    return inside
+  }
+  for(const point of [start,end]) if(!isInsideFace(point)) throw new Error('Knife endpoints must lie inside the selected face')
   let turn = 0
   for (let i=0;i<projected.length;i++) {
     const value = cross2(projected[i],projected[(i+1)%projected.length],projected[(i+2)%projected.length])
