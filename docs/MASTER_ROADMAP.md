@@ -217,13 +217,13 @@ Only promote an item from this section into the core roadmap if it introduces a 
 Current stack: React, TypeScript, Vite, Three.js / React Three Fiber / Drei, PWA, geometry kernel under `src/geometry`, editor in `src`, MCP server under `server`.
 
 Current branch: `feat/uv-workflow-sculpt-batch`.  
-Current head: pending commits for MCP topology tools (check GitHub before proceeding).  
+Current head: `4afe8e847bd6d40d54809a66388911866f1c1c80` (Grid Fill boundary-fixture correction; verify latest Actions before proceeding).  
 PR #17: open, draft, unmerged. Its current base is `feat/riw-ai-agent-foundation`.  
 Other draft PRs #15 and #16 remain open/unmerged.  
 `main` remains untouched.
 
 Latest CI evidence on current head:
-- Latest PR validation: GitHub Actions run #821 passed on commit `eaa10ab8b57f5bda779163b5db5c26070cd6a96d`; TypeScript, geometry tests, production build and Android-sized browser smoke tests all succeeded.  
+- Latest known PR validation before Grid Fill: run #821 passed on commit `eaa10ab8b57f5bda779163b5db5c26070cd6a96d`. Grid Fill run #833 exposed a test-fixture issue: the test selected both the inner hole and outer perimeter boundary loops. The fixture now selects only the eight edges of the rectangular hole and adds a regression asserting that disconnected multiple loops are rejected. Await a fresh full Actions run for the correction commit.  
 - Push run #788: success on previous documentation head.
 - PR run #789: success on previous documentation head.
 - TypeScript validation, geometry tests, production build and Android-sized browser smoke tests all passed.
@@ -240,7 +240,7 @@ Key source areas:
 
 ## 9. Next priorities (recommended order)
 
-1. Advance core mesh editing: axis-aligned Bisect with capped simple-loop cuts and rectangular quad Grid Fill are implemented; next add Knife strokes, loop-aware topology cleanup and modal preview. Direct face, vertex and edge deletion modes are implemented, with edge/vertex deletion explicitly removing incident faces.
+1. Advance core mesh editing: axis-aligned Bisect with capped simple-loop cuts and rectangular quad Grid Fill are implemented (Grid Fill test fixture correction awaiting CI); next add Knife strokes, loop-aware topology cleanup and modal preview. Direct face, vertex and edge deletion modes are implemented, with edge/vertex deletion explicitly removing incident faces.
 2. Improve modeling interaction: live modal preview, numeric input, constraints, snapping and cancellation.
 3. Expand modifier coverage (Solidify, weighted normals, decimate/remesh) while preserving non-destructive evaluation.
 4. Advance sculpting with symmetry, masks and remesh strategy.
