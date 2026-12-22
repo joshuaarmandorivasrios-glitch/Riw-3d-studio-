@@ -1144,7 +1144,7 @@ describe('delete selected vertices and edges', () => {
     expect(() => deleteSelectedVertices(source, [])).toThrow('at least one vertex')
     expect(() => deleteSelectedVertices(source, [0,0])).toThrow('duplicate')
     expect(() => deleteSelectedVertices(source, [99])).toThrow('out-of-range')
-    expect(() => deleteSelectedVertices(source, source.vertices.map((_, index) => index)).toThrow('every face')
+    expect(() => deleteSelectedVertices(source, source.vertices.map((_, index) => index))).toThrow('every face')
     expect(() => deleteSelectedEdges(source, [])).toThrow('at least one edge')
     expect(() => deleteSelectedEdges(source, [0,0])).toThrow('duplicate')
     expect(() => deleteSelectedEdges(source, [99])).toThrow('out-of-range')
