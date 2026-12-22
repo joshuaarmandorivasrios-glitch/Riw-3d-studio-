@@ -973,3 +973,13 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Files: `src/geometry/mesh.ts`, `src/geometry/mesh.test.ts`, `src/App.tsx`, `docs/MASTER_ROADMAP.md`.
 - Limitations: edge deletion removes adjacent faces; use Dissolve edges for supported coplanar face merging. Physical Android device validation remains outstanding.
 - Next: Knife/Bisect and Grid Fill as the next cohesive topology phase.
+
+
+## 2026-12-21 — Axis-aligned bisect and capped cut
+- Goal: add a real mesh-cut operation to the editor kernel and expose it in mesh edit mode.
+- Implementation: added `bisectMesh`, clipping every polygon to both sides of an axis-aligned plane, sharing edge intersections, interpolating face-corner UVs, validating one simple closed cut loop, and creating a planar cap. Both halves remain in the mesh.
+- UI: added X/Y/Z plane selection, signed plane offset and an undoable “Bisect and fill cut” action.
+- Safety limits: plane must cross the mesh without passing through existing vertices; the first implementation supports one simple closed intersection loop and rejects unsupported/multiple-loop cases.
+- Tests: box bisect topology, cap size, UV alignment, plane coordinates, source immutability and invalid plane rejection.
+- CI: pending on the new branch head; no physical Android device test claimed.
+- Next: Knife stroke cutting and Grid Fill; then modal preview/cancel and more general multi-loop bisect.
