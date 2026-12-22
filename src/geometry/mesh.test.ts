@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, mergeVerticesByDistance, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, setEdgeSeams, preserveEdgeSeams, unwrapSeamIslands, getUvIslandFaceGroups, inspectUvOverlaps, packUvIslands, projectCurvedUVs, sculptMesh, sculptMeshStroke, slideVertices, slideEdgeLoop, separateSelectedFaces, deleteSelectedFaces, validateMeshData, type MeshData } from './mesh'
+import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, mergeVerticesByDistance, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, setEdgeSeams, preserveEdgeSeams, unwrapSeamIslands, getUvIslandFaceGroups, inspectUvOverlaps, packUvIslands, projectCurvedUVs, sculptMesh, sculptMeshStroke, slideVertices, slideEdgeLoop, separateSelectedFaces, deleteSelectedFaces, deleteSelectedVertices, deleteSelectedEdges, validateMeshData, type MeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
   it('creates separate packed UV islands at marked seams and shares UVs across uncut edges', () => {
@@ -1096,6 +1096,60 @@ describe('delete selected faces', () => {
     expect(() => deleteSelectedFaces(source, [99])).toThrow('out-of-range')
     expect(() => deleteSelectedFaces(source, source.faces.map((_, index) => index))).toThrow('every face')
     expect(() => deleteSelectedFaces({ ...source, faces: [] }, [0])).toThrow('invalid mesh')
+  })
+})
+
+describe('delete selected vertices and edges', () => {
+  it('deletes selected vertices with incident faces and preserves surviving UV/material/seam data', () => {
+    const source = createBoxMesh()
+    source.faces[4].materialIndex = 2
+    const survivingFace = source.faces.find(face => !face.vertices.includes(0))!
+    const seam = source.edges.find(edge => survivingFace.vertices.includes(edge[0]) && survivingFace.vertices.includes(edge[1]))!
+    source.seams = [seam]
+    const original = structuredClone(source)
+    const affected = source.faces.filter(face => face.vertices.includes(0))
+    const result = deleteSelectedVertices(source, [0])
+    expect(source).toEqual(original)
+    expect(result.faces).toHaveLength(source.faces.length - affected.length)
+    expect(result.vertices).toHaveLength(7)
+    expect(result.vertices).not.toContainEqual(source.vertices[0])
+    expect(result.faces.map(face => face.uvs)).toEqual(source.faces.filter(face => !face.vertices.includes(0)).map(face => face.uvs))
+    expect(result.faces.map(face => face.materialIndex)).toEqual(source.faces.filter(face => !face.vertices.includes(0)).map(face => face.materialIndex))
+    expect(result.seams).toHaveLength(1)
+    expect(result.edges).toEqual(rebuildEdges(result.faces))
+    expect(validateMeshData(result).valid).toBe(true)
+  })
+
+  it('deletes selected edges together with adjacent faces while preserving unrelated topology', () => {
+    const source = createBoxMesh()
+    const edgeIndex = 0
+    const [a,b] = source.edges[edgeIndex]
+    const adjacent = (face: MeshData['faces'][number]) => face.vertices.some((vertex, corner) => {
+      const next = face.vertices[(corner + 1) % face.vertices.length]
+      return (vertex===a&&next===b)||(vertex===b&&next===a)
+    })
+    const unaffectedFace = source.faces.find(face => !adjacent(face))!
+    source.seams = [source.edges.find(edge => unaffectedFace.vertices.includes(edge[0]) && unaffectedFace.vertices.includes(edge[1]))!]
+    const affected = source.faces.filter(adjacent)
+    const result = deleteSelectedEdges(source, [edgeIndex])
+    expect(result.faces).toHaveLength(source.faces.length - affected.length)
+    expect(result.faces.map(face => face.uvs)).toEqual(source.faces.filter(face => !adjacent(face)).map(face => face.uvs))
+    expect(result.seams).toHaveLength(1)
+    expect(result.edges).toEqual(rebuildEdges(result.faces))
+    expect(validateMeshData(result).valid).toBe(true)
+  })
+
+  it('rejects empty, duplicate, out-of-range and whole-mesh destructive selections', () => {
+    const source = createBoxMesh()
+    expect(() => deleteSelectedVertices(source, [])).toThrow('at least one vertex')
+    expect(() => deleteSelectedVertices(source, [0,0])).toThrow('duplicate')
+    expect(() => deleteSelectedVertices(source, [99])).toThrow('out-of-range')
+    expect(() => deleteSelectedVertices(source, source.vertices.map((_, index) => index)).toThrow('every face')
+    expect(() => deleteSelectedEdges(source, [])).toThrow('at least one edge')
+    expect(() => deleteSelectedEdges(source, [0,0])).toThrow('duplicate')
+    expect(() => deleteSelectedEdges(source, [99])).toThrow('out-of-range')
+    expect(() => deleteSelectedEdges(source, source.edges.map((_, index) => index))).toThrow('every face')
+    expect(() => deleteSelectedEdges({ ...source, faces: [] }, [0])).toThrow('invalid mesh')
   })
 })
 
