@@ -290,6 +290,59 @@ describe('RIW 3D Studio MCP HTTP service', () => {
     }
   })
 
+  it('forwards all boundary topology tools to the editor bridge with validated parameters', async () => {
+    const socket = new WebSocket('ws://127.0.0.1:' + port + '/bridge')
+    await new Promise<void>((resolve, reject) => {
+      socket.once('open', resolve)
+      socket.once('error', reject)
+    })
+    socket.on('message', raw => {
+      const message = JSON.parse(raw.toString()) as { type?: string; id?: string; method?: string; params?: Record<string, unknown> }
+      if (message.type === 'request' && message.id && [
+        'mesh.dissolveCoplanarEdges',
+        'mesh.fillBoundaryLoop',
+        'mesh.bridgeBoundaryLoops',
+      ].includes(message.method ?? '')) {
+        socket.send(JSON.stringify({
+          type: 'response',
+          id: message.id,
+          result: { success: true, method: message.method, params: message.params },
+        }))
+      }
+    })
+    const operations = [
+      { tool: 'riw3d_mesh_dissolve_coplanar_edges', method: 'mesh.dissolveCoplanarEdges', args: { objectId: 'cube-1', edgeIndices: [2], tolerance: 0.00001 } },
+      { tool: 'riw3d_mesh_fill_boundary_loop', method: 'mesh.fillBoundaryLoop', args: { objectId: 'cube-1', edgeIndices: [0, 1, 2, 3] } },
+      { tool: 'riw3d_mesh_bridge_boundary_loops', method: 'mesh.bridgeBoundaryLoops', args: { objectId: 'cube-1', edgeIndices: [0, 1, 2, 3, 4, 5, 6, 7] } },
+    ]
+    try {
+      for (const [index, operation] of operations.entries()) {
+        const response = await postMcp(baseUrl, {
+          jsonrpc: '2.0',
+          id: 20 + index,
+          method: 'tools/call',
+          params: { name: operation.tool, arguments: operation.args },
+        })
+        expect(response.status).toBe(200)
+        const payload = parseRpcResponse(await response.text())
+        const result = payload.result as { content?: Array<{ text?: string }>; isError?: boolean }
+        expect(result.isError, result.content?.[0]?.text ?? operation.tool + ' returned no diagnostic content').not.toBe(true)
+        expect(result.content?.[0]?.text).toContain(operation.method)
+        expect(result.content?.[0]?.text).toContain('"edgeIndices"')
+      }
+      const invalid = await postMcp(baseUrl, {
+        jsonrpc: '2.0',
+        id: 24,
+        method: 'tools/call',
+        params: { name: 'riw3d_mesh_fill_boundary_loop', arguments: { objectId: 'cube-1', edgeIndices: [0, 1] } },
+      })
+      const invalidPayload = parseRpcResponse(await invalid.text())
+      expect((invalidPayload.result as { isError?: boolean }).isError).toBe(true)
+    } finally {
+      socket.close()
+    }
+  })
+
   it('forwards edge-loop and edge-ring selection seeds to the editor bridge', async () => {
     const socket = new WebSocket('ws://127.0.0.1:' + port + '/bridge')
     await new Promise<void>((resolve, reject) => {
