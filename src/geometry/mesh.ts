@@ -1645,6 +1645,137 @@ export function fillBoundaryLoop(mesh: MeshData, edgeIndices: number[]): MeshDat
  * Both loops must be simple, equal-sized, and use one shared material.
  * The operation creates quads only; it never inserts or moves source vertices.
  */
+
+/**
+ * Fill one rectangular, evenly subdivided boundary with a quad grid.
+ * Four strong corner turns define the patch; opposite sides must have equal
+ * segment counts. A Coons patch interpolates the four existing boundary arcs.
+ */
+export function gridFillBoundaryLoop(mesh: MeshData, edgeIndices: number[]): MeshData {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot grid-fill invalid mesh: ${validation.errors.join('; ')}`)
+  if (!Array.isArray(edgeIndices) || edgeIndices.length < 8) throw new Error('Grid Fill requires a boundary loop with at least eight edges')
+  if (edgeIndices.some(index => !Number.isInteger(index) || index < 0 || index >= mesh.edges.length)) throw new Error('Edge selection contains an out-of-range index')
+  if (new Set(edgeIndices).size !== edgeIndices.length) throw new Error('Edge selection contains duplicate indices')
+
+  const adjacency = new Map<number, number[]>()
+  const materialSet = new Set<number>()
+  for (const edgeIndex of edgeIndices) {
+    const [a, b] = mesh.edges[edgeIndex]
+    const key = edgeKey(a, b)
+    const incident: Array<{ from: number; to: number; materialIndex: number }> = []
+    for (const face of mesh.faces) for (let corner = 0; corner < face.vertices.length; corner++) {
+      const from = face.vertices[corner], to = face.vertices[(corner + 1) % face.vertices.length]
+      if (edgeKey(from, to) === key) incident.push({ from, to, materialIndex: face.materialIndex })
+    }
+    if (incident.length !== 1) throw new Error('Grid Fill requires boundary edges connected to exactly one face')
+    materialSet.add(incident[0].materialIndex)
+    adjacency.set(a, [...(adjacency.get(a) ?? []), b])
+    adjacency.set(b, [...(adjacency.get(b) ?? []), a])
+  }
+  if (materialSet.size !== 1) throw new Error('Grid Fill boundary must use one material')
+  if ([...adjacency.values()].some(neighbors => neighbors.length !== 2)) throw new Error('Grid Fill requires one simple boundary loop')
+
+  const start = Math.min(...adjacency.keys())
+  const loop = [start]
+  let previous = -1, current = start
+  while (loop.length <= edgeIndices.length) {
+    const next = (adjacency.get(current) ?? []).find(vertex => vertex !== previous)
+    if (next === undefined || next === start) break
+    if (loop.includes(next)) throw new Error('Grid Fill boundary intersects itself')
+    loop.push(next)
+    previous = current
+    current = next
+  }
+  if (loop.length !== edgeIndices.length || !(adjacency.get(current) ?? []).includes(start)) {
+    throw new Error('Grid Fill requires exactly one closed boundary loop')
+  }
+
+  const turnScores = loop.map((vertex, index) => {
+    const before = mesh.vertices[loop[(index - 1 + loop.length) % loop.length]]
+    const point = mesh.vertices[vertex]
+    const after = mesh.vertices[loop[(index + 1) % loop.length]]
+    const incoming: Vec3 = [point[0]-before[0],point[1]-before[1],point[2]-before[2]]
+    const outgoing: Vec3 = [after[0]-point[0],after[1]-point[1],after[2]-point[2]]
+    const a = Math.hypot(...incoming), b = Math.hypot(...outgoing)
+    if (a <= 1e-10 || b <= 1e-10) return 0
+    const dot = (incoming[0]*outgoing[0]+incoming[1]*outgoing[1]+incoming[2]*outgoing[2])/(a*b)
+    return 1 - Math.max(-1,Math.min(1,dot))
+  })
+  const corners = turnScores.map((score,index)=>({score,index})).sort((a,b)=>b.score-a.score).slice(0,4).sort((a,b)=>a.index-b.index)
+  if (corners.some(corner=>corner.score<0.2)) throw new Error('Grid Fill could not identify four clear boundary corners')
+  const cornerIndices = corners.map(corner=>corner.index)
+  if (new Set(cornerIndices).size!==4) throw new Error('Grid Fill requires four distinct corners')
+  const arcs: number[][] = []
+  for(let side=0;side<4;side++){
+    const arc=[loop[cornerIndices[side]]]
+    let cursor=cornerIndices[side]
+    const end=cornerIndices[(side+1)%4]
+    while(cursor!==end){
+      cursor=(cursor+1)%loop.length
+      arc.push(loop[cursor])
+      if(arc.length>loop.length) throw new Error('Grid Fill corner order is invalid')
+    }
+    arcs.push(arc)
+  }
+  const uSpans=arcs[0].length-1, vSpans=arcs[1].length-1
+  if(uSpans<2||vSpans<2) throw new Error('Grid Fill needs at least two segments on each side')
+  if(arcs[2].length-1!==uSpans||arcs[3].length-1!==vSpans) {
+    throw new Error('Grid Fill requires matching segment counts on opposite sides')
+  }
+
+  const vertices=mesh.vertices.map(point=>[...point] as Vec3)
+  const grid:number[][]=Array.from({length:uSpans+1},()=>Array(vSpans+1).fill(-1))
+  for(let i=0;i<=uSpans;i++){
+    grid[i][0]=arcs[0][i]
+    grid[i][vSpans]=arcs[2][uSpans-i]
+  }
+  for(let j=0;j<=vSpans;j++){
+    grid[0][j]=arcs[3][vSpans-j]
+    grid[uSpans][j]=arcs[1][j]
+  }
+  const p00=mesh.vertices[arcs[0][0]],p10=mesh.vertices[arcs[0][uSpans]]
+  const p11=mesh.vertices[arcs[1][vSpans]],p01=mesh.vertices[arcs[2][uSpans]]
+  const mix=(a:Vec3,b:Vec3,t:number):Vec3=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]
+  for(let i=1;i<uSpans;i++) for(let j=1;j<vSpans;j++){
+    const u=i/uSpans,v=j/vSpans
+    const bottom=mesh.vertices[arcs[0][i]],top=mesh.vertices[arcs[2][uSpans-i]]
+    const left=mesh.vertices[arcs[3][vSpans-j]],right=mesh.vertices[arcs[1][j]]
+    const bilinear=mix(mix(p00,p10,u),mix(p01,p11,u),v)
+    const point:Vec3=[0,0,0]
+    for(let axis=0;axis<3;axis++) point[axis]=(1-v)*bottom[axis]+v*top[axis]+(1-u)*left[axis]+u*right[axis]-bilinear[axis]
+    grid[i][j]=vertices.length
+    vertices.push(point)
+  }
+  const newFaces:MeshFace[]=[]
+  for(let i=0;i<uSpans;i++) for(let j=0;j<vSpans;j++){
+    const ids=[grid[i][j],grid[i+1][j],grid[i+1][j+1],grid[i][j+1]]
+    const points=ids.map(index=>vertices[index])
+    const normal:Vec3=[0,0,0]
+    for(let k=0;k<4;k++){
+      const a=points[k],b=points[(k+1)%4]
+      normal[0]+=(a[1]-b[1])*(a[2]+b[2])
+      normal[1]+=(a[2]-b[2])*(a[0]+b[0])
+      normal[2]+=(a[0]-b[0])*(a[1]+b[1])
+    }
+    const magnitude=Math.hypot(...normal)
+    if(magnitude<=1e-10) throw new Error('Grid Fill generated a degenerate quad')
+    const axis=Math.abs(normal[0])>=Math.abs(normal[1])&&Math.abs(normal[0])>=Math.abs(normal[2])?0:Math.abs(normal[1])>=Math.abs(normal[2])?1:2
+    const uvAxes=axis===0?[1,2]:axis===1?[0,2]:[0,1]
+    const minU=Math.min(...points.map(point=>point[uvAxes[0]])),maxU=Math.max(...points.map(point=>point[uvAxes[0]]))
+    const minV=Math.min(...points.map(point=>point[uvAxes[1]])),maxV=Math.max(...points.map(point=>point[uvAxes[1]]))
+    newFaces.push({vertices:ids,uvs:points.map(point=>[(point[uvAxes[0]]-minU)/Math.max(maxU-minU,1e-10),(point[uvAxes[1]]-minV)/Math.max(maxV-minV,1e-10)] as Vec2),materialIndex:[...materialSet][0]})
+  }
+  const faces=[...mesh.faces.map(face=>({vertices:[...face.vertices],uvs:face.uvs.map(uv=>[...uv] as Vec2),materialIndex:face.materialIndex})),...newFaces]
+  const edges=rebuildEdges(faces)
+  const edgeSet=new Set(edges.map(([a,b])=>edgeKey(a,b)))
+  const seams=(mesh.seams??[]).filter(([a,b])=>edgeSet.has(edgeKey(a,b))).map(([a,b])=>a<b?[a,b] as Edge:[b,a] as Edge)
+  const result:MeshData={name:mesh.name,vertices,edges,faces,seams}
+  const resultValidation=validateMeshData(result)
+  if(!resultValidation.valid) throw new Error(`Grid Fill produced invalid topology: ${resultValidation.errors.join('; ')}`)
+  return result
+}
+
 export function bridgeBoundaryLoops(mesh: MeshData, edgeIndices: number[]): MeshData {
   const sourceValidation = validateMeshData(mesh)
   if (!sourceValidation.valid) throw new Error(`Cannot bridge invalid mesh: ${sourceValidation.errors.join('; ')}`)
