@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { triangulateMesh, type MeshData } from '../geometry/mesh'
 
 export type TransformableObject = {
   id: string
@@ -66,11 +67,7 @@ export function shouldCommitTransformDrag(cancelled: boolean): boolean {
 
 
 export type GeometrySnapTarget = 'vertex' | 'edge' | 'face'
-export type GeometrySnapMesh = {
-  vertices: [number, number, number][]
-  edges: [number, number][]
-  faces: { vertices: number[] }[]
-}
+export type GeometrySnapMesh = MeshData
 
 /**
  * Find the nearest point on a mesh in world space. Edge and triangle
@@ -131,17 +128,15 @@ export function findNearestGeometryPoint(
       consider(start.add(segment.multiplyScalar(t)))
     }
   } else {
-    for (const face of mesh.faces) {
-      if (face.vertices.length < 3) continue
-      const first = worldVertex(face.vertices[0])
-      if (!first) continue
-      for (let index = 1; index < face.vertices.length - 1; index++) {
-        const second = worldVertex(face.vertices[index])
-        const third = worldVertex(face.vertices[index + 1])
-        if (!second || !third) continue
-        const triangle = new THREE.Triangle(first, second, third)
-        consider(triangle.closestPointToPoint(origin, new THREE.Vector3()))
-      }
+    // Use the mesh kernel's ear-clipping triangulation so concave polygons
+    // never produce snap candidates in the empty space outside their surface.
+    const triangles = triangulateMesh(mesh).positions
+    for (let index = 0; index + 8 < triangles.length; index += 9) {
+      const first = new THREE.Vector3(...triangles.slice(index, index + 3) as [number, number, number]).applyMatrix4(matrix)
+      const second = new THREE.Vector3(...triangles.slice(index + 3, index + 6) as [number, number, number]).applyMatrix4(matrix)
+      const third = new THREE.Vector3(...triangles.slice(index + 6, index + 9) as [number, number, number]).applyMatrix4(matrix)
+      const triangle = new THREE.Triangle(first, second, third)
+      consider(triangle.closestPointToPoint(origin, new THREE.Vector3()))
     }
   }
 
