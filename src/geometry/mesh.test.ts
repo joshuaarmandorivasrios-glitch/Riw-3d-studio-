@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, mergeVerticesByDistance, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, setEdgeSeams, preserveEdgeSeams, unwrapSeamIslands, getUvIslandFaceGroups, inspectUvOverlaps, packUvIslands, projectCurvedUVs, sculptMesh, sculptMeshStroke, slideVertices, slideEdgeLoop, separateSelectedFaces, validateMeshData, type MeshData } from './mesh'
+import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, mergeVerticesByDistance, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, setEdgeSeams, preserveEdgeSeams, unwrapSeamIslands, getUvIslandFaceGroups, inspectUvOverlaps, packUvIslands, projectCurvedUVs, sculptMesh, sculptMeshStroke, slideVertices, slideEdgeLoop, separateSelectedFaces, deleteSelectedFaces, validateMeshData, type MeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
   it('creates separate packed UV islands at marked seams and shares UVs across uncut edges', () => {
@@ -1050,6 +1050,53 @@ describe('sculpt brush kernel', () => {
 })
 
 
+
+describe('delete selected faces', () => {
+  it('deletes selected polygons, compacts unused vertices and preserves surviving face data', () => {
+    const source = createBoxMesh()
+    source.faces[1].materialIndex = 3
+    source.seams = [[0, 1], [0, 4]]
+    const original = structuredClone(source)
+    const result = deleteSelectedFaces(source, [0])
+    expect(source).toEqual(original)
+    expect(result.faces).toHaveLength(5)
+    expect(result.vertices).toHaveLength(8)
+    expect(result.edges).toEqual(rebuildEdges(result.faces))
+    expect(result.faces).toEqual(source.faces.slice(1))
+    expect(result.faces[0].materialIndex).toBe(3)
+    expect(result.seams).toBeDefined()
+    expect(result.seams?.every(([a, b]) => result.edges.some(([x, y]) => x === a && y === b || x === b && y === a))).toBe(true)
+    expect(validateMeshData(result)).toEqual({ valid: true, errors: [] })
+  })
+
+  it('remaps compacted vertex indices and keeps face-corner UVs aligned', () => {
+    const source: MeshData = {
+      name: 'delete leading face',
+      vertices: [[-2,0,0],[0,0,0],[0,1,0],[-2,1,0],[2,0,0],[2,1,0]],
+      faces: [
+        { vertices: [0,1,2,3], uvs: [[0,0],[1,0],[1,1],[0,1]], materialIndex: 0 },
+        { vertices: [1,4,5,2], uvs: [[0.1,0.2],[0.8,0.2],[0.8,0.9],[0.1,0.9]], materialIndex: 2 },
+      ],
+      edges: [],
+      seams: [[1,4]],
+    }
+    source.edges = rebuildEdges(source.faces)
+    const result = deleteSelectedFaces(source, [0])
+    expect(result.vertices).toEqual([[0,0,0],[2,0,0],[2,1,0],[0,1,0]])
+    expect(result.faces[0]).toEqual({ vertices: [0,1,2,3], uvs: source.faces[1].uvs, materialIndex: 2 })
+    expect(result.seams).toEqual([[0,1]])
+    expect(validateMeshData(result).valid).toBe(true)
+  })
+
+  it('rejects empty, duplicate, out-of-range, whole-mesh and invalid-mesh input', () => {
+    const source = createBoxMesh()
+    expect(() => deleteSelectedFaces(source, [])).toThrow('at least one face')
+    expect(() => deleteSelectedFaces(source, [0,0])).toThrow('duplicate')
+    expect(() => deleteSelectedFaces(source, [99])).toThrow('out-of-range')
+    expect(() => deleteSelectedFaces(source, source.faces.map((_, index) => index))).toThrow('every face')
+    expect(() => deleteSelectedFaces({ ...source, faces: [] }, [0])).toThrow('invalid mesh')
+  })
+})
 
 describe('separate selected faces into a new mesh', () => {
   it('creates two compact valid meshes and preserves face UVs and material assignments', () => {
