@@ -134,7 +134,7 @@ test('professional transforms expose global/local orientation, axis constraints,
   await page.getByRole('spinbutton', { name: 'rotation Z' }).press('Enter')
   await expect(page.getByRole('spinbutton', { name: 'rotation Z' })).toHaveValue('90')
   await page.getByRole('spinbutton', { name: 'Duplicate count' }).fill('3')
-  await page.getByRole('spinbutton', { name: 'Duplicate offset' }).fill('2')
+  await page.getByRole('spinbutton', { name: 'Duplicate offset', exact: true }).fill('2')
   await page.getByRole('spinbutton', { name: 'Duplicate offset Y' }).fill('3')
   await page.getByRole('spinbutton', { name: 'Duplicate offset Z' }).fill('4')
   await page.getByRole('button', { name: 'Duplicate 3 objects' }).click()
