@@ -948,3 +948,14 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Added an end-to-end MCP HTTP/WebSocket test that invokes all three registered tools, verifies their exact editor bridge methods and confirms their edge-index parameters are forwarded.
 - Added a schema rejection check for a boundary fill request with fewer than three edges.
 - The two CI runs for the preceding implementation commit both passed TypeScript validation, geometry tests, production build and Android-sized browser smoke tests. This new forwarding test requires a fresh CI run before it is considered validated.
+
+## 2026-12-21 — Direct selected-face deletion
+
+- Goal: add a real mesh-editing delete operation directly in the editor, not only through the future agent interface.
+- Implementation: added immutable `deleteSelectedFaces` geometry operation. It rejects empty, duplicate, invalid and whole-mesh selections; removes selected polygons; compacts surviving vertex indices; rebuilds unique edges; and remaps only surviving UV seam edges. Face-corner UVs and material indices are retained.
+- UI: added **Delete selected faces** in face-selection mode. It is disabled when no faces are selected or when the selection would delete the entire mesh. The operation commits through existing scene history/undo and clears stale face selection.
+- Tests: added regression coverage for source immutability, topology compaction, UV/material preservation, seam remapping and invalid selections. CI for this feature is pending.
+- Previous milestone evidence: MCP forwarding tests for dissolve/fill/bridge passed on Actions push run 50934605925 and PR run 50934616000, including TypeScript, geometry, production build and Android-sized browser smoke tests.
+- Files: `src/geometry/mesh.ts`, `src/geometry/mesh.test.ts`, `src/App.tsx`, `docs/MASTER_ROADMAP.md`.
+- Limitations: this adds face deletion only; vertex/edge delete modes and knife/bisect are still outstanding. Browser viewport CI is not physical Android validation.
+- Next: wait for CI; then add delete-edge modes with explicit topology semantics and tests.
