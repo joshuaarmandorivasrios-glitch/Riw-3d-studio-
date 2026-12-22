@@ -3387,14 +3387,11 @@ export function knifeCutSurfacePolyline(mesh: MeshData, samples: KnifeSurfaceSam
     hits.set(key,{index,t,point:[...point]})
     return key
   }
-  const transitionsByFace = new Map<number, string[]>()
   for(const transition of trace.transitions) {
     const key=edgeKey(transition.edge[0],transition.edge[1])
     const fromKey=addHit(transition.fromFace,transition.point)
     const toKey=addHit(transition.toFace,transition.point)
     if(fromKey!==key||toKey!==key) throw new Error('Surface Knife transition does not resolve to its shared edge')
-    transitionsByFace.set(transition.fromFace,[...(transitionsByFace.get(transition.fromFace)??[]),key])
-    transitionsByFace.set(transition.toFace,[...(transitionsByFace.get(transition.toFace)??[]),key])
   }
   for(const path of trace.facePaths) {
     const first=addHit(path.faceIndex,path.points[0]),last=addHit(path.faceIndex,path.points[path.points.length-1])
