@@ -119,6 +119,26 @@ test('editor loads and creates a primitive from the create sheet', async ({ page
   await expect(page.getByText('2 OBJECTS')).toBeVisible()
 })
 
+test('professional transforms expose global/local orientation, axis constraints, degree entry and batch duplication', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Tools' }).click()
+  const orientation = page.getByRole('group', { name: 'Transform orientation' })
+  await expect(orientation.getByRole('button', { name: 'Global' })).toHaveAttribute('aria-pressed', 'true')
+  await orientation.getByRole('button', { name: 'Local' }).click()
+  await expect(orientation.getByRole('button', { name: 'Local' })).toHaveAttribute('aria-pressed', 'true')
+  const axes = page.getByRole('group', { name: 'Transform axis constraints' })
+  await axes.getByRole('button', { name: 'Constrain Y axis' }).click()
+  await expect(axes.getByRole('button', { name: 'Constrain Y axis' })).toHaveAttribute('aria-pressed', 'false')
+  await axes.getByRole('button', { name: 'Constrain Y axis' }).click()
+  await page.getByRole('spinbutton', { name: 'rotation Z' }).fill('90')
+  await page.getByRole('spinbutton', { name: 'rotation Z' }).press('Enter')
+  await expect(page.getByRole('spinbutton', { name: 'rotation Z' })).toHaveValue('90')
+  await page.getByRole('spinbutton', { name: 'Duplicate count' }).fill('3')
+  await page.getByRole('spinbutton', { name: 'Duplicate offset' }).fill('2')
+  await page.getByRole('button', { name: 'Duplicate 3 objects' }).click()
+  await expect(page.getByText('4 OBJECTS')).toBeVisible()
+})
+
 test('mesh editing controls remain reachable in the Android-sized layout', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Create' }).click()
