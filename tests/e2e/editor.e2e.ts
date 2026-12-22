@@ -232,7 +232,7 @@ test('3D cursor placement on a mesh surface preserves the selected object', asyn
     const clientY = rect.top + rect.height * 0.44
     const pointer = (type: 'pointerdown' | 'pointerup') => new PointerEvent(type, {
       bubbles: true,
-      pointerId: 2,
+      pointerId: 1,
       pointerType: 'touch',
       isPrimary: true,
       clientX,
