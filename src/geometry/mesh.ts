@@ -2109,6 +2109,91 @@ export function knifeCutFacePolyline(mesh: MeshData, faceIndex: number, stroke: 
 }
 
 
+
+/**
+ * Cut a sampled polyline through a connected coplanar patch of convex faces.
+ * Each traversed face must be crossed once from boundary to boundary. Shared
+ * edge intersections are welded and UVs are interpolated per face corner.
+ */
+export function knifeCutCoplanarPatchPolyline(mesh: MeshData, startFaceIndex: number, stroke: Vec3[]): MeshData {
+  const validation=validateMeshData(mesh)
+  if(!validation.valid)throw new Error(`Cannot knife-cut invalid mesh: ${validation.errors.join('; ')}`)
+  if(!Number.isInteger(startFaceIndex)||startFaceIndex<0||startFaceIndex>=mesh.faces.length)throw new Error('Knife start face index is out of range')
+  if(!Array.isArray(stroke)||stroke.length<2||stroke.length>128||stroke.some(point=>!Array.isArray(point)||point.length!==3||!point.every(Number.isFinite)))throw new Error('Knife polyline requires 2 to 128 valid samples')
+  const base=mesh.faces[startFaceIndex],normal=faceNormal(mesh,base),origin=mesh.vertices[base.vertices[0]]
+  const scale=Math.max(1,...mesh.vertices.map(point=>Math.hypot(point[0]-origin[0],point[1]-origin[1],point[2]-origin[2]))),eps=scale*1e-7
+  const planeDistance=(point:Vec3)=>(point[0]-origin[0])*normal[0]+(point[1]-origin[1])*normal[1]+(point[2]-origin[2])*normal[2]
+  if(stroke.some(point=>Math.abs(planeDistance(point))>eps))throw new Error('Knife polyline must remain on the starting face plane')
+  if(stroke.some((point,i)=>i>0&&Math.hypot(point[0]-stroke[i-1][0],point[1]-stroke[i-1][1],point[2]-stroke[i-1][2])<eps))throw new Error('Knife polyline contains duplicate consecutive points')
+  const drop=Math.abs(normal[0])>Math.abs(normal[1])&&Math.abs(normal[0])>Math.abs(normal[2])?0:Math.abs(normal[1])>Math.abs(normal[2])?1:2
+  const project=(p:Vec3):[number,number]=>drop===0?[p[1],p[2]]:drop===1?[p[0],p[2]]:[p[0],p[1]]
+  const cross=(a:[number,number],b:[number,number])=>a[0]*b[1]-a[1]*b[0]
+  const distance2=(a:[number,number],b:[number,number])=>Math.hypot(a[0]-b[0],a[1]-b[1])
+  const edgeFaces=new Map<string,number[]>()
+  mesh.faces.forEach((face,fi)=>face.vertices.forEach((a,i)=>{const key=edgeKey(a,face.vertices[(i+1)%face.vertices.length]);edgeFaces.set(key,[...(edgeFaces.get(key)??[]),fi])}))
+  if([...edgeFaces.values()].some(list=>list.length>2))throw new Error('Knife cannot traverse non-manifold topology')
+  const coplanar=(fi:number)=>{const face=mesh.faces[fi];let n:Vec3;try{n=faceNormal(mesh,face)}catch{return false};return Math.abs(Math.abs(n[0]*normal[0]+n[1]*normal[1]+n[2]*normal[2])-1)<=1e-6&&face.vertices.every(index=>Math.abs(planeDistance(mesh.vertices[index]))<=eps)}
+  const patch=new Set<number>([startFaceIndex]),queue=[startFaceIndex]
+  while(queue.length){const fi=queue.shift()!,face=mesh.faces[fi];for(let i=0;i<face.vertices.length;i++){const adjacent=edgeFaces.get(edgeKey(face.vertices[i],face.vertices[(i+1)%face.vertices.length]))??[];for(const next of adjacent)if(!patch.has(next)&&coplanar(next)){patch.add(next);queue.push(next)}}}
+  const boundaryEdges=new Set<string>(),facePolygons=new Map<number,[number,number][]>(),faceSigns=new Map<number,number>()
+  for(const fi of patch){const face=mesh.faces[fi],polygon=face.vertices.map(index=>project(mesh.vertices[index]));let area=0,turn=0
+    for(let i=0;i<polygon.length;i++){const a=polygon[i],b=polygon[(i+1)%polygon.length],c=polygon[(i+2)%polygon.length];area+=a[0]*b[1]-a[1]*b[0];const v=(b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0]);if(Math.abs(v)<=eps*eps)throw new Error('Knife patch requires strictly convex faces');if(turn&&Math.sign(v)!==turn)throw new Error('Knife patch supports convex faces only');turn=Math.sign(v)}
+    if(Math.abs(area)<=eps*eps)throw new Error('Knife patch contains a degenerate face')
+    facePolygons.set(fi,polygon);faceSigns.set(fi,Math.sign(area))
+    for(let i=0;i<face.vertices.length;i++){const key=edgeKey(face.vertices[i],face.vertices[(i+1)%face.vertices.length]);if((edgeFaces.get(key)??[]).filter(index=>patch.has(index)).length===1)boundaryEdges.add(key)}
+  }
+  const projected=stroke.map(project),facePaths=new Map<number,[number,number][]>()
+  for(const fi of patch){const polygon=facePolygons.get(fi)!,sign=faceSigns.get(fi)!,path:[number,number][]=[]
+    for(let si=0;si<projected.length-1;si++){const a=projected[si],b=projected[si+1],delta:[number,number]=[b[0]-a[0],b[1]-a[1]];let t0=0,t1=1,visible=true
+      for(let ei=0;ei<polygon.length;ei++){const p=polygon[ei],q=polygon[(ei+1)%polygon.length],edge:[number,number]=[q[0]-p[0],q[1]-p[1]],f0=sign*cross(edge,[a[0]-p[0],a[1]-p[1]]),f1=sign*cross(edge,[b[0]-p[0],b[1]-p[1]]);if(f0< -eps&&f1< -eps){visible=false;break}if(f0< -eps||f1< -eps){const t=( -eps-f0)/(f1-f0);if(f0< -eps)t0=Math.max(t0,t);else t1=Math.min(t1,t)}}
+      if(!visible||t1<t0+1e-9)continue
+      const from:[number,number]=[a[0]+delta[0]*t0,a[1]+delta[1]*t0],to:[number,number]=[a[0]+delta[0]*t1,a[1]+delta[1]*t1]
+      if(path.length===0)path.push(from,to)
+      else if(distance2(path[path.length-1],from)<=eps*3){if(distance2(path[path.length-1],to)>eps)path.push(to)}
+      else throw new Error('Knife polyline enters the same face more than once; split the stroke into separate cuts')
+    }
+    if(path.length){if(path.length<2||distance2(path[0],path[path.length-1])<=eps)throw new Error('Knife polyline touches a face tangentially');facePaths.set(fi,path)}
+  }
+  if(facePaths.size===0)throw new Error('Knife polyline does not cross the coplanar patch')
+  const endpointFor=(fi:number,p:[number,number])=>{const face=mesh.faces[fi],polygon=facePolygons.get(fi)!,matches:Array<{edge:number;t:number;key:string}>=[]
+    for(let i=0;i<polygon.length;i++){const a=polygon[i],b=polygon[(i+1)%polygon.length],dx=b[0]-a[0],dy=b[1]-a[1],length2=dx*dx+dy*dy,t=((p[0]-a[0])*dx+(p[1]-a[1])*dy)/length2;if(t<=1e-6||t>=1-1e-6)continue;if(Math.hypot(p[0]-a[0]-dx*t,p[1]-a[1]-dy*t)<=eps*3)matches.push({edge:i,t,key:edgeKey(face.vertices[i],face.vertices[(i+1)%face.vertices.length])})}
+    if(matches.length!==1)throw new Error('Knife path must cross face edges away from existing vertices')
+    return matches[0]
+  }
+  type BoundaryHit={key:string;index:number;t:number;point:Vec3}
+  const hits=new Map<string,BoundaryHit>(),faceEnds=new Map<number,[BoundaryHit,BoundaryHit]>()
+  for(const [fi,path] of facePaths){const first=endpointFor(fi,path[0]),last=endpointFor(fi,path[path.length-1]);if(first.key===last.key)throw new Error('Knife path must enter and leave a face through distinct edges')
+    const pair:[BoundaryHit,BoundaryHit]=[first,last].map((hit,k)=>{const face=mesh.faces[fi],a=face.vertices[hit.edge],b=face.vertices[(hit.edge+1)%face.vertices.length],canonicalT=a<b?hit.t:1-hit.t,point:Vec3=[stroke[0][0],stroke[0][1],stroke[0][2]];const source=path[k===0?0:path.length-1];point[drop===0?1:0]=source[0];point[drop===0?2:drop===1?2:1]=source[1];if(drop===0)point[0]=origin[0]-(normal[1]*(point[1]-origin[1])+normal[2]*(point[2]-origin[2]))/normal[0];else if(drop===1)point[1]=origin[1]-(normal[0]*(point[0]-origin[0])+normal[2]*(point[2]-origin[2]))/normal[1];else point[2]=origin[2]-(normal[0]*(point[0]-origin[0])+normal[1]*(point[1]-origin[1]))/normal[2];const unique=hit.key+'@'+Math.round(canonicalT*1e8);let stored=hits.get(unique);if(!stored){stored={key:hit.key,index:-1,t:canonicalT,point};hits.set(unique,stored)}return stored}) as [BoundaryHit,BoundaryHit]
+    faceEnds.set(fi,pair)
+  }
+  const outer=[...hits.values()].filter(hit=>boundaryEdges.has(hit.key))
+  if(outer.length!==2||!outer.some(hit=>distance2(project(hit.point),projected[0])<=eps*3)||!outer.some(hit=>distance2(project(hit.point),projected[projected.length-1])<=eps*3))throw new Error('Knife polyline must start and end on two distinct coplanar patch boundary edges')
+  const vertices=mesh.vertices.map(point=>[...point] as Vec3)
+  for(const hit of hits.values()){hit.index=vertices.length;vertices.push([...hit.point])}
+  const faces:MeshFace[]=[]
+  const uvAt=(fi:number,p:[number,number]):Vec2=>{const face=mesh.faces[fi],polygon=facePolygons.get(fi)!,a=polygon[0],ua=face.uvs[0];for(let i=1;i<polygon.length-1;i++){const b=polygon[i],c=polygon[i+1],den=cross([b[0]-a[0],b[1]-a[1]],[c[0]-a[0],c[1]-a[1]]);if(Math.abs(den)<=eps*eps)continue;const wb=cross([p[0]-a[0],p[1]-a[1]],[c[0]-a[0],c[1]-a[1]])/den,wc=cross([b[0]-a[0],b[1]-a[1]],[p[0]-a[0],p[1]-a[1]])/den,wa=1-wb-wc;if(wa>=-1e-6&&wb>=-1e-6&&wc>=-1e-6)return [ua[0]*wa+face.uvs[i][0]*wb+face.uvs[i+1][0]*wc,ua[1]*wa+face.uvs[i][1]*wb+face.uvs[i+1][1]*wc]}throw new Error('Knife could not interpolate face UVs')}
+  for(let fi=0;fi<mesh.faces.length;fi++){const face=mesh.faces[fi],path=facePaths.get(fi);if(!path){faces.push({vertices:[...face.vertices],uvs:face.uvs.map(uv=>[...uv] as Vec2),materialIndex:face.materialIndex});continue}
+    const ends=faceEnds.get(fi)!,corners:Array<{index:number;uv:Vec2}>=[]
+    for(let i=0;i<face.vertices.length;i++){const a=face.vertices[i],b=face.vertices[(i+1)%face.vertices.length];corners.push({index:a,uv:[...face.uvs[i]]});const hit=[...ends].find(item=>item.key===edgeKey(a,b));if(hit){const t=a<b?hit.t:1-hit.t,next=face.uvs[(i+1)%face.uvs.length];corners.push({index:hit.index,uv:[face.uvs[i][0]+(next[0]-face.uvs[i][0])*t,face.uvs[i][1]+(next[1]-face.uvs[i][1])*t]})}}
+    const first=corners.findIndex(c=>c.index===ends[0].index),last=corners.findIndex(c=>c.index===ends[1].index);if(first<0||last<0)throw new Error('Knife could not reconstruct a face boundary')
+    const walk=(from:number,to:number)=>{const out:Array<{index:number;uv:Vec2}>=[];let at=from;while(true){out.push(corners[at]);if(at===to)break;at=(at+1)%corners.length;if(out.length>corners.length)throw new Error('Knife face reconstruction failed')}return out}
+    const left=walk(first,last),right=walk(last,first),middle=path.slice(1,-1)
+    left.push(...middle.slice().reverse().map(point=>({index:vertices.length+0,uv:[0,0] as Vec2})))
+    const interiorIndices:number[]=[]
+    for(const point of middle){const world:Vec3=drop===0?[0,point[0],point[1]]:drop===1?[point[0],0,point[1]]:[point[0],point[1],0];if(drop===0)world[0]=origin[0]-(normal[1]*(world[1]-origin[1])+normal[2]*(world[2]-origin[2]))/normal[0];else if(drop===1)world[1]=origin[1]-(normal[0]*(world[0]-origin[0])+normal[2]*(world[2]-origin[2]))/normal[1];else world[2]=origin[2]-(normal[0]*(world[0]-origin[0])+normal[1]*(world[1]-origin[1]))/normal[2];interiorIndices.push(vertices.length);vertices.push(world)}
+    left.splice(left.length-middle.length,middle.length,...middle.slice().reverse().map((point,i)=>({index:interiorIndices[interiorIndices.length-1-i],uv:uvAt(fi,point)})))
+    right.push(...middle.map((point,i)=>({index:interiorIndices[i],uv:uvAt(fi,point)})))
+    if(left.length<3||right.length<3)throw new Error('Knife path would create a degenerate face')
+    faces.push({vertices:left.map(c=>c.index),uvs:left.map(c=>[...c.uv] as Vec2),materialIndex:face.materialIndex},{vertices:right.map(c=>c.index),uvs:right.map(c=>[...c.uv] as Vec2),materialIndex:face.materialIndex})
+  }
+  const seams:Edge[]=[]
+  for(const [a,b] of mesh.seams??[]){const hit=[...hits.values()].find(item=>item.key===edgeKey(a,b));if(hit)seams.push([a,hit.index],[hit.index,b]);else seams.push([a,b])}
+  const result:MeshData={name:mesh.name,vertices,faces,edges:rebuildEdges(faces),seams}
+  const resultValidation=validateMeshData(result)
+  if(!resultValidation.valid)throw new Error(`Knife polyline produced invalid topology: ${resultValidation.errors.join('; ')}`)
+  return result
+}
+
 /**
  * Cut a straight stroke through a connected coplanar patch of convex faces.
  * Shared-edge intersections are represented by one vertex and each face keeps
