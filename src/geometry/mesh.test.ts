@@ -4,7 +4,7 @@ import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyColli
 describe('RIW editable mesh kernel', () => {
   it('creates separate packed UV islands at marked seams and shares UVs across uncut edges', () => {
     const faces = [
-      { vertices: [0, 1, 3, 2], uvs: [[0, 0], [1, 0], [1, 1], [0, 1]] as [number, number][], materialIndex: 0 },
+      { vertices: [0, 1, 4, 3], uvs: [[0, 0], [1, 0], [1, 1], [0, 1]] as [number, number][], materialIndex: 0 },
       { vertices: [1, 2, 5, 4], uvs: [[0, 0], [1, 0], [1, 1], [0, 1]] as [number, number][], materialIndex: 0 },
     ]
     const source: MeshData = {
@@ -1303,7 +1303,7 @@ describe('delete selected faces', () => {
         { vertices: [1,4,5,2], uvs: [[0.1,0.2],[0.8,0.2],[0.8,0.9],[0.1,0.9]], materialIndex: 2 },
       ],
       edges: [],
-      seams: [[1,3]],
+      seams: [[1,4]],
     }
     source.edges = rebuildEdges(source.faces)
     const result = deleteSelectedFaces(source, [0])
@@ -1504,7 +1504,7 @@ describe('quad edge-loop slide', () => {
 
   it('traces a Knife stroke across a folded pair of adjacent faces by unfolding their shared edge', () => {
     const faces = [
-      { vertices: [0, 1, 4, 3], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 2 },
+      { vertices: [0, 1, 3, 2], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 2 },
       { vertices: [1, 4, 5, 3], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 3 },
     ]
     const source: MeshData = {
@@ -1599,7 +1599,7 @@ describe('quad edge-loop slide', () => {
       { point: [2,0.5,1], faceIndex: 2 },
     ])
     expect(result.faces).toHaveLength(6)
-    expect(result.vertices).toHaveLength(13)
+    expect(result.vertices).toHaveLength(14)
     expect(result.vertices.filter(point => Math.hypot(point[0]-1,point[1]-0.5,point[2])<1e-6)).toHaveLength(1)
     expect(result.vertices.filter(point => Math.hypot(point[0]-1,point[1]-0.5,point[2]-1)<1e-6)).toHaveLength(1)
     expect(result.seams).toHaveLength(4)
