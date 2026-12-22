@@ -2,7 +2,7 @@
 
 > Source of truth for the product scope, Blender-parity plan, mobile hardware targets, implementation status and next work. Read this document and `PROJECT_LOG.md` before continuing in a new chat. Update both whenever a major capability is implemented. This is a roadmap, not a claim that RIW already matches Blender.
 
-Last reviewed: 2026-12-21  
+Last reviewed: 2026-12-22  
 Repository: https://github.com/joshuaarmandorivasrios-glitch/Riw-3d-studio-  
 Active branch: `feat/uv-workflow-sculpt-batch`  
 Current PR: #17 (draft, open, unmerged; base is `feat/riw-ai-agent-foundation`).  
@@ -54,7 +54,7 @@ Indicative track estimates (qualitative planning estimates; not additive):
 - Physics/simulation: 0%
 - Advanced rendering/compositing/nodes: 0%
 
-Recent milestones: boundary/topology operations include dissolve coplanar edges, fill one boundary loop, bridge two boundary loops, Grid Fill, Bisect and direct face/vertex/edge deletion. Knife now supports interactive single-face cuts, connected coplanar convex patches, sampled curved coplanar paths and surface-following traversal across connected folded planar convex faces. The latest source and safety guard passed full GitHub Actions run #939 (run ID `51105634479`), including TypeScript, geometry tests, production build and Android-sized browser smoke tests. The UI E2E test covers mobile Knife controls and safe cancellation; it does not simulate a full pointer-drawn surface cut on physical Android hardware. Non-planar/concave faces, ambiguous transitions, face revisits, branching paths and arbitrary multi-cut networks remain outside the supported scope. Android-sized browser tests are automated viewport tests, not physical Android-device evidence.
+Recent milestones: boundary/topology operations include dissolve coplanar edges, fill one boundary loop, bridge two boundary loops, Grid Fill, Bisect and direct face/vertex/edge deletion. Knife supports sampled single-face, coplanar-patch and folded planar multi-face paths with bounded topology validation; non-planar/concave faces, ambiguous transitions, face revisits, branching paths and arbitrary multi-cut networks remain unsupported. Solidify now has a first validated foundation: thickness, offset, optional boundary rims, inner/outer shells, UV/material retention, seam propagation and modifier-stack evaluation. GitHub Actions runs #953 and #954 passed on head `63d7d89e3d879ff1eed2cf839b302c4fe6f21633`, including TypeScript, geometry tests, production build and Android-sized browser smoke tests. These viewport tests are not physical Android-device evidence.
 
 ## 4. Status legend
 
@@ -101,7 +101,8 @@ A feature is not [x] merely because a button exists. It must perform real work, 
 - [x] Array and Mirror modifiers.
 - [x] Bevel and Catmull–Clark subdivision modifiers with viewport/export evaluation.
 - [x] Mirror seam merge controls and modifier safety limits.
-- [ ] Solidify, weighted normals, smooth, decimate, remesh, weld and shrinkwrap modifiers.
+- [~] Solidify foundation: thickness, offset, optional rims, shell generation, UV/material/seam retention and bounded validation; advanced parity still pending (self-intersection prevention, even-thickness correction, vertex weights and custom rim material).
+- [ ] Weighted normals, smooth, decimate, remesh, weld and shrinkwrap modifiers.
 - [ ] Curve, screw/revolve, skin, lattice and geometry deformation modifiers.
 - [ ] Apply/reorder/duplicate modifier operations with predictable undo and save/export behavior.
 - [ ] Procedural node graph system: node editor, sockets, typed values, evaluation graph, instancing and reusable groups.
@@ -217,16 +218,15 @@ Only promote an item from this section into the core roadmap if it introduces a 
 Current stack: React, TypeScript, Vite, Three.js / React Three Fiber / Drei, PWA, geometry kernel under `src/geometry`, editor in `src`, MCP server under `server`.
 
 Current branch: `feat/uv-workflow-sculpt-batch`.  
-Current source head at Knife validation: `05884d7fd4c0d8667ca6872fbdf4e0d526039bb1`; subsequent documentation commits update this branch.  
+Current validated head: `63d7d89e3d879ff1eed2cf839b302c4fe6f21633` (Solidify foundation).  
 PR #17: open, draft, unmerged. Its current base is `feat/riw-ai-agent-foundation`.  
 Other draft PRs #15 and #16 remain open/unmerged.  
 `main` remains untouched.
 
 Latest CI evidence on current head:
-- Latest known PR validation before Grid Fill: run #821 passed on commit `eaa10ab8b57f5bda779163b5db5c26070cd6a96d`. Grid Fill run #833 exposed a test-fixture issue: the test selected both the inner hole and outer perimeter boundary loops. The fixture now selects only the eight edges of the rectangular hole and adds a regression asserting that disconnected multiple loops are rejected. Await a fresh full Actions run for the correction commit.  
-- Push run #788: success on previous documentation head.
-- PR run #789: success on previous documentation head.
-- TypeScript validation, geometry tests, production build and Android-sized browser smoke tests all passed.
+- Solidify head `63d7d89e3d879ff1eed2cf839b302c4fe6f21633`: GitHub Actions runs #953 and #954 both completed successfully, including TypeScript validation, geometry tests, production build and Android-sized browser smoke tests.
+- Knife surface-following milestone: run #939 passed all automated checks.
+- Android-sized browser smoke tests are viewport automation only, not physical Android-device validation.
 - This is not proof of a physical Android device test, Termux server startup or remote ChatGPT connection.
 
 Key source areas:
@@ -238,19 +238,36 @@ Key source areas:
 - `src/ai/mcp-bridge.ts` — browser/editor bridge.
 - `PROJECT_LOG.md` — chronological implementation history.
 
-## 9. Next priorities (recommended order)
+## 9. Master priority board — 13 major workstreams
 
-1. Advance core mesh editing: axis-aligned Bisect, capped simple-loop cuts and rectangular quad Grid Fill are implemented; Knife has a bounded single-face interactive release, with connected multi-face Knife paths and loop-aware topology cleanup as the next substantial topology phase. Direct face, vertex and edge deletion modes are implemented, with edge/vertex deletion explicitly removing incident faces.
-2. Improve modeling interaction: live modal preview, numeric input, constraints, snapping and cancellation.
-3. Expand modifier coverage (Solidify, weighted normals, decimate/remesh) while preserving non-destructive evaluation.
-4. Advance sculpting with symmetry, masks and remesh strategy.
-5. Complete UV unwrap/stitch/pin workflows and multi-UV maps.
-6. Improve materials and node-based shading.
-7. Add full animation/rigging foundations.
-8. Add camera/light/render pipeline and compositing.
-9. Build physics/simulation in tiers based on mobile feasibility.
-10. Complete Android hardware profiling and release gates.
-11. Only then prioritize the full RIW AI Agent experience and remote ChatGPT connection, unless the user explicitly changes the order.
+This is the fixed count of **13 major workstreams** still to complete or mature for RIW's broad Blender-like target. It is not a count of individual buttons, and it does not mean every item starts from zero: several already have working foundations. Keep this list as the single priority source; update checkboxes and evidence after each coherent phase. Execute in order unless a dependency or safety issue requires a change.
+
+### P0 — Current editor foundations and modeling core
+1. [~] **Project, scene and workspace system** — multi-scene, linked/reusable assets, asset browser foundation, robust autosave/crash recovery/version migration/backup, saved workspaces and panel/editor layouts.
+2. [~] **Professional transform and interaction tools** — pivot/orientation modes, numeric transforms, axis constraints, snapping targets, duplication workflows, modal preview/confirm/cancel and consistent touch/mouse/keyboard behavior.
+3. [~] **Advanced mesh modeling, selection and repair** — shortest-path/checker/select-similar/linked selection; robust non-manifold repair; retopology, shrinkwrap and surface snapping; complex Knife path graphs and multi-cut topology; cancellable large-mesh operations.
+
+### P1 — Geometry authoring systems
+4. [~] **Modifier and procedural modeling suite** — extend Solidify beyond its first foundation; weighted normals, smooth, decimate, remesh, weld, shrinkwrap, curve/screw/skin/lattice/deformation; apply/reorder/duplicate modifier controls; then procedural node graphs, reusable groups and geometry scattering.
+5. [~] **UV and texture authoring** — conformal/angle-based unwrap, pin/unpin, relax, stitch/weld, quality packing, multiple UV maps, tiled/UDIM strategy, texture painting, masks and image editor.
+6. [~] **Materials and node-based shading** — complete practical PBR channels, reusable material datablocks/libraries, shader nodes, procedural textures, material preview, baking and diagnostics.
+7. [~] **Sculpting system** — clay/crease/scrape/flatten/pinch/grab/layer/mask/pose brushes, symmetry, falloff/stabilization, masks/face sets, voxel remesh, dynamic topology, multires and sculpt layers.
+
+### P2 — Production disciplines
+8. [ ] **Animation and rigging** — timeline/keyframes, Dope Sheet/Graph Editor, actions/drivers/constraints, armatures, IK, weight painting, skinning, shape keys and glTF clips.
+9. [ ] **Physics and simulation** — rigid bodies/collisions/constraints, cloth/soft bodies, particles/hair, fluid/smoke strategy, caches and mobile-safe deterministic controls.
+10. [ ] **Camera, lighting and rendering** — full camera/lens/DOF, light types/shadows, HDRI/world/exposure/color management, real-time quality tiers, offline renderer, render layers/passes, compositing and export queue.
+11. [~] **Interoperability and asset pipeline** — strengthen glTF round-trip fidelity for hierarchy/materials/textures/cameras/lights/skins/animation; OBJ/STL and feasible FBX/USD support; relinking, packed assets, batch conversion and regression fixtures.
+
+### P3 — Shipping and extensibility
+12. [~] **Asset ecosystem and collaboration** — searchable asset browser, tags/previews/favorites, add-on/plugin permissions and compatibility, project collaboration/conflict handling, offline-aware cloud sync/backup, tutorials and sample projects.
+13. [~] **Mobile performance, release and RIW AI Agent readiness** — 4 GB/6 GB/high-tier device profiles, LOD/instancing/workers/memory accounting/undo caps/IndexedDB/offline PWA/accessibility/benchmarks/release gates; then secure Android MCP runtime, authenticated remote transport, ChatGPT handshake, explicit approvals, operation previews, rollback, audit log and agent planning. AI remote control remains gated on security and a real compatible client connection.
+
+**Current execution order:** finish validating and hardening Solidify's bounded foundation; next take a cohesive modeling interaction/transform phase, then advanced mesh selection/repair, then continue down the numbered board. Do not jump to the remote AI Agent before editor-core safety and the required connection tests are ready.
+
+**Progress rule:** overall Blender-like scope remains a conservative ~19% planning estimate. Do not increase it just because one modifier or a batch of UI controls lands; adjust only after meaningful coverage across complete workflows and disciplines.
+
+---
 
 ## 10. Handoff protocol for every new chat
 
