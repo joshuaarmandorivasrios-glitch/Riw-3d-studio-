@@ -161,7 +161,8 @@ test('3D cursor can be placed by tapping the viewport ground without changing ob
   await canvas.evaluate((element) => {
     const rect = element.getBoundingClientRect()
     const clientX = rect.left + rect.width / 2
-    const clientY = rect.top + rect.height / 2
+    // Aim below the default object so the ray hits the ground plane, not the cube surface.
+    const clientY = rect.top + rect.height * 0.82
     const pointer = (type: 'pointerdown' | 'pointerup') => new PointerEvent(type, {
       bubbles: true,
       pointerId: 1,
