@@ -983,3 +983,14 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Tests: box bisect topology, cap size, UV alignment, plane coordinates, source immutability and invalid plane rejection.
 - CI: pending on the new branch head; no physical Android device test claimed.
 - Next: Knife stroke cutting and Grid Fill; then modal preview/cancel and more general multi-loop bisect.
+
+
+## 2026-12-21 — Rectangular quad Grid Fill
+- Added `gridFillBoundaryLoop` to fill one simple rectangular boundary with a quad patch.
+- Detects four clear corners, validates equal opposing segment counts, and interpolates interior vertices with a Coons patch so all four boundary arcs are respected.
+- Generates quad faces with planar UVs, retains the existing mesh faces/materials and surviving seam metadata, and validates the resulting topology before returning.
+- Added the edge-mode Grid Fill action with undoable scene application and a count of generated quads.
+- Tests cover a 2×2 grid hole, quad count, inserted interior vertex, validation and unsupported small loops.
+- Limits: this first version requires one rectangular-like loop, four detectable corners and matching opposite side segment counts; it does not claim Blender's full Grid Fill span/offset controls.
+- CI: pending on current PR head; no physical-device test claimed.
+- Next: Knife stroke workflow and modal preview/cancel.
