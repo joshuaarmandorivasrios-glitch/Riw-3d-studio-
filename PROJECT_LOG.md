@@ -1081,3 +1081,12 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Batch duplication now supports 1–10 copies and a configurable world-X spacing offset; generated copies preserve object data and transform orientation/scale while receiving distinct IDs and names.
 - Added Android-sized browser assertions for orientation, axis constraints, degree entry and batch duplication. These are automated browser checks, not a physical Android-device test.
 - Still pending in this workstream: true pivot modes (including 3D cursor), numeric transform draft/apply/cancel workflow, transform snapping targets and deeper modal interaction parity.
+
+
+## 2026-12-22 — 3D cursor pivot foundation
+- Added a visible viewport cursor marker with editable numeric X/Y/Z placement.
+- Added Object Origin / 3D Cursor pivot selection to the numeric transform editor.
+- Numeric rotation and scale now transform the selected object's position around the cursor when position is not explicitly edited; direct position entry remains absolute.
+- Added an Android-sized E2E regression test for rotation around the cursor and cursor coordinate controls.
+- This is a single-object numeric pivot foundation, not full Blender pivot parity. Gizmo attachment, multi-object pivots, click-to-place cursor and full modal gizmo previews remain outstanding.
+- Awaiting fresh full GitHub Actions validation; no physical Android test is claimed.
