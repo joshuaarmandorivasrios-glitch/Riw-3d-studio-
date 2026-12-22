@@ -63,3 +63,88 @@ export function applyMultiObjectTransform<T extends TransformableObject>(
 export function shouldCommitTransformDrag(cancelled: boolean): boolean {
   return !cancelled
 }
+
+
+export type GeometrySnapTarget = 'vertex' | 'edge' | 'face'
+export type GeometrySnapMesh = {
+  vertices: [number, number, number][]
+  edges: [number, number][]
+  faces: { vertices: number[] }[]
+}
+
+/**
+ * Find the nearest point on a mesh in world space. Edge and triangle
+ * projections must happen after transforming their endpoints; projecting
+ * in local space is incorrect when the target has non-uniform scale.
+ */
+export function findNearestGeometryPoint(
+  originWorld: [number, number, number],
+  mesh: GeometrySnapMesh,
+  transform: TransformableObject,
+  target: GeometrySnapTarget,
+): [number, number, number] | null {
+  if (!originWorld.every(Number.isFinite)) throw new Error('Snap origin must be finite')
+  if (![...transform.position, ...transform.rotation, ...transform.scale].every(Number.isFinite)) {
+    throw new Error('Snap target transform must be finite')
+  }
+  if (transform.scale.some(value => Math.abs(value) < 0.001)) {
+    throw new Error('Snap target scale is too close to zero')
+  }
+
+  const matrix = new THREE.Matrix4().compose(
+    new THREE.Vector3(...transform.position),
+    new THREE.Quaternion().setFromEuler(new THREE.Euler(...transform.rotation)),
+    new THREE.Vector3(...transform.scale),
+  )
+  const origin = new THREE.Vector3(...originWorld)
+  let nearest: THREE.Vector3 | null = null
+  let nearestDistance = Infinity
+
+  const consider = (candidate: THREE.Vector3) => {
+    if (!candidate.toArray().every(Number.isFinite)) return
+    const distance = candidate.distanceToSquared(origin)
+    if (distance < nearestDistance) {
+      nearestDistance = distance
+      nearest = candidate.clone()
+    }
+  }
+  const worldVertex = (index: number) => {
+    const vertex = mesh.vertices[index]
+    if (!vertex || !vertex.every(Number.isFinite)) return null
+    return new THREE.Vector3(...vertex).applyMatrix4(matrix)
+  }
+
+  if (target === 'vertex') {
+    mesh.vertices.forEach((_, index) => {
+      const point = worldVertex(index)
+      if (point) consider(point)
+    })
+  } else if (target === 'edge') {
+    for (const [a, b] of mesh.edges) {
+      const start = worldVertex(a)
+      const end = worldVertex(b)
+      if (!start || !end) continue
+      const segment = end.clone().sub(start)
+      const lengthSq = segment.lengthSq()
+      const t = lengthSq > 1e-12
+        ? THREE.MathUtils.clamp(origin.clone().sub(start).dot(segment) / lengthSq, 0, 1)
+        : 0
+      consider(start.add(segment.multiplyScalar(t)))
+    }
+  } else {
+    for (const face of mesh.faces) {
+      if (face.vertices.length < 3) continue
+      const first = worldVertex(face.vertices[0])
+      if (!first) continue
+      for (let index = 1; index < face.vertices.length - 1; index++) {
+        const second = worldVertex(face.vertices[index])
+        const third = worldVertex(face.vertices[index + 1])
+        if (!second || !third) continue
+        const triangle = new THREE.Triangle(first, second, third)
+        consider(triangle.closestPointToPoint(origin, new THREE.Vector3()))
+      }
+    }
+  }
+
+  return nearest ? nearest.toArray() as [number, number, number] : null
+}
