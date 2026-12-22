@@ -97,15 +97,14 @@ export function findNearestGeometryPoint(
     new THREE.Vector3(...transform.scale),
   )
   const origin = new THREE.Vector3(...originWorld)
-  let nearest: THREE.Vector3 | null = null
-  let nearestDistance = Infinity
+  const nearest: { point: THREE.Vector3 | null; distance: number } = { point: null, distance: Infinity }
 
   const consider = (candidate: THREE.Vector3) => {
     if (!candidate.toArray().every(Number.isFinite)) return
     const distance = candidate.distanceToSquared(origin)
-    if (distance < nearestDistance) {
-      nearestDistance = distance
-      nearest = candidate.clone()
+    if (distance < nearest.distance) {
+      nearest.distance = distance
+      nearest.point = candidate.clone()
     }
   }
   const worldVertex = (index: number) => {
@@ -146,5 +145,5 @@ export function findNearestGeometryPoint(
     }
   }
 
-  return nearest ? nearest.toArray() as [number, number, number] : null
+  return nearest.point ? nearest.point.toArray() as [number, number, number] : null
 }
