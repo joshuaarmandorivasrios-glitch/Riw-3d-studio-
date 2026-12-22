@@ -218,13 +218,15 @@ Only promote an item from this section into the core roadmap if it introduces a 
 Current stack: React, TypeScript, Vite, Three.js / React Three Fiber / Drei, PWA, geometry kernel under `src/geometry`, editor in `src`, MCP server under `server`.
 
 Current branch: `feat/uv-workflow-sculpt-batch`.  
-Current validated head: `63d7d89e3d879ff1eed2cf839b302c4fe6f21633` (Solidify foundation).  
+Last fully validated head before the current cursor-placement change: `0293eac2e0d89a21d6bb26b1bfb4f230c76c8167` (3D cursor numeric pivot hardening).  
 PR #17: open, draft, unmerged. Its current base is `feat/riw-ai-agent-foundation`.  
 Other draft PRs #15 and #16 remain open/unmerged.  
 `main` remains untouched.
 
-Latest CI evidence on current head:
-- Solidify head `63d7d89e3d879ff1eed2cf839b302c4fe6f21633`: GitHub Actions runs #953 and #954 both completed successfully, including TypeScript validation, geometry tests, production build and Android-sized browser smoke tests.
+Latest CI evidence:
+- Numeric 3D cursor pivot head `0293eac2e0d89a21d6bb26b1bfb4f230c76c8167`: GitHub Actions run ID `51149915329` completed successfully, including TypeScript validation, geometry tests, production build and Android-sized browser smoke tests.
+- The current interactive cursor-placement commits are newer than that validated head; their full CI run is pending and must pass before this feature is marked validated.
+- Solidify head `63d7d89e3d879ff1eed2cf839b302c4fe6f21633`: GitHub Actions runs #953 and #954 also passed all automated checks.
 - Knife surface-following milestone: run #939 passed all automated checks.
 - Android-sized browser smoke tests are viewport automation only, not physical Android-device validation.
 - This is not proof of a physical Android device test, Termux server startup or remote ChatGPT connection.
@@ -244,7 +246,7 @@ This is the fixed count of **13 major workstreams** still to complete or mature 
 
 ### P0 — Current editor foundations and modeling core
 1. [~] **Project, scene and workspace system** — multi-scene, linked/reusable assets, asset browser foundation, robust autosave/crash recovery/version migration/backup, saved workspaces and panel/editor layouts.
-2. [~] **Professional transform and interaction tools** — Global/Local orientation, X/Y/Z constraints, numeric draft/apply/cancel, batch duplication, and a visible 3D cursor used by numeric rotation/scale. Remaining: multi-object pivot modes, gizmo pivot integration, interactive cursor placement, geometry snapping targets and full modal transform parity.
+2. [~] **Professional transform and interaction tools** — Global/Local orientation, X/Y/Z constraints, numeric draft/apply/cancel, batch duplication, and a visible 3D cursor used by numeric rotation/scale. Interactive placement is now implemented on mesh surfaces and the ground plane, with orbit controls suspended during placement. Remaining: gizmo pivot integration, multi-object pivot modes, geometry snapping targets and full modal transform parity.
 3. [~] **Advanced mesh modeling, selection and repair** — shortest-path/checker/select-similar/linked selection; robust non-manifold repair; retopology, shrinkwrap and surface snapping; complex Knife path graphs and multi-cut topology; cancellable large-mesh operations.
 
 ### P1 — Geometry authoring systems
@@ -341,3 +343,12 @@ This is the fixed count of **13 major workstreams** still to complete or mature 
 - The duplicate-label E2E issue was resolved; the next browser run reached the rotation result and exposed harmless IEEE-754 residue (`1.1102230246251565e-16`) instead of exact zero.
 - Pivot-computed coordinates now normalize values with absolute magnitude below `1e-10` to zero. The fix is intentionally limited to near-zero numerical noise.
 - Await full latest-head CI before advancing the transform workstream.
+
+
+### 2026-12-22 — Interactive 3D cursor placement (CI pending)
+- Added an explicit **Place 3D cursor** viewport action. While active, tapping a visible mesh places the cursor at the exact world-space hit point; tapping empty viewport ground places it on the ground plane.
+- Placement is a one-tap mode: it exits after a successful placement, does not change object selection, and temporarily suspends camera orbit so the touch gesture is not interpreted as navigation.
+- Knife and Sculpt modes disable the placement control to avoid competing pointer workflows. Numeric cursor coordinates remain editable and are updated by viewport placement.
+- Added an Android-sized Playwright regression test for ground-plane placement and the mode's automatic exit.
+- The two source/test commits are newer than the last validated head; await a complete latest-head Actions run before calling this milestone verified. No physical Android device test is claimed.
+- Next: attach the Transform gizmo to the cursor pivot without corrupting the object's world transform, then add snapping targets and modal preview/cancel.
