@@ -206,3 +206,7 @@
 .sculpt-controls input[type=range]{width:100%;accent-color:#b9f36c}
 .sculpt-controls>button{min-height:36px;border:1px solid #627b55;border-radius:7px;background:#293824;color:#dff2d4;font-weight:700}
 .sculpt-controls>small{font-size:10px;line-height:1.4;color:#9eae9f}
+
+
+/* Professional transform controls: orientation, axis filtering and batch duplication. */
+.transform-options{display:grid;gap:8px;margin:10px 0;padding:9px;border:1px solid #35443a;border-radius:8px;background:#151d17}.transform-option-row{display:flex;align-items:center;justify-content:space-between;gap:8px}.transform-option-row>span{font:8px 'DM Mono';letter-spacing:.12em;color:#92a294}.transform-option-row>div{display:flex;gap:4px}.transform-option-row button{min-width:34px;min-height:30px;padding:5px 9px;border:1px solid #3b4a3e;border-radius:6px;background:#202a22;color:#aab8ac;font:10px 'DM Mono'}.transform-option-row button.active{border-color:#8da978;background:#2a392a;color:#d9efc5}.transform-options>small{font-size:9px;line-height:1.4;color:#7f8e82}.duplicate-options{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:10px 0}.duplicate-options label{display:grid;gap:4px;color:#8d9b90;font:8px 'DM Mono';letter-spacing:.08em}.duplicate-options input{width:100%;min-width:0;padding:8px;border:1px solid #38453b;border-radius:5px;background:#151b17;color:#dce6dc;font:11px 'DM Mono'}@media(max-width:700px){.transform-option-row button{min-height:34px;min-width:38px}.transform-options>small{font-size:10px}.duplicate-options input{min-height:36px;font-size:12px}}
