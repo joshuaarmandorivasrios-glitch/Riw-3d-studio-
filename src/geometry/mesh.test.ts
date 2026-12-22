@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, mergeVerticesByDistance, fillBoundaryLoop, gridFillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, setEdgeSeams, preserveEdgeSeams, unwrapSeamIslands, getUvIslandFaceGroups, inspectUvOverlaps, packUvIslands, projectCurvedUVs, sculptMesh, sculptMeshStroke, slideVertices, slideEdgeLoop, separateSelectedFaces, deleteSelectedFaces, deleteSelectedVertices, deleteSelectedEdges, bisectMesh, knifeCutFace, validateMeshData, type MeshData } from './mesh'
+import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, mergeVerticesByDistance, fillBoundaryLoop, gridFillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, setEdgeSeams, preserveEdgeSeams, unwrapSeamIslands, getUvIslandFaceGroups, inspectUvOverlaps, packUvIslands, projectCurvedUVs, sculptMesh, sculptMeshStroke, slideVertices, slideEdgeLoop, separateSelectedFaces, deleteSelectedFaces, deleteSelectedVertices, deleteSelectedEdges, bisectMesh, knifeCutFace, knifeCutCoplanarPatch, validateMeshData, type MeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
   it('creates separate packed UV islands at marked seams and shares UVs across uncut edges', () => {
@@ -424,6 +424,38 @@ describe('RIW editable mesh kernel', () => {
     expect(()=>knifeCutFace(source,0,[-0.2,0,0],[0.5,1,0])).toThrow('selected face')
     expect(()=>knifeCutFace(source,0,[0.5,0,0],[0.5,0,0])).toThrow('too short')
     expect(()=>knifeCutFace(source,8,[0,0.5,0],[1,0.5,0])).toThrow('out of range')
+  })
+
+
+  it('knife-cuts across connected coplanar faces with shared intersection vertices and per-face UV/material preservation', () => {
+    const faces=[
+      {vertices:[0,1,4,3],uvs:[[0,0],[1,0],[1,1],[0,1]] as [number,number][],materialIndex:2},
+      {vertices:[1,2,5,4],uvs:[[0,0],[1,0],[1,1],[0,1]] as [number,number][],materialIndex:3},
+    ]
+    const source:MeshData={name:'Two connected quads',vertices:[[0,0,0],[1,0,0],[2,0,0],[0,2,0],[1,2,0],[2,2,0]],faces,edges:rebuildEdges(faces),seams:[[1,4]]}
+    const original=structuredClone(source)
+    const result=knifeCutCoplanarPatch(source,0,[0,1,0],[2,1,0])
+    expect(result.faces).toHaveLength(4)
+    expect(result.vertices).toHaveLength(9)
+    expect(result.faces.map(face=>face.materialIndex)).toEqual([2,2,3,3])
+    expect(result.faces.every(face=>face.uvs.length===face.vertices.length)).toBe(true)
+    const sharedCutVertex=result.vertices.filter(point=>Math.abs(point[0]-1)<1e-7&&Math.abs(point[1]-1)<1e-7)
+    expect(sharedCutVertex).toHaveLength(1)
+    expect(result.seams).toHaveLength(2)
+    expect(validateMeshData(result).valid).toBe(true)
+    expect(source).toEqual(original)
+  })
+
+  it('rejects Knife strokes that leave the coplanar patch or cross existing vertices', () => {
+    const faces=[
+      {vertices:[0,1,4,3],uvs:[[0,0],[1,0],[1,1],[0,1]] as [number,number][],materialIndex:0},
+      {vertices:[1,2,5,4],uvs:[[0,0],[1,0],[1,1],[0,1]] as [number,number][],materialIndex:0},
+    ]
+    const source:MeshData={name:'Two connected quads',vertices:[[0,0,0],[1,0,0],[2,0,0],[0,2,0],[1,2,0],[2,2,0]],faces,edges:rebuildEdges(faces)}
+    expect(()=>knifeCutCoplanarPatch(source,0,[0,1,0],[2,1,0.2])).toThrow('starting face plane')
+    expect(()=>knifeCutCoplanarPatch(source,0,[0,0,0],[2,2,0])).toThrow('existing vertices')
+    expect(()=>knifeCutCoplanarPatch(source,0,[0,1,0],[3,1,0])).toThrow('boundary')
+    expect(()=>knifeCutCoplanarPatch(source,99,[0,1,0],[2,1,0])).toThrow('out of range')
   })
 
   it('bisects a box with a capped planar cut while preserving source and face-corner attributes', () => {
