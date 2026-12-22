@@ -1552,6 +1552,23 @@ describe('quad edge-loop slide', () => {
     ])).toThrow('does not lie on its declared face')
   })
 
+  it('rejects surface Knife traversal across a non-planar face', () => {
+    const faces = [
+      { vertices: [0,1,3,2], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 0 },
+      { vertices: [1,4,5,3], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 0 },
+    ]
+    const source: MeshData = {
+      name: 'Warped folded strip',
+      vertices: [[0,0,0],[1,0,0],[0,1,0],[1,1,0.2],[1,0,1],[1,1,1]],
+      faces,
+      edges: rebuildEdges(faces),
+    }
+    expect(() => traceKnifeSurfacePath(source, [
+      { point: [0.5,0.5,0.05], faceIndex: 0 },
+      { point: [1,0.5,1], faceIndex: 1 },
+    ])).toThrow('requires planar faces')
+  })
+
   it('cuts a folded two-face surface with one welded transition vertex and preserved metadata', () => {
     const faces = [
       { vertices: [0,1,3,2], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 2 },
