@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, mergeVerticesByDistance, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, setEdgeSeams, preserveEdgeSeams, unwrapSeamIslands, getUvIslandFaceGroups, inspectUvOverlaps, packUvIslands, projectCurvedUVs, sculptMesh, sculptMeshStroke, slideVertices, slideEdgeLoop, separateSelectedFaces, deleteSelectedFaces, deleteSelectedVertices, deleteSelectedEdges, bisectMesh, validateMeshData, type MeshData } from './mesh'
+import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, mergeVerticesByDistance, fillBoundaryLoop, gridFillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, setEdgeSeams, preserveEdgeSeams, unwrapSeamIslands, getUvIslandFaceGroups, inspectUvOverlaps, packUvIslands, projectCurvedUVs, sculptMesh, sculptMeshStroke, slideVertices, slideEdgeLoop, separateSelectedFaces, deleteSelectedFaces, deleteSelectedVertices, deleteSelectedEdges, bisectMesh, validateMeshData, type MeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
   it('creates separate packed UV islands at marked seams and shares UVs across uncut edges', () => {
@@ -422,6 +422,45 @@ describe('RIW editable mesh kernel', () => {
     expect(() => bisectMesh(source, 0, 0.5)).toThrow('existing vertices')
     expect(() => bisectMesh(source, 1, Number.NaN)).toThrow('invalid')
     expect(() => bisectMesh(source, 0, 0.5)).toThrow()
+  })
+
+  it('fills a rectangular two-by-two boundary with a validated quad grid', () => {
+    const vertices: [number,number,number][]=[]
+    for(let y=0;y<=4;y++) for(let x=0;x<=4;x++) vertices.push([x,y,0])
+    const faces=[]
+    for(let y=0;y<4;y++) for(let x=0;x<4;x++){
+      if(x>=1&&x<3&&y>=1&&y<3) continue
+      const a=y*5+x,b=a+1,d=a+5,c=d+1
+      faces.push({vertices:[a,b,c,d],uvs:[[0,0],[1,0],[1,1],[0,1]] as [number,number][],materialIndex:0})
+    }
+    const source:MeshData={name:'Grid hole',vertices,faces,edges:rebuildEdges(faces)}
+    const boundary=source.edges.map(([a,b],index)=>({a,b,index})).filter(edge=>{
+      let count=0
+      for(const face of source.faces) for(let k=0;k<face.vertices.length;k++){
+        const p=face.vertices[k],q=face.vertices[(k+1)%face.vertices.length]
+        if((p===edge.a&&q===edge.b)||(p===edge.b&&q===edge.a)) count++
+      }
+      return count===1
+    }).map(edge=>edge.index)
+    const result=gridFillBoundaryLoop(source,boundary)
+    expect(result.faces).toHaveLength(source.faces.length+4)
+    expect(result.vertices).toHaveLength(source.vertices.length+1)
+    expect(result.faces.slice(-4).every(face=>face.vertices.length===4)).toBe(true)
+    expect(validateMeshData(result).valid).toBe(true)
+    expect(source.faces).toHaveLength(12)
+  })
+
+  it('rejects Grid Fill loops with unmatched opposing segment counts', () => {
+    const source=createBoxMesh()
+    const boundary=source.edges.map((edge,index)=>({edge,index})).filter(({edge})=>{
+      let count=0
+      for(const face of source.faces) for(let k=0;k<face.vertices.length;k++){
+        const a=face.vertices[k],b=face.vertices[(k+1)%face.vertices.length]
+        if((a===edge[0]&&b===edge[1])||(a===edge[1]&&b===edge[0])) count++
+      }
+      return count===1
+    }).map(item=>item.index)
+    expect(()=>gridFillBoundaryLoop(source,boundary)).toThrow('at least eight')
   })
 
 })
