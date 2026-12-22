@@ -435,6 +435,34 @@ describe('RIW editable mesh kernel', () => {
     }
     const source:MeshData={name:'Grid hole',vertices,faces,edges:rebuildEdges(faces)}
     const boundary=source.edges.map(([a,b],index)=>({a,b,index})).filter(edge=>{
+      const a=source.vertices[edge.a],b=source.vertices[edge.b]
+      const inside=(point:[number,number,number])=>point[0]>=1&&point[0]<=3&&point[1]>=1&&point[1]<=3
+      const onHoleBorder=(point:[number,number,number])=>point[0]===1||point[0]===3||point[1]===1||point[1]===3
+      return inside(a)&&inside(b)&&onHoleBorder(a)&&onHoleBorder(b)
+    }).map(edge=>edge.index)
+    expect(boundary).toHaveLength(8)
+    const result=gridFillBoundaryLoop(source,boundary)
+    expect(result.faces).toHaveLength(source.faces.length+4)
+    expect(result.vertices).toHaveLength(source.vertices.length+1)
+    expect(result.faces.slice(-4).every(face=>face.vertices.length===4)).toBe(true)
+    expect(validateMeshData(result).valid).toBe(true)
+    expect(source.faces).toHaveLength(12)
+  })
+
+    expect(source.faces).toHaveLength(12)
+  })
+
+  it('rejects a selection containing multiple disconnected boundary loops', () => {
+    const vertices: [number,number,number][]=[]
+    for(let y=0;y<=4;y++) for(let x=0;x<=4;x++) vertices.push([x,y,0])
+    const faces=[]
+    for(let y=0;y<4;y++) for(let x=0;x<4;x++){
+      if(x>=1&&x<3&&y>=1&&y<3) continue
+      const a=y*5+x,b=a+1,d=a+5,c=d+1
+      faces.push({vertices:[a,b,c,d],uvs:[[0,0],[1,0],[1,1],[0,1]] as [number,number][],materialIndex:0})
+    }
+    const source:MeshData={name:'Grid hole',vertices,faces,edges:rebuildEdges(faces)}
+    const allBoundary=source.edges.map(([a,b],index)=>({a,b,index})).filter(edge=>{
       let count=0
       for(const face of source.faces) for(let k=0;k<face.vertices.length;k++){
         const p=face.vertices[k],q=face.vertices[(k+1)%face.vertices.length]
@@ -442,12 +470,7 @@ describe('RIW editable mesh kernel', () => {
       }
       return count===1
     }).map(edge=>edge.index)
-    const result=gridFillBoundaryLoop(source,boundary)
-    expect(result.faces).toHaveLength(source.faces.length+4)
-    expect(result.vertices).toHaveLength(source.vertices.length+1)
-    expect(result.faces.slice(-4).every(face=>face.vertices.length===4)).toBe(true)
-    expect(validateMeshData(result).valid).toBe(true)
-    expect(source.faces).toHaveLength(12)
+    expect(()=>gridFillBoundaryLoop(source,allBoundary)).toThrow('exactly one closed boundary loop')
   })
 
   it('rejects Grid Fill loops with unmatched opposing segment counts', () => {
