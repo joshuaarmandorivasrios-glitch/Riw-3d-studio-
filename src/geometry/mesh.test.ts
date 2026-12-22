@@ -449,9 +449,6 @@ describe('RIW editable mesh kernel', () => {
     expect(source.faces).toHaveLength(12)
   })
 
-    expect(source.faces).toHaveLength(12)
-  })
-
   it('rejects a selection containing multiple disconnected boundary loops', () => {
     const vertices: [number,number,number][]=[]
     for(let y=0;y<=4;y++) for(let x=0;x<=4;x++) vertices.push([x,y,0])
