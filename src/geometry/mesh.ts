@@ -1897,6 +1897,130 @@ export function bridgeBoundaryLoops(mesh: MeshData, edgeIndices: number[]): Mesh
 }
 
 
+
+/**
+ * Split one convex, planar polygon with a straight Knife chord whose endpoints
+ * lie strictly inside two boundary edges. This first safe kernel stage only
+ * accepts a face whose boundary edges are open (one incident face), avoiding
+ * silent T-junctions on neighboring faces. UVs are interpolated per corner;
+ * the source mesh is never mutated.
+ */
+export function knifeCutFace(mesh: MeshData, faceIndex: number, start: Vec3, end: Vec3): MeshData {
+  const sourceValidation = validateMeshData(mesh)
+  if (!sourceValidation.valid) throw new Error(\`Cannot knife-cut invalid mesh: \${sourceValidation.errors.join('; ')}\`)
+  if (!Number.isInteger(faceIndex) || faceIndex < 0 || faceIndex >= mesh.faces.length) throw new Error('Knife face index is out of range')
+  if (!Array.isArray(start) || !Array.isArray(end) || start.length !== 3 || end.length !== 3 ||
+      ![...start, ...end].every(Number.isFinite)) throw new Error('Knife endpoints must contain finite 3D coordinates')
+  if (Math.hypot(start[0]-end[0], start[1]-end[1], start[2]-end[2]) < 1e-7) throw new Error('Knife stroke is too short')
+  const face = mesh.faces[faceIndex]
+  const points = face.vertices.map(index => mesh.vertices[index])
+  const normal = faceNormal(mesh, face)
+  const origin = points[0]
+  const scale = Math.max(1, ...points.map(point => Math.hypot(point[0]-origin[0],point[1]-origin[1],point[2]-origin[2])))
+  const epsilon = scale * 1e-7
+  for (const point of [start, end]) {
+    const distance = Math.abs((point[0]-origin[0])*normal[0] + (point[1]-origin[1])*normal[1] + (point[2]-origin[2])*normal[2])
+    if (distance > epsilon) throw new Error('Knife endpoints must lie on the selected face')
+  }
+  const drop = Math.abs(normal[0]) > Math.abs(normal[1]) && Math.abs(normal[0]) > Math.abs(normal[2]) ? 0 :
+    Math.abs(normal[1]) > Math.abs(normal[2]) ? 1 : 2
+  const project = (point: Vec3): [number,number] => drop === 0 ? [point[1],point[2]] : drop === 1 ? [point[0],point[2]] : [point[0],point[1]]
+  const cross2 = (a:[number,number],b:[number,number],c:[number,number]) => (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
+  const projected = points.map(project)
+  let turn = 0
+  for (let i=0;i<projected.length;i++) {
+    const value = cross2(projected[i],projected[(i+1)%projected.length],projected[(i+2)%projected.length])
+    if (Math.abs(value) <= epsilon*epsilon) throw new Error('Knife currently requires a strictly convex face')
+    if (turn && Math.sign(value)!==turn) throw new Error('Knife currently supports convex faces only')
+    turn = Math.sign(value)
+  }
+  const edgeIncidence = new Map<string,number>()
+  for (const candidate of mesh.faces) for (let i=0;i<candidate.vertices.length;i++) {
+    const key=edgeKey(candidate.vertices[i],candidate.vertices[(i+1)%candidate.vertices.length])
+    edgeIncidence.set(key,(edgeIncidence.get(key)??0)+1)
+  }
+  for (let i=0;i<face.vertices.length;i++) {
+    const a=face.vertices[i],b=face.vertices[(i+1)%face.vertices.length]
+    if (edgeIncidence.get(edgeKey(a,b))!==1) throw new Error('Knife face must have open boundary edges; shared edges need connected multi-face Knife support')
+  }
+  const locate = (point:Vec3) => {
+    const matches:Array<{edge:number;t:number}>=[]
+    for(let i=0;i<points.length;i++){
+      const a=points[i],b=points[(i+1)%points.length]
+      const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2]
+      const length2=dx*dx+dy*dy+dz*dz
+      const t=((point[0]-a[0])*dx+(point[1]-a[1])*dy+(point[2]-a[2])*dz)/length2
+      if(t<=1e-6||t>=1-1e-6) continue
+      const projectedPoint:[number,number,number]=[a[0]+dx*t,a[1]+dy*t,a[2]+dz*t]
+      if(Math.hypot(point[0]-projectedPoint[0],point[1]-projectedPoint[1],point[2]-projectedPoint[2])<=epsilon) matches.push({edge:i,t})
+    }
+    if(matches.length!==1) throw new Error('Knife endpoints must land inside two distinct boundary edges, not on corners or face interiors')
+    return matches[0]
+  }
+  const startHit=locate(start),endHit=locate(end)
+  if(startHit.edge===endHit.edge) throw new Error('Knife chord must cross the face between two different boundary edges')
+  const vertices=mesh.vertices.map(point=>[...point] as Vec3)
+  const insertions=new Map<number,number>()
+  const addPoint=(point:Vec3,hit:{edge:number;t:number})=>{
+    const a=points[hit.edge],b=points[(hit.edge+1)%points.length]
+    const index=vertices.length
+    vertices.push([...point] as Vec3)
+    insertions.set(hit.edge,index)
+    return index
+  }
+  const startIndex=addPoint(start,startHit),endIndex=addPoint(end,endHit)
+  const corners:Array<{index:number;uv:Vec2}>=[]
+  for(let i=0;i<face.vertices.length;i++){
+    corners.push({index:face.vertices[i],uv:[...face.uvs[i]]})
+    const inserted=insertions.get(i)
+    if(inserted!==undefined){
+      const hit=inserted===startIndex?startHit:endHit
+      const nextUv=face.uvs[(i+1)%face.uvs.length]
+      const uv:Vec2=[
+        face.uvs[i][0]+(nextUv[0]-face.uvs[i][0])*hit.t,
+        face.uvs[i][1]+(nextUv[1]-face.uvs[i][1])*hit.t,
+      ]
+      corners.push({index:inserted,uv})
+    }
+  }
+  const startPosition=corners.findIndex(corner=>corner.index===startIndex)
+  const endPosition=corners.findIndex(corner=>corner.index===endIndex)
+  const walk=(from:number,to:number)=>{
+    const result:Array<{index:number;uv:Vec2}>=[]
+    let cursor=from
+    while(true){
+      result.push(corners[cursor])
+      if(cursor===to) break
+      cursor=(cursor+1)%corners.length
+      if(result.length>corners.length) throw new Error('Knife chord could not split the face')
+    }
+    return result
+  }
+  const first=walk(startPosition,endPosition),second=walk(endPosition,startPosition)
+  if(first.length<3||second.length<3) throw new Error('Knife chord would create a degenerate face')
+  const faces=mesh.faces.flatMap((candidate,index)=>index===faceIndex?[
+    {vertices:first.map(corner=>corner.index),uvs:first.map(corner=>[...corner.uv] as Vec2),materialIndex:face.materialIndex},
+    {vertices:second.map(corner=>corner.index),uvs:second.map(corner=>[...corner.uv] as Vec2),materialIndex:face.materialIndex},
+  ]:[{vertices:[...candidate.vertices],uvs:candidate.uvs.map(uv=>[...uv] as Vec2),materialIndex:candidate.materialIndex}])
+  const splitSeams:Edge[]=[]
+  for(const [a,b] of mesh.seams??[]){
+    const splitEdge=face.vertices.findIndex((vertex,index)=>edgeKey(vertex,face.vertices[(index+1)%face.vertices.length])===edgeKey(a,b))
+    if(splitEdge<0) splitSeams.push([a,b])
+    else {
+      const inserted=insertions.get(splitEdge)
+      if(inserted===undefined) splitSeams.push([a,b])
+      else {
+        const from=face.vertices[splitEdge],to=face.vertices[(splitEdge+1)%face.vertices.length]
+        splitSeams.push([from,inserted],[inserted,to])
+      }
+    }
+  }
+  const result:MeshData={name:mesh.name,vertices,faces,edges:rebuildEdges(faces),seams:splitSeams}
+  const resultValidation=validateMeshData(result)
+  if(!resultValidation.valid) throw new Error(\`Knife cut produced invalid topology: \${resultValidation.errors.join('; ')}\`)
+  return result
+}
+
 /**
  * Bisect a mesh with an axis-aligned plane and cap the resulting cut.
  * Both sides are retained. Existing face-corner UVs are interpolated at the
