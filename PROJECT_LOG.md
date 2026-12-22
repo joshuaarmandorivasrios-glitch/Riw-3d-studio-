@@ -1042,3 +1042,16 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Added bounded stroke sampling in the viewport (maximum 128 points), a live yellow polyline preview, pending green preview, confirm/cancel flow, and one undoable geometry commit. Straight strokes continue to use the connected coplanar multi-face kernel; non-straight strokes currently route to the single-face polyline kernel.
 - Added tests for a multi-segment cut, UV/material/seam retention, source immutability, and rejection of off-plane, outside-face, duplicate-sample, undersampled, and self-intersecting paths.
 - **Still not complete:** curved strokes traversing multiple faces, surface-following across non-coplanar faces, and a robust multi-face path graph remain unsupported. Such paths are rejected by the face kernel rather than approximated across folds. Full GitHub Actions validation is required before this batch is accepted; Android-sized browser tests are not physical-device validation.
+
+
+## 2026-12-22 — Surface-following multi-face Knife milestone
+
+- Extended Knife from a single-face stroke to connected planar convex face patches: straight cuts and sampled curved polylines can cross multiple coplanar faces, while sampled surface-following strokes can traverse connected folded planar faces.
+- The surface path tracer unfolds adjacent faces across shared edges, resolves transition points, and the cut kernel creates one welded transition vertex per crossing before splitting the traversed faces.
+- Preserves face-corner UV interpolation, material indices and surviving seam metadata; rebuilds edge topology and validates the result without mutating the source mesh.
+- Added coverage for a 3×3 coplanar grid, a curved multi-face stroke, a folded two-face strip, a folded three-face chain with two transitions, invalid jumps and a non-planar-face rejection guard.
+- Editor integration tracks the face associated with each stroke sample and routes the gesture to the matching single-face, coplanar-patch or folded-surface kernel. Preview, confirm, cancel and scene undo remain integrated.
+- Added Android-sized Playwright coverage for Knife controls, safe cancellation and disabled confirmation before a valid stroke. This verifies the UI control path, not the geometry of a real pointer-drawn stroke on physical Android hardware.
+- GitHub Actions run #939 (run ID 51105634479) passed: TypeScript validation, geometry tests, production build and Android-sized browser smoke tests.
+- Scope limits remain intentional: only connected planar convex faces are supported for folded traversal; non-planar/warped faces, concave faces, face revisits, corner/ambiguous transitions, unsupported branching and arbitrary multi-cut networks are rejected or remain unsupported. This is not full Blender Knife parity.
+- PR #17 remains draft/open/unmerged; main remains untouched.
