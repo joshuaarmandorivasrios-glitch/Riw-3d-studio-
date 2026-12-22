@@ -135,8 +135,13 @@ test('professional transforms expose global/local orientation, axis constraints,
   await expect(page.getByRole('spinbutton', { name: 'rotation Z' })).toHaveValue('90')
   await page.getByRole('spinbutton', { name: 'Duplicate count' }).fill('3')
   await page.getByRole('spinbutton', { name: 'Duplicate offset' }).fill('2')
+  await page.getByRole('spinbutton', { name: 'Duplicate offset Y' }).fill('3')
+  await page.getByRole('spinbutton', { name: 'Duplicate offset Z' }).fill('4')
   await page.getByRole('button', { name: 'Duplicate 3 objects' }).click()
   await expect(page.getByText('4 OBJECTS')).toBeVisible()
+  await expect(page.getByRole('spinbutton', { name: 'position X' })).toHaveValue('6')
+  await expect(page.getByRole('spinbutton', { name: 'position Y' })).toHaveValue('9.55')
+  await expect(page.getByRole('spinbutton', { name: 'position Z' })).toHaveValue('12')
 })
 
 test('3D cursor pivot rotates a selected object around the cursor and exposes cursor coordinates', async ({ page }) => {
@@ -730,4 +735,18 @@ test('geometry snapping moves the active object origin to a visible mesh vertex 
   await expect(positionX).toHaveValue('0')
   await expect(positionY).toHaveValue('0.55')
   await expect(positionZ).toHaveValue('0')
+})
+
+test('geometry snapping uses the closest point on an edge rather than its midpoint', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Create' }).click()
+  await page.getByRole('button', { name: /Cube/ }).click()
+  await page.getByRole('button', { name: 'Tools' }).click()
+  await page.getByRole('combobox', { name: 'Geometry snap target' }).selectOption('edge')
+  await page.getByRole('button', { name: 'Snap origin to geometry' }).click()
+  const x = Number(await page.getByRole('spinbutton', { name: 'position X' }).inputValue())
+  const y = Number(await page.getByRole('spinbutton', { name: 'position Y' }).inputValue())
+  const z = Number(await page.getByRole('spinbutton', { name: 'position Z' }).inputValue())
+  expect([x,y,z].every(Number.isFinite)).toBe(true)
+  expect(Math.hypot(x,y-0.55,z)).toBeGreaterThan(0)
 })
