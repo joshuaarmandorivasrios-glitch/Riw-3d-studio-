@@ -2048,7 +2048,7 @@ export function knifeCutFace(mesh: MeshData, faceIndex: number, start: Vec3, end
  */
 export function knifeCutCoplanarPatch(mesh: MeshData, startFaceIndex: number, start: Vec3, end: Vec3): MeshData {
   const validation = validateMeshData(mesh)
-  if (!validation.valid) throw new Error(\`Cannot knife-cut invalid mesh: \${validation.errors.join('; ')}\`)
+  if (!validation.valid) throw new Error(`Cannot knife-cut invalid mesh: ${validation.errors.join('; ')}`)
   if (!Number.isInteger(startFaceIndex) || startFaceIndex < 0 || startFaceIndex >= mesh.faces.length) throw new Error('Knife start face index is out of range')
   if (![...start, ...end].every(Number.isFinite)) throw new Error('Knife endpoints must contain finite coordinates')
   if (Math.hypot(start[0]-end[0],start[1]-end[1],start[2]-end[2]) < 1e-7) throw new Error('Knife stroke is too short')
@@ -2101,10 +2101,10 @@ export function knifeCutCoplanarPatch(mesh: MeshData, startFaceIndex: number, st
   const endpointNear=(point:Vec3,hit:Hit)=>Math.hypot(point[0]-hit.point[0],point[1]-hit.point[1],point[2]-hit.point[2])<=eps*2
   if(!boundaryHits.some(hit=>endpointNear(start,hit))||!boundaryHits.some(hit=>endpointNear(end,hit)))throw new Error('Knife stroke must start and end on the coplanar patch boundary')
   const vertices=mesh.vertices.map(v=>[...v] as Vec3),edgeInsertions=new Map<string,{index:number;t:number}>()
-  for(const [key,hit] of uniqueHits){const index=vertices.length;vertices.push([...hit.point]);const canonicalT=hit.a<hit.b?hit.t:1-hit.t;edgeInsertions.set(key,{index,t:canonicalT})}
+  for(const [key,hit] of uniqueHits){const index=vertices.length;vertices.push([...hit.point] as Vec3);const canonicalT=hit.a<hit.b?hit.t:1-hit.t;edgeInsertions.set(key,{index,t:canonicalT})}
   const faces:MeshFace[]=[]
   for(let fi=0;fi<mesh.faces.length;fi++){const face=mesh.faces[fi],hits=hitsByFace.get(fi)
-    if(!hits){faces.push({vertices:[...face.vertices],uvs:face.uvs.map(uv=>[...uv]),materialIndex:face.materialIndex});continue}
+    if(!hits){faces.push({vertices:[...face.vertices],uvs:face.uvs.map(uv=>[...uv] as Vec2),materialIndex:face.materialIndex});continue}
     const corners:Array<{index:number;uv:Vec2}>=[]
     for(let i=0;i<face.vertices.length;i++){const a=face.vertices[i],b=face.vertices[(i+1)%face.vertices.length];corners.push({index:a,uv:[...face.uvs[i]]});const insertion=edgeInsertions.get(edgeKey(a,b));if(insertion){const t=a<b?insertion.t:1-insertion.t,next=face.uvs[(i+1)%face.uvs.length];corners.push({index:insertion.index,uv:[face.uvs[i][0]+(next[0]-face.uvs[i][0])*t,face.uvs[i][1]+(next[1]-face.uvs[i][1])*t]})}}
     const hitIndices=hits.map(hit=>edgeInsertions.get(hit.edgeKey)!.index),positions=hitIndices.map(index=>corners.findIndex(corner=>corner.index===index))
@@ -2112,13 +2112,13 @@ export function knifeCutCoplanarPatch(mesh: MeshData, startFaceIndex: number, st
     const walk=(from:number,to:number)=>{const out:Array<{index:number;uv:Vec2}>=[];let at=from;while(true){out.push(corners[at]);if(at===to)break;at=(at+1)%corners.length;if(out.length>corners.length)throw new Error('Knife face split failed')}return out}
     const first=walk(positions[0],positions[1]),second=walk(positions[1],positions[0])
     if(first.length<3||second.length<3)throw new Error('Knife stroke would create a degenerate face')
-    faces.push({vertices:first.map(c=>c.index),uvs:first.map(c=>[...c.uv]),materialIndex:face.materialIndex},{vertices:second.map(c=>c.index),uvs:second.map(c=>[...c.uv]),materialIndex:face.materialIndex})
+    faces.push({vertices:first.map(c=>c.index),uvs:first.map(c=>[...c.uv] as Vec2),materialIndex:face.materialIndex},{vertices:second.map(c=>c.index),uvs:second.map(c=>[...c.uv] as Vec2),materialIndex:face.materialIndex})
   }
   const seams:Edge[]=[]
   for(const [a,b] of mesh.seams??[]){const insertion=edgeInsertions.get(edgeKey(a,b));if(!insertion)seams.push([a,b]);else seams.push([a,insertion.index],[insertion.index,b])}
   const result:MeshData={name:mesh.name,vertices,faces,edges:rebuildEdges(faces),seams}
   const resultValidation=validateMeshData(result)
-  if(!resultValidation.valid)throw new Error(\`Knife cut produced invalid topology: \${resultValidation.errors.join('; ')}\`)
+  if(!resultValidation.valid)throw new Error(`Knife cut produced invalid topology: ${resultValidation.errors.join('; ')}`)
   return result
 }
 
