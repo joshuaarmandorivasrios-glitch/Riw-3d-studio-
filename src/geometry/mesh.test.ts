@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, mergeVerticesByDistance, fillBoundaryLoop, gridFillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, setEdgeSeams, preserveEdgeSeams, unwrapSeamIslands, getUvIslandFaceGroups, inspectUvOverlaps, packUvIslands, projectCurvedUVs, sculptMesh, sculptMeshStroke, slideVertices, slideEdgeLoop, separateSelectedFaces, deleteSelectedFaces, deleteSelectedVertices, deleteSelectedEdges, bisectMesh, knifeCutFace, knifeCutFacePolyline, knifeCutCoplanarPatch, knifeCutCoplanarPatchPolyline, validateMeshData, type MeshData } from './mesh'
+import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, mergeVerticesByDistance, fillBoundaryLoop, gridFillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, setEdgeSeams, preserveEdgeSeams, unwrapSeamIslands, getUvIslandFaceGroups, inspectUvOverlaps, packUvIslands, projectCurvedUVs, sculptMesh, sculptMeshStroke, slideVertices, slideEdgeLoop, separateSelectedFaces, deleteSelectedFaces, deleteSelectedVertices, deleteSelectedEdges, bisectMesh, knifeCutFace, knifeCutFacePolyline, knifeCutCoplanarPatch, knifeCutCoplanarPatchPolyline, traceKnifeSurfacePath, validateMeshData, type MeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
   it('creates separate packed UV islands at marked seams and shares UVs across uncut edges', () => {
@@ -1501,4 +1501,55 @@ describe('quad edge-loop slide', () => {
     const triangle = { ...source, faces: [{ vertices:[0,1,4], uvs:[[0,0],[1,0],[1,1]] as [number,number][], materialIndex:0 }], edges: [[0,1],[1,4],[4,0]] as [number,number][] }
     expect(() => slideEdgeLoop(triangle, [0], 0.5)).toThrow()
   })
+
+  it('traces a Knife stroke across a folded pair of adjacent faces by unfolding their shared edge', () => {
+    const faces = [
+      { vertices: [0, 1, 4, 3], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 2 },
+      { vertices: [1, 6, 7, 4], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 3 },
+    ]
+    const source: MeshData = {
+      name: 'Folded strip',
+      vertices: [[0,0,0],[1,0,0],[0,1,0],[0,0,0],[1,1,0],[0,0,0],[1,0,1],[1,1,1]],
+      faces,
+      edges: rebuildEdges(faces),
+      seams: [[1,4]],
+    }
+    const original = structuredClone(source)
+    const trace = traceKnifeSurfacePath(source, [
+      { point: [0.5,0.5,0], faceIndex: 0 },
+      { point: [1,0.5,0.5], faceIndex: 1 },
+    ])
+    expect(trace.facePaths.map(path => path.faceIndex)).toEqual([0,1])
+    expect(trace.transitions).toHaveLength(1)
+    expect(trace.transitions[0].edge).toEqual([1,4])
+    expect(trace.transitions[0].point[0]).toBeCloseTo(1, 6)
+    expect(trace.transitions[0].point[1]).toBeCloseTo(0.5, 6)
+    expect(trace.transitions[0].point[2]).toBeCloseTo(0, 6)
+    expect(trace.facePaths[0].points.at(-1)?.[0]).toBeCloseTo(1, 6)
+    expect(trace.facePaths[1].points[0][0]).toBeCloseTo(1, 6)
+    expect(source).toEqual(original)
+  })
+
+  it('rejects surface Knife samples on the wrong face and non-adjacent face jumps', () => {
+    const faces = [
+      { vertices: [0,1,4,3], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 0 },
+      { vertices: [1,6,7,4], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 0 },
+      { vertices: [6,8,9,7], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 0 },
+    ]
+    const source: MeshData = {
+      name: 'Folded chain',
+      vertices: [[0,0,0],[1,0,0],[0,1,0],[0,0,0],[1,1,0],[0,0,0],[1,0,1],[1,1,1],[2,0,1],[2,1,1]],
+      faces,
+      edges: rebuildEdges(faces),
+    }
+    expect(() => traceKnifeSurfacePath(source, [
+      { point: [0.5,0.5,0], faceIndex: 0 },
+      { point: [1.5,0.5,1], faceIndex: 2 },
+    ])).toThrow('exactly one shared edge')
+    expect(() => traceKnifeSurfacePath(source, [
+      { point: [0.5,0.5,0.2], faceIndex: 0 },
+      { point: [1,0.5,0.5], faceIndex: 1 },
+    ])).toThrow('does not lie on its declared face')
+  })
+
 })
