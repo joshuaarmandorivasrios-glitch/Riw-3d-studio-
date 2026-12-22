@@ -265,7 +265,7 @@ function NumericTransformDraft({ item, onApply, pivotMode, setPivotMode, cursorP
       const desiredRotation=new THREE.Euler(...parsed.rotation.map(value=>THREE.MathUtils.degToRad(value)) as [number,number,number])
       const delta=new THREE.Quaternion().setFromEuler(desiredRotation).multiply(new THREE.Quaternion().setFromEuler(originalRotation).invert())
       const ratio=parsed.scale.map((value,index)=>value/item.scale[index])
-      position=new THREE.Vector3(item.position[0]-cursorPosition[0],item.position[1]-cursorPosition[1],item.position[2]-cursorPosition[2]).multiply(new THREE.Vector3(...ratio)).applyQuaternion(delta).add(new THREE.Vector3(...cursorPosition)).toArray() as [number,number,number]
+      position=new THREE.Vector3(item.position[0]-cursorPosition[0],item.position[1]-cursorPosition[1],item.position[2]-cursorPosition[2]).multiply(new THREE.Vector3(...ratio)).applyQuaternion(delta).add(new THREE.Vector3(...cursorPosition)).toArray().map(value=>Math.abs(value)<1e-10?0:value) as [number,number,number]
     }
     onApply({position,rotation:parsed.rotation.map(value=>THREE.MathUtils.degToRad(value)) as [number,number,number],scale:parsed.scale as [number,number,number]})
   }
