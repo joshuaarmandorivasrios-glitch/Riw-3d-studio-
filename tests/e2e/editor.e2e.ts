@@ -231,21 +231,11 @@ test('3D cursor placement on a mesh surface preserves the selected object', asyn
   await page.getByRole('button', { name: 'Place 3D cursor' }).click()
   await expect(page.getByRole('button', { name: 'Cancel cursor placement' })).toHaveAttribute('aria-pressed', 'true')
   const canvas = page.locator('canvas').first()
-  await canvas.evaluate((element) => {
-    const rect = element.getBoundingClientRect()
-    const clientX = rect.left + rect.width / 2
-    const clientY = rect.top + rect.height / 2
-    const pointer = (type: 'pointerdown' | 'pointerup') => new PointerEvent(type, {
-      bubbles: true,
-      pointerId: 1,
-      pointerType: 'touch',
-      isPrimary: true,
-      clientX,
-      clientY,
-      buttons: type === 'pointerdown' ? 1 : 0,
-    })
-    element.dispatchEvent(pointer('pointerdown'))
-    element.dispatchEvent(pointer('pointerup'))
+  const bounds = await canvas.boundingBox()
+  expect(bounds).not.toBeNull()
+  await canvas.click({
+    position: { x: bounds!.width / 2, y: bounds!.height / 2 },
+    force: true,
   })
   const cursor = [
     Number(await page.getByLabel('3D cursor X').first().inputValue()),
