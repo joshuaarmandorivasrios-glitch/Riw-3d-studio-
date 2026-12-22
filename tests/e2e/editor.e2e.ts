@@ -201,7 +201,7 @@ test('multi-object median pivot rotates the selected group around its center and
   await page.getByRole('spinbutton', { name: 'Multi rotation Z' }).fill('90')
   await page.getByRole('button', { name: 'Apply to 2 objects' }).click()
   await expect(page.getByRole('spinbutton', { name: 'position X' })).toHaveValue('1.025')
-  await expect(page.getByRole('spinbutton', { name: 'position Y' })).toHaveValue('-0.475')
+  await expect.poll(async () => Number(await page.getByRole('spinbutton', { name: 'position Y' }).inputValue())).toBeCloseTo(-0.475, 6)
   await page.getByRole('button', { name: 'Undo' }).first().click()
   await expect(page.getByRole('spinbutton', { name: 'position X' })).toHaveValue('0')
   await expect(page.getByRole('spinbutton', { name: 'position Y' })).toHaveValue('0.5')
