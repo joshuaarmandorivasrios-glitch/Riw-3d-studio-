@@ -2372,29 +2372,20 @@ export function transformFaceUVs(mesh: MeshData, faceIndices: number[], transfor
 
 
 
-/** Delete selected polygon faces, compact unused vertices and retain surviving UV/material/seam data. */
-export function deleteSelectedFaces(mesh: MeshData, faceIndices: number[]): MeshData {
-  const validation = validateMeshData(mesh)
-  if (!validation.valid) throw new Error(`Cannot delete faces from invalid mesh: ${validation.errors.join('; ')}`)
-  if (!Array.isArray(faceIndices) || faceIndices.length === 0) throw new Error('Select at least one face to delete')
-  if (new Set(faceIndices).size !== faceIndices.length || faceIndices.some(index => !Number.isInteger(index) || index < 0 || index >= mesh.faces.length)) {
-    throw new Error('Face selection contains duplicate or out-of-range indices')
-  }
-  if (faceIndices.length >= mesh.faces.length) throw new Error('Cannot delete every face from the mesh')
-
-  const selected = new Set(faceIndices)
-  const faces = mesh.faces.filter((_, index) => !selected.has(index)).map(face => ({
-    ...face,
-    vertices: [...face.vertices],
-    uvs: face.uvs.map(([u, v]) => [u, v] as Vec2),
+/** Compact a mesh after removing faces, preserving surviving corner UVs, materials and seams. */
+function compactMeshAfterFaceRemoval(mesh: MeshData, removedFaceIndices: number[], operation: string): MeshData {
+  const removed = new Set(removedFaceIndices)
+  const faces = mesh.faces.filter((_, index) => !removed.has(index)).map(face => ({
+    ...face, vertices: [...face.vertices], uvs: face.uvs.map(([u, v]) => [u, v] as Vec2),
   }))
+  if (faces.length === 0) throw new Error(`Cannot ${operation} every face from the mesh`)
   const used = [...new Set(faces.flatMap(face => face.vertices))].sort((a, b) => a - b)
   const remap = new Map(used.map((oldIndex, newIndex) => [oldIndex, newIndex]))
   const mappedFaces = faces.map(face => ({
     ...face,
     vertices: face.vertices.map(index => {
       const mapped = remap.get(index)
-      if (mapped === undefined) throw new Error('Face deletion encountered an unmapped vertex')
+      if (mapped === undefined) throw new Error(`${operation} encountered an unmapped vertex`)
       return mapped
     }),
   }))
@@ -2407,15 +2398,55 @@ export function deleteSelectedFaces(mesh: MeshData, faceIndices: number[]): Mesh
     return edgeSet.has(key) ? [[Math.min(mappedA, mappedB), Math.max(mappedA, mappedB)] as Edge] : []
   })
   const result: MeshData = {
-    name: mesh.name,
-    vertices: used.map(index => [...mesh.vertices[index]] as Vec3),
-    edges,
-    faces: mappedFaces,
-    seams,
+    name: mesh.name, vertices: used.map(index => [...mesh.vertices[index]] as Vec3),
+    edges, faces: mappedFaces, seams,
   }
   const resultValidation = validateMeshData(result)
-  if (!resultValidation.valid) throw new Error(`Face deletion produced invalid mesh data: ${resultValidation.errors.join('; ')}`)
+  if (!resultValidation.valid) throw new Error(`${operation} produced invalid mesh data: ${resultValidation.errors.join('; ')}`)
   return result
+}
+
+/** Delete selected polygon faces, compact unused vertices and retain surviving UV/material/seam data. */
+export function deleteSelectedFaces(mesh: MeshData, faceIndices: number[]): MeshData {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot delete faces from invalid mesh: ${validation.errors.join('; ')}`)
+  if (!Array.isArray(faceIndices) || faceIndices.length === 0) throw new Error('Select at least one face to delete')
+  if (new Set(faceIndices).size !== faceIndices.length || faceIndices.some(index => !Number.isInteger(index) || index < 0 || index >= mesh.faces.length)) {
+    throw new Error('Face selection contains duplicate or out-of-range indices')
+  }
+  if (faceIndices.length >= mesh.faces.length) throw new Error('Cannot delete every face from the mesh')
+  return compactMeshAfterFaceRemoval(mesh, faceIndices, 'delete')
+}
+
+/** Delete selected vertices and every polygon incident to at least one of them. */
+export function deleteSelectedVertices(mesh: MeshData, vertexIndices: number[]): MeshData {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot delete vertices from invalid mesh: ${validation.errors.join('; ')}`)
+  if (!Array.isArray(vertexIndices) || vertexIndices.length === 0) throw new Error('Select at least one vertex to delete')
+  if (new Set(vertexIndices).size !== vertexIndices.length || vertexIndices.some(index => !Number.isInteger(index) || index < 0 || index >= mesh.vertices.length)) {
+    throw new Error('Vertex selection contains duplicate or out-of-range indices')
+  }
+  const selected = new Set(vertexIndices)
+  const affectedFaces = mesh.faces.flatMap((face, index) => face.vertices.some(vertex => selected.has(vertex)) ? [index] : [])
+  if (affectedFaces.length === 0) throw new Error('Selected vertices do not belong to any face')
+  return compactMeshAfterFaceRemoval(mesh, affectedFaces, 'delete selected vertices and their faces')
+}
+
+/** Delete selected edges and every polygon incident to at least one selected edge. */
+export function deleteSelectedEdges(mesh: MeshData, edgeIndices: number[]): MeshData {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot delete edges from invalid mesh: ${validation.errors.join('; ')}`)
+  if (!Array.isArray(edgeIndices) || edgeIndices.length === 0) throw new Error('Select at least one edge to delete')
+  if (new Set(edgeIndices).size !== edgeIndices.length || edgeIndices.some(index => !Number.isInteger(index) || index < 0 || index >= mesh.edges.length)) {
+    throw new Error('Edge selection contains duplicate or out-of-range indices')
+  }
+  const selected = new Set(edgeIndices.map(index => edgeKey(...mesh.edges[index])))
+  const affectedFaces = mesh.faces.flatMap((face, index) => {
+    const touchesSelectedEdge = face.vertices.some((vertex, corner) => selected.has(edgeKey(vertex, face.vertices[(corner + 1) % face.vertices.length])))
+    return touchesSelectedEdge ? [index] : []
+  })
+  if (affectedFaces.length === 0) throw new Error('Selected edges do not belong to any face')
+  return compactMeshAfterFaceRemoval(mesh, affectedFaces, 'delete selected edges and their faces')
 }
 
 /** Split selected polygon faces into a second compact mesh while preserving face-corner data. */
