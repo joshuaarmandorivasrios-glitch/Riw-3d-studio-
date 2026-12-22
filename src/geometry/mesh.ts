@@ -1767,6 +1767,139 @@ export function bridgeBoundaryLoops(mesh: MeshData, edgeIndices: number[]): Mesh
 
 
 /**
+ * Bisect a mesh with an axis-aligned plane and cap the resulting cut.
+ * Both sides are retained. Existing face-corner UVs are interpolated at the
+ * intersection; the new cap receives planar UVs. The input is never mutated.
+ *
+ * Deliberate first-stage limits: the plane must cross the mesh without passing
+ * through existing vertices, and the intersection must be one simple loop.
+ */
+export function bisectMesh(mesh: MeshData, axis: 0 | 1 | 2, offset = 0): MeshData {
+  const validation = validateMeshData(mesh)
+  if (!validation.valid) throw new Error(`Cannot bisect invalid mesh: ${validation.errors.join('; ')}`)
+  if (![0, 1, 2].includes(axis) || !Number.isFinite(offset)) throw new Error('Bisect plane axis or offset is invalid')
+  const epsilon = 1e-8
+  const distances = mesh.vertices.map(vertex => vertex[axis] - offset)
+  if (distances.some(distance => Math.abs(distance) <= epsilon)) {
+    throw new Error('Bisect plane cannot pass through existing vertices; move the plane slightly')
+  }
+  if (!distances.some(distance => distance < -epsilon) || !distances.some(distance => distance > epsilon)) {
+    throw new Error('Bisect plane must pass through the mesh')
+  }
+
+  const vertices = mesh.vertices.map(vertex => [...vertex] as Vec3)
+  const intersections = new Map<string, number>()
+  const cutSegments: Array<[number, number]> = []
+  const intersectionFor = (a: number, b: number): number => {
+    const key = edgeKey(a, b)
+    const existing = intersections.get(key)
+    if (existing !== undefined) return existing
+    const da = distances[a], db = distances[b]
+    const t = da / (da - db)
+    const point = mesh.vertices[a].map((value, component) =>
+      value + (mesh.vertices[b][component] - value) * t) as Vec3
+    const index = vertices.length
+    vertices.push(point)
+    intersections.set(key, index)
+    return index
+  }
+
+  const faces: MeshFace[] = []
+  for (const face of mesh.faces) {
+    const positive: Array<{ index: number; uv: Vec2 }> = []
+    const negative: Array<{ index: number; uv: Vec2 }> = []
+    const crossings: number[] = []
+    for (let corner = 0; corner < face.vertices.length; corner++) {
+      const current = face.vertices[corner]
+      const next = face.vertices[(corner + 1) % face.vertices.length]
+      const currentUv = face.uvs[corner]
+      const nextUv = face.uvs[(corner + 1) % face.vertices.length]
+      const currentDistance = distances[current]
+      const nextDistance = distances[next]
+      if (currentDistance > epsilon) positive.push({ index: current, uv: [...currentUv] })
+      else negative.push({ index: current, uv: [...currentUv] })
+      if ((currentDistance > epsilon && nextDistance < -epsilon) ||
+          (currentDistance < -epsilon && nextDistance > epsilon)) {
+        const index = intersectionFor(current, next)
+        const t = currentDistance / (currentDistance - nextDistance)
+        const uv: Vec2 = [
+          currentUv[0] + (nextUv[0] - currentUv[0]) * t,
+          currentUv[1] + (nextUv[1] - currentUv[1]) * t,
+        ]
+        positive.push({ index, uv: [...uv] })
+        negative.push({ index, uv: [...uv] })
+        crossings.push(index)
+      }
+    }
+    if (crossings.length === 2) cutSegments.push([crossings[0], crossings[1]])
+    for (const polygon of [positive, negative]) {
+      const compact: Array<{ index: number; uv: Vec2 }> = []
+      for (const corner of polygon) if (compact[compact.length - 1]?.index !== corner.index) compact.push(corner)
+      if (compact.length > 1 && compact[0].index === compact[compact.length - 1].index) compact.pop()
+      if (new Set(compact.map(corner => corner.index)).size >= 3) {
+        faces.push({
+          vertices: compact.map(corner => corner.index),
+          uvs: compact.map(corner => corner.uv),
+          materialIndex: face.materialIndex,
+        })
+      }
+    }
+  }
+
+  if (cutSegments.length < 3) throw new Error('Bisect did not produce a closed cut loop')
+  const adjacency = new Map<number, number[]>()
+  for (const [a, b] of cutSegments) {
+    adjacency.set(a, [...(adjacency.get(a) ?? []), b])
+    adjacency.set(b, [...(adjacency.get(b) ?? []), a])
+  }
+  if ([...adjacency.values()].some(neighbors => neighbors.length !== 2)) {
+    throw new Error('Bisect intersection is not one simple closed loop')
+  }
+  const start = Math.min(...adjacency.keys())
+  const loop = [start]
+  let previous = -1
+  let current = start
+  for (let step = 0; step <= adjacency.size; step++) {
+    const next = (adjacency.get(current) ?? []).find(index => index !== previous)
+    if (next === undefined) break
+    if (next === start) break
+    if (loop.includes(next)) throw new Error('Bisect produced an intersecting cut loop')
+    loop.push(next)
+    previous = current
+    current = next
+  }
+  if (loop.length !== adjacency.size || !(adjacency.get(current) ?? []).includes(start)) {
+    throw new Error('Bisect supports exactly one closed intersection loop')
+  }
+
+  const uvAxes = axis === 0 ? [1, 2] : axis === 1 ? [0, 2] : [0, 1]
+  const points = loop.map(index => vertices[index])
+  const minU = Math.min(...points.map(point => point[uvAxes[0]]))
+  const maxU = Math.max(...points.map(point => point[uvAxes[0]]))
+  const minV = Math.min(...points.map(point => point[uvAxes[1]]))
+  const maxV = Math.max(...points.map(point => point[uvAxes[1]]))
+  const rangeU = Math.max(maxU - minU, epsilon)
+  const rangeV = Math.max(maxV - minV, epsilon)
+  const capUvs = points.map(point => [
+    (point[uvAxes[0]] - minU) / rangeU,
+    (point[uvAxes[1]] - minV) / rangeV,
+  ] as Vec2)
+  const materialIndex = mesh.faces[0].materialIndex
+  faces.push({ vertices: loop, uvs: capUvs, materialIndex })
+  const edges = rebuildEdges(faces)
+  const edgeSet = new Set(edges.map(([a, b]) => edgeKey(a, b)))
+  const seams = new Map<string, Edge>()
+  for (const [a, b] of mesh.seams ?? []) {
+    const key = edgeKey(a, b)
+    if (edgeSet.has(key)) seams.set(key, a < b ? [a, b] : [b, a])
+  }
+  const result: MeshData = { name: mesh.name, vertices, edges, faces, seams: [...seams.values()] }
+  const resultValidation = validateMeshData(result)
+  if (!resultValidation.valid) throw new Error(`Bisect produced invalid topology: ${resultValidation.errors.join('; ')}`)
+  return result
+}
+
+/**
  * Remove vertices that are not referenced by any face. Face loops and their
  * corner UVs/material assignments are preserved through an index remap.
  */
