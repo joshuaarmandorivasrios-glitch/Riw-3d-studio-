@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, mergeVerticesByDistance, fillBoundaryLoop, gridFillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, setEdgeSeams, preserveEdgeSeams, unwrapSeamIslands, getUvIslandFaceGroups, inspectUvOverlaps, packUvIslands, projectCurvedUVs, sculptMesh, sculptMeshStroke, slideVertices, slideEdgeLoop, separateSelectedFaces, deleteSelectedFaces, deleteSelectedVertices, deleteSelectedEdges, bisectMesh, validateMeshData, type MeshData } from './mesh'
+import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, mergeVerticesByDistance, fillBoundaryLoop, gridFillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, setEdgeSeams, preserveEdgeSeams, unwrapSeamIslands, getUvIslandFaceGroups, inspectUvOverlaps, packUvIslands, projectCurvedUVs, sculptMesh, sculptMeshStroke, slideVertices, slideEdgeLoop, separateSelectedFaces, deleteSelectedFaces, deleteSelectedVertices, deleteSelectedEdges, bisectMesh, knifeCutFace, validateMeshData, type MeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
   it('creates separate packed UV islands at marked seams and shares UVs across uncut edges', () => {
@@ -400,6 +400,30 @@ describe('RIW editable mesh kernel', () => {
   it('rejects invalid simplification tolerances', () => {
     expect(() => simplifyCollinearVertices(createBoxMesh(), 0)).toThrow('tolerance')
     expect(() => simplifyCollinearVertices(createBoxMesh(), 1)).toThrow('tolerance')
+  })
+
+  it('knife-cuts a convex open quad with interpolated UVs and retained material data', () => {
+    const faces=[{vertices:[0,1,2,3],uvs:[[0,0],[1,0],[1,1],[0,1]] as [number,number][],materialIndex:2}]
+    const source:MeshData={name:'Knife quad',vertices:[[0,0,0],[2,0,0],[2,2,0],[0,2,0]],faces,edges:rebuildEdges(faces),seams:[[0,1]]}
+    const original=structuredClone(source)
+    const result=knifeCutFace(source,0,[1,0,0],[1,2,0])
+    expect(result.faces).toHaveLength(2)
+    expect(result.vertices).toHaveLength(6)
+    expect(result.faces.every(face=>face.materialIndex===2)).toBe(true)
+    expect(result.faces.every(face=>face.uvs.length===face.vertices.length)).toBe(true)
+    expect(result.faces.flatMap(face=>face.uvs)).toContainEqual([0.5,0])
+    expect(result.seams).toHaveLength(2)
+    expect(validateMeshData(result).valid).toBe(true)
+    expect(source).toEqual(original)
+  })
+
+  it('rejects unsafe Knife strokes outside the supported convex open-face boundary', () => {
+    const faces=[{vertices:[0,1,2,3],uvs:[[0,0],[1,0],[1,1],[0,1]] as [number,number][],materialIndex:0}]
+    const source:MeshData={name:'Knife quad',vertices:[[0,0,0],[1,0,0],[1,1,0],[0,1,0]],faces,edges:rebuildEdges(faces)}
+    expect(()=>knifeCutFace(source,0,[0.5,0.5,0],[0.5,1,0])).toThrow('boundary edges')
+    expect(()=>knifeCutFace(source,0,[-0.2,0,0],[0.5,1,0])).toThrow('selected face')
+    expect(()=>knifeCutFace(source,0,[0.5,0,0],[0.5,0,0])).toThrow('too short')
+    expect(()=>knifeCutFace(source,8,[0,0.5,0],[1,0.5,0])).toThrow('out of range')
   })
 
   it('bisects a box with a capped planar cut while preserving source and face-corner attributes', () => {
