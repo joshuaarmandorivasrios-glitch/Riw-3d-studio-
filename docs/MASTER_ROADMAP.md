@@ -240,7 +240,7 @@ Key source areas:
 
 ## 9. Next priorities (recommended order)
 
-1. Advance core mesh editing: axis-aligned Bisect with capped simple-loop cuts is implemented; next add Knife strokes, Grid Fill, loop-aware topology cleanup and modal preview. Direct face, vertex and edge deletion modes are implemented, with edge/vertex deletion explicitly removing incident faces.
+1. Advance core mesh editing: axis-aligned Bisect with capped simple-loop cuts and rectangular quad Grid Fill are implemented; next add Knife strokes, loop-aware topology cleanup and modal preview. Direct face, vertex and edge deletion modes are implemented, with edge/vertex deletion explicitly removing incident faces.
 2. Improve modeling interaction: live modal preview, numeric input, constraints, snapping and cancellation.
 3. Expand modifier coverage (Solidify, weighted normals, decimate/remesh) while preserving non-destructive evaluation.
 4. Advance sculpting with symmetry, masks and remesh strategy.
