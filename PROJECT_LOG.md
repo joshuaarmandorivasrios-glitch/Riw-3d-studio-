@@ -1023,3 +1023,13 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Tests / CI evidence: the first validation attempt (#849) caught these two TypeScript integration issues; a fresh full Actions run is required after this correction.
 - Limitations: current geometry kernel remains a single-face chord cut on convex faces with open boundary edges. Continuous multi-face Knife paths, cutting across shared topology, and multi-cut networks are a separate substantial topology phase and are not claimed as complete.
 - Next: run typecheck, geometry tests, production build and browser smoke tests on the corrected head; then plan the multi-face Knife topology phase.
+
+
+## 2026-12-22 — Knife single-face validation passed
+
+- Corrected polygon containment so Knife endpoints exactly on the face boundary are accepted; points outside the polygon remain rejected, and the edge locator still requires strict interior points on two distinct boundary edges (not corners).
+- GitHub Actions push run #861 (run ID 50961929346) passed: dependency installation, Chromium setup, TypeScript validation, geometry tests, production build and Android-sized browser smoke tests.
+- Knife first interactive release is now validated by automated CI. It supports a single strictly convex planar face with open boundary edges, touch/mouse drag preview, confirm/cancel and one undo step; UV interpolation, material indices, seam splitting and topology validation are covered by geometry tests.
+- Explicit limitations remain: connected multi-face strokes, shared-edge traversal and multi-cut networks are not yet implemented. CI viewport tests do not establish physical Android-device performance.
+- Branch: feat/uv-workflow-sculpt-batch; commit: 05884d7fd4c0d8667ca6872fbdf4e0d526039bb1. PR #17 remains open/draft/unmerged; main untouched.
+- Next: implement connected multi-face Knife traversal with safe edge splitting and UV/material/seam propagation, beginning with a well-defined supported surface class and regression tests.
