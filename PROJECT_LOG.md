@@ -1096,3 +1096,12 @@ A roadmap item is complete only when its implementation exists, automated checks
 - After disambiguating the duplicate desktop/mobile cursor-coordinate selector, the browser regression reached the transform assertion and exposed a floating-point residue (`1.1102230246251565e-16`) where the mathematically expected coordinate was zero.
 - Normalized only near-zero computed pivot coordinates (absolute magnitude below `1e-10`) to exact zero. This prevents numerical noise from leaking into editable transform fields without rounding meaningful coordinates.
 - TypeScript, geometry, production build passed on the previous head; full browser suite is being rerun on the new head. No physical Android testing is claimed.
+
+
+## 2026-12-22 — Interactive 3D cursor placement (implementation; CI pending)
+- Added a one-shot viewport placement mode for the visible 3D cursor. A tap on a mesh records the exact world-space intersection; a tap on the ground plane places the cursor on the floor.
+- Prevented the placement gesture from also selecting the hit object. The placement mode exits after one successful tap and temporarily disables OrbitControls to prevent touch navigation from competing with placement.
+- Disabled the action while Sculpt or Knife mode is active. Added an Android-sized browser E2E test that checks ground placement updates the editable cursor Y coordinate and returns the tool to inactive state.
+- Files: `src/App.tsx`, `tests/e2e/editor.e2e.ts`, `docs/MASTER_ROADMAP.md`.
+- Validation: last complete CI run on prior head `0293eac` passed; this new source/test head requires fresh TypeScript, geometry, build and browser checks. No physical Android device test is claimed.
+- Remaining in transform workstream: TransformControls gizmo pivot attachment, multi-object pivot modes, snapping targets and full modal preview/confirm/cancel.
