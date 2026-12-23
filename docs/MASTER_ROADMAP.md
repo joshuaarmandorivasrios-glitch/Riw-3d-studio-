@@ -76,8 +76,12 @@ A feature is not [x] merely because a button exists. It must perform real work, 
 - [x] GLB import/export foundation.
 - [~] Full object/edit mode separation and polished selection state across all tools.
 - [ ] Multi-scene management, linked assets, reusable asset browser and library management.
-- [ ] Robust autosave, crash recovery, version migration and backup/restore UX.
+- [~] Versioned IndexedDB project persistence (schema v2), migration from the legacy localStorage scene and v1 RIW export, debounced autosave, visibility/pagehide flush, manual recovery checkpoints capped at 20, and a localStorage compatibility fallback. Recovery browsing/restoration UI, crash-recovery choice flow, portable backup/restore UX and multi-scene persistence integration remain pending.
 - [ ] Professional workspace system (saved layouts, editors, panels and context-sensitive tools).
+
+
+
+Phase 1 persistence foundation (2026-12-22): RIW now writes a versioned v2 project document to IndexedDB, migrates the previous single-scene localStorage array and v1 RIW project shape, autosaves after a short debounce, flushes on document hide/pagehide, and keeps up to 20 recovery snapshots. Manual save creates a recovery checkpoint. The existing localStorage scene key remains as a compatibility fallback for older builds and browser tests. This is partial persistence infrastructure—not yet a complete crash-recovery interface, snapshot browser, portable backup/restore UX, multi-scene editor, or linked asset library. New schema/migration unit tests are present; latest-head GitHub Actions validation is pending.
 
 ### B. Modeling and mesh editing
 - [x] Editable polygon meshes and vertex/edge/face selection.
