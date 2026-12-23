@@ -1,4 +1,39 @@
-# RIW 3D Studio — Project Log & Master Roadmap
+## 2026-12-21 — MCP edge loop and edge ring selection
+
+- Added authenticated MCP tools for selecting connected edge loops and opposite-edge rings from one or more seed edge indices.
+- The editor reuses the existing topology-aware selection algorithms; it does not invent paths through boundaries, irregular poles, non-quad faces or ambiguous topology.
+- The command switches the selected object into mesh Edit / Edge mode, clears incompatible component selections and highlights the resulting edges.
+- Primitive objects are converted to editable mesh data before the selection is displayed; selection itself does not alter polygon topology or UVs.
+- Added MCP tool-list, bridge forwarding and empty-seed schema tests. The editor still validates seed indices and rejects duplicates/out-of-range values.
+- Scope note: selection is a UI/editor state change, not a geometry edit, so it does not create an undo-history entry.
+
+
+## 2026-12-21 — Quad Edge Slide foundation
+
+- Added a signed Edge Slide operation for one connected open edge chain or closed loop on manifold quad strips.
+- Positive/negative offsets choose opposite adjacent quad sides; selected vertices move by interpolated correspondence while topology, face-corner UVs, material indices and seam metadata remain unchanged.
+- Rejects branched/disconnected selections, boundary/non-manifold edges, non-quad faces and invalid amounts instead of guessing.
+- Builds an undirected edge index once per operation, avoiding repeated full-edge scans while collecting face incidence and selected-edge counts.
+- Exposed the operation as the authenticated MCP tool `riw3d_mesh_slide_edges`; the editor bridge validates the object, edge selection and signed amount, applies the mesh through scene history, and returns updated topology counts. Added forwarding and schema-boundary tests.
+- Added a touch slider and one-step scene-history action. This first version is a commit control, not a live modal preview; support for multiple disconnected loops and boundary slides remains future work.
+# RIW 3D Studio — Project Log
+
+## 2026-12-21 — Vertex Slide controls
+
+- Replaced the two fixed ±0.1 actions with a touch-friendly signed offset slider from −1.00 to +1.00 in 0.05 increments.
+- The selected offset is committed as one scene-history operation; zero offset is disabled, and the existing topology/UV/material/seam validation remains in the geometry kernel.
+- This is a numeric commit control, not a live geometry preview; interactive modal preview remains future work.
+
+## 2026-12-21 — Topology-aware Vertex Slide
+
+- Added an immutable `slideVertices(mesh, vertexIndices, amount)` geometry operation for selected valence-two vertices.
+- The slide direction is derived from the normalized incoming/outgoing edge-chain tangent. Signed movement is bounded to a fraction of the shorter incident edge length.
+- Ambiguous vertices (valence other than two, zero-length edges or opposing tangent directions), invalid selections and unsafe amounts are rejected instead of guessing a direction.
+- The operation changes only selected vertex coordinates; face loops, edge topology, face-corner UVs, material assignments and UV seam metadata are retained.
+- Added two touch-friendly Vertex-mode actions: **Vertex slide +0.1** and **Vertex slide −0.1**. Both commit through the existing scene history path, so undo/redo applies normally.
+- Added regression tests for forward/reverse/zero slide, immutable source data, topology and UV/material/seam preservation, invalid selections, ambiguous valence and unsafe parameters.
+- Scope note: this is a constrained edge-chain tangent slide foundation, not yet Blender's full interactive slide modal or edge-slide tool. Edge Slide and continuous numeric preview remain future work.
+- Latest source commit sequence: geometry `41381d0`, tests `d65ebc0` / `273cd5e`, editor UI `2db7791`. A fresh complete GitHub Actions run is required before marking this feature validated. No physical Android-device test is claimed.
 
 > This is the source of truth for project decisions, implementation progress, validation and pending work. Read this file and inspect the GitHub repository before starting each new work session.
 
@@ -182,6 +217,14 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Reviewed the full MCP server and local browser bridge after CI surfaced the missing WebSocket types.
 - Added an explicit tunnel security requirement: only route `/mcp` through HTTPS; block `/bridge` and `/health` at the tunnel/proxy layer. The browser bridge must remain loopback-only on the Android device.
 - This is a documentation/security guard, not proof that a tunnel has been configured. Remote connection remains pending.
+
+## Work session — 2026-12-21 · Vertex and edge selection grow/shrink
+
+- Added one-ring Grow and boundary-ring Shrink operations for vertex and edge selections in `src/editor/selection.ts`.
+- Vertex traversal uses valid mesh edges; edge traversal expands through shared endpoints. Shrink retains only elements whose full local adjacency is selected, while isolated vertices are preserved.
+- Invalid seeds and malformed edge references are ignored safely. Added geometry tests for regular grids, isolated vertices, mixed selections and malformed topology.
+- Added touch-friendly Grow/Shrink actions to Vertex and Edge edit modes. These actions only update selection; they do not mutate geometry or create unnecessary undo states.
+- Validation: awaiting GitHub Actions on the updated branch head. No physical Android test is claimed.
 
 ## Work session — 2026-12-21 · CI and MCP verification
 
@@ -799,3 +842,284 @@ A roadmap item is complete only when its implementation exists, automated checks
 - Selection is non-destructive and does not alter mesh topology, seam metadata or UV coordinates.
 - The preceding branch head's CI was still running when this entry was written; this latest head requires fresh validation.
 - Commits: `c7f4745f2c0155134af3a067e74b6f4c8fbb6c52`, `5f16eb3ece4909f112a9bc1994f3c7d9dc94d8c5`.
+
+
+## 2026-12-21 — UV workflow + sculpt batch (draft validation)
+
+- **Connected UV island selection:** UV Editor now derives islands from shared mesh edges whose per-corner UV coordinates match. Tapping any face selects the complete connected island; Shift adds/removes complete islands.
+- **UV overlap inspection:** added triangle-clipping intersection-area diagnostics. Shared borders alone are ignored. The safe inspection cap is 2,000 selected triangles; pairs are reported by face indices and overlap area. The UV Editor marks affected faces red and reports overlap-pair count.
+- **UV packing:** added deterministic rotated shelf packing with a binary-searched uniform scale and configurable gutter. Selected connected islands are packed into the 0–1 atlas; unselected faces are preserved.
+- **Curved projection:** added spherical longitude/latitude projection for selected faces, followed by atlas packing. This is a practical spherical chart, not a conformal least-squares unwrap; poles and extreme distortion remain limitations. Degenerate latitude/longitude charts fall back to the existing validated planar unwrap rather than emitting zero-area UV islands.
+- **Continuous touch sculpt strokes:** added an interpolated stroke kernel that samples the path at radius-based spacing, validates finite local-space points and bounds input to 128 touch samples / 512 generated samples. The viewport now supports an explicit Sculpt mode in Vertex edit mode; drag across the mesh to paint one continuous stroke committed as a single undoable scene update. Orbit controls are suspended during Sculpt mode to prevent camera movement competing with brush gestures. The original centered single-dab action remains available. Pointer cancel safely discards an unfinished stroke. This is still vertex-based sculpting without dynamic topology or remeshing.
+- **Sculpt foundation:** added immutable, validated local-space Draw, Inflate and Smooth brush kernel with smoothstep falloff, bounded radius/strength and topology-neighbor smoothing. Vertex-mode controls expose brush, radius, strength and apply action. The single-dab UI applies a brush around the centroid of selected vertices (or mesh bounding-box center when none are selected); continuous touch strokes are now supported in the viewport, while dynamic topology and remeshing remain future work.
+- Added unit tests for connected/disconnected UV islands, positive-area overlaps vs shared borders, atlas packing, spherical projection, sculpt modes, immutability and invalid brush parameters. Added Android-sized browser assertions for the new UV and sculpt controls, including the Sculpt mode toggle. Unit coverage now exercises continuous stroke interpolation and its safety limits.
+- New isolated branch: `feat/uv-workflow-sculpt-batch`, based on `feat/riw-ai-agent-foundation`. No changes to `main`; previous PR #16 remains untouched. Fresh GitHub Actions validation is pending for the batch head.
+
+### CI correction — continuous sculpt stroke typing
+- Fixed the missing `Vec3` type import used by local-space sculpt stroke points.
+- Made pointer-capture invocation defensive against nullable/loosely typed event targets while retaining the browser gesture flow.
+- Corrected the sculpt brush test fixture to pass explicit box dimensions and a mesh name.
+- GitHub Actions must rerun against the updated branch head; the previous run stopped at TypeScript validation before geometry, build, or browser tests.
+
+### Geometry CI follow-up — UV pack and sculpt assertions
+- Updated the UV packing test to compare the full UV coordinate; shelf packing can legitimately place separate islands on different rows while sharing the same U coordinate.
+- Increased the sculpt stroke test brush radius so the stroke actually reaches vertices on the box fixture; the earlier radius was smaller than the nearest vertex distance and correctly produced no geometry change.
+- Both failures were test expectation/fixture issues; geometry implementation was not changed by this correction. Awaiting fresh GitHub Actions validation.
+
+
+## 2026-12-21 — Separate selected faces into independent objects
+
+- Added a validated immutable geometry operation that splits a selected polygon region into two compact meshes: the original remainder and a new separated part.
+- Both outputs rebuild edge topology and compact vertex indices, preserving face winding, per-corner UVs, material-slot indices and only the UV seam metadata that remains valid in each partition.
+- Added the mobile Face-mode **Separate selected faces** action. It creates a new scene object with the original transform and material slots, keeps the unselected geometry in the source object, and selects the new part.
+- The operation refuses empty, duplicate, out-of-range and whole-mesh selections so it cannot silently delete the source object. Both output meshes are validated before the scene is changed; the scene update is one undoable history step.
+- Added geometry regression coverage for compact topology, UV/material preservation, seam remapping, immutability and invalid selections, plus Android-sized browser coverage for the visible/disabled action state.
+- GitHub Actions validation is required for this batch before calling the feature complete. No physical Android-device test is claimed.
+
+
+### Face-separation CI assertion correction
+
+- The first latest-head run passed TypeScript and 139/140 tests; one new assertion expected eight vertices for the separated pair of adjacent cube faces.
+- The operation correctly compacted that selected region to six unique vertices. Corrected the fixture expectation to six; the remaining four cube faces continue to use all eight source vertices.
+- This is a test expectation correction, not a relaxation of mesh validation. A fresh full Actions run is required.
+
+
+## 2026-12-21 — Modifier seam preservation
+
+- Fixed Mirror evaluation to carry marked UV seam edges onto the reflected topology while retaining original seam metadata and validating every remapped edge.
+- Fixed Catmull–Clark Subdivision to split each marked seam into its two child edges at every subdivision level. Per-face-corner UV interpolation remains independent, so the seam does not get welded by subdivision.
+- Added regression tests for Mirror seam reflection and Subdivision seam propagation over two levels, including topology validation.
+- This is a geometry-kernel correctness improvement; no claim of full Blender crease/sharp-edge weighting is made. Full latest-head GitHub Actions validation is required.
+
+
+## 2026-12-21 — Spatially hashed merge by distance
+
+- Added an immutable geometry-kernel operation that welds all vertex pairs within a configurable local-space distance using a spatial hash and transitive union-find clusters.
+- Each cluster is replaced by its centroid. The operation rebuilds compact topology, removes collapsed/degenerate and duplicate faces, preserves surviving per-corner UVs and material assignments, and remaps only still-valid UV seam edges.
+- Added the mobile Vertex-mode **Merge by distance · 0.001** action. It is separate from the existing explicit selected-vertex centroid merge and is undoable through the scene history pipeline.
+- Added regression tests for nearby-vertex welding, UV/material retention, seam remapping, immutability, no-op behavior, invalid meshes and threshold safety.
+- Scope note: distance is measured in mesh-local units; the current UI uses a conservative fixed 0.001-unit threshold. A user-adjustable tolerance control and broader cleanup tools remain future work.
+- GitHub Actions validation is required for this latest head before the operation is marked fully verified. No physical Android-device test is claimed.
+
+
+## 2026-12-21 — Linked vertex and edge component selection
+
+- Added graph traversal for selecting all vertices reachable from selected vertex seeds through mesh edges. Wire-only components and isolated vertices are supported.
+- Added edge-component traversal through shared endpoints, allowing a selected edge to expand to the entire connected edge network.
+- Exposed **Select linked vertices** in Vertex mode and **Select linked edges** in Edge mode. Both require an existing seed selection and replace the current selection with the full reachable component.
+- Added tests for separate mesh components, multi-seed selection, isolated vertices, wire geometry, invalid seeds and malformed edge references.
+- These commands change selection only; they do not modify geometry and therefore do not create undo-history entries.
+- GitHub Actions validation is pending for this commit. No physical Android-device test is claimed.
+
+
+## 2026-12-21 — MCP merge-by-distance modeling command
+
+- Exposed the existing validated spatial-hash **Merge by distance** geometry operation to the local MCP editor bridge as `riw3d_mesh_merge_by_distance`.
+- The tool accepts an object ID and a bounded local-space merge distance (default 0.001, maximum 1 unit); the editor validates the value, applies the existing immutable weld operation, validates the resulting mesh, and records the change through the existing scene-history pipeline.
+- The MCP response reports resulting vertex/edge/face counts and the exact number of merged vertices. If no vertices are close enough, the geometry operation returns the original mesh without inventing a change.
+- Added MCP tool discovery and bridge-forwarding regression coverage. The existing Android UI action and geometry implementation are reused; no duplicate weld algorithm was introduced.
+- Await fresh GitHub Actions validation for TypeScript, tests, production build and Android-sized browser smoke tests.
+
+
+## 2026-12-21 — Master roadmap and mobile hardware targets
+
+- Added `docs/MASTER_ROADMAP.md` as the durable handoff and product-scope source of truth: Blender-like core capabilities, completed/partial/pending status, recommended implementation order, mobile performance gates and release requirements.
+- Separated core parity work from visual/interface-only requests in an explicit **Extra UI tasks** section. Moving buttons or rearranging panels does not affect the core parity estimate.
+- Recorded the user's target tiers as design goals: minimum Android 4 GB RAM, baseline 6 GB RAM, and high-tier 8–12 GB+; approximately 10 GB free storage is an initial allowance for projects/assets/cache, not the installed app size. These targets are not yet device-validated.
+- Current conservative global parity estimate remains approximately 19%; this is a planning estimate, not code coverage. Track estimates and missing major disciplines are documented in the roadmap.
+- Verified latest current-head GitHub Actions: push run #785 and PR run #786 both succeeded, including TypeScript validation, geometry tests, production build and Android-sized browser smoke tests. No physical Android-device test or remote ChatGPT connection is claimed.
+- Handoff rule: every new chat must read this roadmap and the latest project log, inspect GitHub state/CI, and update the roadmap plus log after major work.
+- No PR was merged and `main` was not modified.
+
+
+## 2026-12-21 — Expose boundary topology tools to the RIW agent
+
+- Added authenticated MCP tools for coplanar edge dissolve, filling a closed boundary loop, and bridging two boundary loops.
+- Reused the existing geometry-kernel operations `dissolveCoplanarEdges`, `fillBoundaryLoop` and `bridgeBoundaryLoops`; no duplicate geometry algorithm was introduced.
+- Added strict input bounds at the MCP schema and editor command boundary. Fill requires at least three selected edges; bridge requires at least six; the geometry kernel remains responsible for verifying closed, valid boundary topology and compatible loops.
+- Each accepted operation flows through the existing scene history path and validates the resulting mesh before applying it.
+- Added all three tools to MCP tool-discovery regression coverage. Existing geometry tests already cover the underlying topology kernels; latest-head GitHub Actions must validate the bridge wiring.
+- Updated `docs/MASTER_ROADMAP.md`: these geometry kernels are now marked partial because their authenticated agent interface exists, while direct UI workflows, grid fill and broader delete modes remain outstanding.
+- No PR merge and no changes to `main`.
+
+## 2026-12-21 — Boundary topology MCP forwarding validation
+
+- Confirmed the geometry kernel already has focused regression coverage for coplanar-edge dissolve, boundary-loop fill and bridging two boundary loops; no duplicate geometry tests were added.
+- Added an end-to-end MCP HTTP/WebSocket test that invokes all three registered tools, verifies their exact editor bridge methods and confirms their edge-index parameters are forwarded.
+- Added a schema rejection check for a boundary fill request with fewer than three edges.
+- The two CI runs for the preceding implementation commit both passed TypeScript validation, geometry tests, production build and Android-sized browser smoke tests. This new forwarding test requires a fresh CI run before it is considered validated.
+
+## 2026-12-21 — Direct selected-face deletion
+
+- Goal: add a real mesh-editing delete operation directly in the editor, not only through the future agent interface.
+- Implementation: added immutable `deleteSelectedFaces` geometry operation. It rejects empty, duplicate, invalid and whole-mesh selections; removes selected polygons; compacts surviving vertex indices; rebuilds unique edges; and remaps only surviving UV seam edges. Face-corner UVs and material indices are retained.
+- UI: added **Delete selected faces** in face-selection mode. It is disabled when no faces are selected or when the selection would delete the entire mesh. The operation commits through existing scene history/undo and clears stale face selection.
+- Tests: added regression coverage for source immutability, topology compaction, UV/material preservation, seam remapping and invalid selections. CI for this feature is pending.
+- Previous milestone evidence: MCP forwarding tests for dissolve/fill/bridge passed on Actions push run 50934605925 and PR run 50934616000, including TypeScript, geometry, production build and Android-sized browser smoke tests.
+- Files: `src/geometry/mesh.ts`, `src/geometry/mesh.test.ts`, `src/App.tsx`, `docs/MASTER_ROADMAP.md`.
+- Limitations: this adds face deletion only; vertex/edge delete modes and knife/bisect are still outstanding. Browser viewport CI is not physical Android validation.
+- Next: wait for CI; then add delete-edge modes with explicit topology semantics and tests.
+
+## 2026-12-21 — Batched mesh deletion and selection workflow
+
+- Goal: close the basic delete workflow across face, vertex and edge edit modes in one cohesive delivery.
+- Geometry: extracted a shared immutable face-removal/vertex-compaction path that rebuilds edges, remaps surviving UV seams, and preserves per-corner UVs and material assignments.
+- Vertex mode: added Delete vertices + faces. Every polygon incident to a selected vertex is removed; the remaining mesh is compacted and validated.
+- Edge mode: added Delete edges + faces. Every polygon incident to a selected edge is removed; edge dissolve remains a separate operation for supported coplanar merging.
+- Selection workflow: added Select all, Invert selection and Clear selection for the active vertex/edge/face mode.
+- Safety: empty, duplicate, invalid and whole-mesh destructive selections are rejected; operations use scene history/undo and clear stale topology selections.
+- Tests: added regression coverage for vertex/edge deletion, incidence, compaction, UV/material preservation, seam survival, source immutability and invalid inputs.
+- Validation baseline: preceding face-delete correction passed GitHub Actions PR run #811 (TypeScript, geometry tests, production build and Android-sized browser smoke tests). This new batch requires a fresh full CI run.
+- Files: `src/geometry/mesh.ts`, `src/geometry/mesh.test.ts`, `src/App.tsx`, `docs/MASTER_ROADMAP.md`.
+- Limitations: edge deletion removes adjacent faces; use Dissolve edges for supported coplanar face merging. Physical Android device validation remains outstanding.
+- Next: Knife/Bisect and Grid Fill as the next cohesive topology phase.
+
+
+## 2026-12-21 — Axis-aligned bisect and capped cut
+- Goal: add a real mesh-cut operation to the editor kernel and expose it in mesh edit mode.
+- Implementation: added `bisectMesh`, clipping every polygon to both sides of an axis-aligned plane, sharing edge intersections, interpolating face-corner UVs, validating one simple closed cut loop, and creating a planar cap. Both halves remain in the mesh.
+- UI: added X/Y/Z plane selection, signed plane offset and an undoable “Bisect and fill cut” action.
+- Safety limits: plane must cross the mesh without passing through existing vertices; the first implementation supports one simple closed intersection loop and rejects unsupported/multiple-loop cases.
+- Tests: box bisect topology, cap size, UV alignment, plane coordinates, source immutability and invalid plane rejection.
+- CI: pending on the new branch head; no physical Android device test claimed.
+- Next: Knife stroke cutting and Grid Fill; then modal preview/cancel and more general multi-loop bisect.
+
+
+## 2026-12-21 — Rectangular quad Grid Fill
+- Added `gridFillBoundaryLoop` to fill one simple rectangular boundary with a quad patch.
+- Detects four clear corners, validates equal opposing segment counts, and interpolates interior vertices with a Coons patch so all four boundary arcs are respected.
+- Generates quad faces with planar UVs, retains the existing mesh faces/materials and surviving seam metadata, and validates the resulting topology before returning.
+- Added the edge-mode Grid Fill action with undoable scene application and a count of generated quads.
+- Tests cover a 2×2 grid hole, quad count, inserted interior vertex, validation and unsupported small loops.
+- Limits: this first version requires one rectangular-like loop, four detectable corners and matching opposite side segment counts; it does not claim Blender's full Grid Fill span/offset controls.
+- CI: pending on current PR head; no physical-device test claimed.
+- Next: Knife stroke workflow and modal preview/cancel.
+
+
+## 2026-12-21 — Grid Fill boundary-loop regression correction
+
+- GitHub Actions run #833 correctly exposed that the original 5×5 grid-hole test selected every open boundary edge in the fixture: both the intended inner hole and the outer perimeter. The kernel correctly rejected that disconnected multi-loop selection.
+- Corrected the success fixture to select only the eight edges on the inner rectangular hole and added an explicit regression proving that a selection containing multiple disconnected boundary loops is rejected.
+- This preserves the kernel's safety contract; it does not weaken validation or silently choose one of several loops.
+- TypeScript passed in the failed run; geometry tests stopped at this fixture before build/browser checks. Fresh full CI is required for commit `4afe8e847bd6d40d54809a66388911866f1c1c80` and the documentation follow-up.
+- Files: `src/geometry/mesh.test.ts`, `docs/MASTER_ROADMAP.md`, `PROJECT_LOG.md`.
+- No physical Android-device validation is claimed. PR #17 remains draft/unmerged and `main` remains untouched.
+- Next: verify the corrected Grid Fill phase, then begin the next substantial topology block (Knife geometry foundation, interaction preview/commit/cancel, and topology cleanup only where they can be implemented and tested safely).
+
+
+## 2026-12-22 — Knife tool: geometry and interactive workflow
+- Repaired escaped template-literal syntax in the first Knife kernel commit after GitHub Actions exposed TypeScript parser errors.
+- Geometry: the Knife kernel splits one convex planar face along a chord between two distinct boundary edges, inserts intersection vertices, interpolates face-corner UVs, retains material indices, remaps affected seam edges, rebuilds topology and validates an immutable result.
+- Viewport: added touch/mouse drag capture on the selected face, local-space stroke tracking, live dashed preview, pending green preview, pointer-cancel cleanup and camera-orbit suspension while drawing.
+- Workflow: added Start Knife, Confirm cut and Cancel controls. Confirmation applies through the scene history pipeline as one undoable operation; cancellation leaves the mesh unchanged.
+- Limits: one convex planar face with open boundary edges only. Multi-face strokes, concave polygons and connected shared-edge propagation remain future extensions and are not claimed.
+- Full latest-head GitHub Actions validation is required. No PR merge, no main-branch changes and no physical Android-device test claimed.
+
+
+## 2026-12-22 — Knife interactive release: CI correction
+- Goal: complete and validate the first touch/mouse Knife workflow rather than leave an unverified UI integration.
+- Implementation: fixed nullable triangle-to-polygon face mapping before submitting a Knife preview; moved the confirm handler above the JSX toolbar that references it, avoiding temporal-dead-zone TypeScript errors.
+- Files: `src/App.tsx`.
+- Tests / CI evidence: the first validation attempt (#849) caught these two TypeScript integration issues; a fresh full Actions run is required after this correction.
+- Limitations: current geometry kernel remains a single-face chord cut on convex faces with open boundary edges. Continuous multi-face Knife paths, cutting across shared topology, and multi-cut networks are a separate substantial topology phase and are not claimed as complete.
+- Next: run typecheck, geometry tests, production build and browser smoke tests on the corrected head; then plan the multi-face Knife topology phase.
+
+
+## 2026-12-22 — Knife single-face validation passed
+
+- Corrected polygon containment so Knife endpoints exactly on the face boundary are accepted; points outside the polygon remain rejected, and the edge locator still requires strict interior points on two distinct boundary edges (not corners).
+- GitHub Actions push run #861 (run ID 50961929346) passed: dependency installation, Chromium setup, TypeScript validation, geometry tests, production build and Android-sized browser smoke tests.
+- Knife first interactive release is now validated by automated CI. It supports a single strictly convex planar face with open boundary edges, touch/mouse drag preview, confirm/cancel and one undo step; UV interpolation, material indices, seam splitting and topology validation are covered by geometry tests.
+- Explicit limitations remain: connected multi-face strokes, shared-edge traversal and multi-cut networks are not yet implemented. CI viewport tests do not establish physical Android-device performance.
+- Branch: feat/uv-workflow-sculpt-batch; commit: 05884d7fd4c0d8667ca6872fbdf4e0d526039bb1. PR #17 remains open/draft/unmerged; main untouched.
+- Next: implement connected multi-face Knife traversal with safe edge splitting and UV/material/seam propagation, beginning with a well-defined supported surface class and regression tests.
+
+
+## 2026-12-22 — Knife multi-segment face stroke foundation
+
+- Added a sampled polyline Knife kernel for one strictly convex face. The stroke must begin and end on distinct open boundary edges; intermediate samples stay inside the face and on its plane.
+- The kernel inserts the sampled path as shared cut vertices, splits the face into two consistently wound polygons, interpolates face-corner UVs over the face triangulation, retains the source material assignment, and splits a marked UV seam when an endpoint subdivides its edge.
+- Added bounded stroke sampling in the viewport (maximum 128 points), a live yellow polyline preview, pending green preview, confirm/cancel flow, and one undoable geometry commit. Straight strokes continue to use the connected coplanar multi-face kernel; non-straight strokes currently route to the single-face polyline kernel.
+- Added tests for a multi-segment cut, UV/material/seam retention, source immutability, and rejection of off-plane, outside-face, duplicate-sample, undersampled, and self-intersecting paths.
+- **Still not complete:** curved strokes traversing multiple faces, surface-following across non-coplanar faces, and a robust multi-face path graph remain unsupported. Such paths are rejected by the face kernel rather than approximated across folds. Full GitHub Actions validation is required before this batch is accepted; Android-sized browser tests are not physical-device validation.
+
+
+## 2026-12-22 — Surface-following multi-face Knife milestone
+
+- Extended Knife from a single-face stroke to connected planar convex face patches: straight cuts and sampled curved polylines can cross multiple coplanar faces, while sampled surface-following strokes can traverse connected folded planar faces.
+- The surface path tracer unfolds adjacent faces across shared edges, resolves transition points, and the cut kernel creates one welded transition vertex per crossing before splitting the traversed faces.
+- Preserves face-corner UV interpolation, material indices and surviving seam metadata; rebuilds edge topology and validates the result without mutating the source mesh.
+- Added coverage for a 3×3 coplanar grid, a curved multi-face stroke, a folded two-face strip, a folded three-face chain with two transitions, invalid jumps and a non-planar-face rejection guard.
+- Editor integration tracks the face associated with each stroke sample and routes the gesture to the matching single-face, coplanar-patch or folded-surface kernel. Preview, confirm, cancel and scene undo remain integrated.
+- Added Android-sized Playwright coverage for Knife controls, safe cancellation and disabled confirmation before a valid stroke. This verifies the UI control path, not the geometry of a real pointer-drawn stroke on physical Android hardware.
+- GitHub Actions run #939 (run ID 51105634479) passed: TypeScript validation, geometry tests, production build and Android-sized browser smoke tests.
+- Scope limits remain intentional: only connected planar convex faces are supported for folded traversal; non-planar/warped faces, concave faces, face revisits, corner/ambiguous transitions, unsupported branching and arbitrary multi-cut networks are rejected or remain unsupported. This is not full Blender Knife parity.
+- PR #17 remains draft/open/unmerged; main remains untouched.
+
+## 2026-12-22 — Solidify modifier foundation
+- Added a non-destructive Solidify modifier with bounded thickness (0.001–100), offset (-1..1), and optional boundary rim generation.
+- Generates inner and outer shells from vertex normals, closes open boundaries when rim is enabled, and retains face-corner UVs, material indices, and duplicated seam metadata.
+- Integrated with ordered modifier evaluation, editor controls, undo/redo scene updates, project persistence, and GLB export through the existing evaluation pipeline.
+- Safety checks reject invalid meshes, degenerate normals/edges, non-manifold edges, and topology above bounded limits.
+- Tests cover open planes, closed cubes, centered/one-sided offsets, rim control, seams, metadata, disabled modifiers, and invalid settings.
+- Known limits: no self-intersection resolution, variable thickness weights, even-thickness correction, or custom rim material.
+
+
+## 2026-12-22 — Solidify validation and master priority board
+- Solidify foundation validated by GitHub Actions runs #953 and #954 on commit 63d7d89e3d879ff1eed2cf839b302c4fe6f21633. TypeScript, geometry tests, production build and Android-sized browser smoke tests passed.
+- Reconciled the Master Roadmap with the implemented Solidify scope and marked advanced Solidify parity as remaining work.
+- Added a fixed 13-workstream execution board spanning editor/workspace, modeling, modifiers/procedural tools, UV/textures, materials, sculpting, animation, physics, rendering, interoperability, assets/collaboration, mobile release and RIW AI Agent readiness.
+- Kept overall Blender-like scope at the conservative 19% estimate; the count is a workstream plan, not a count of individual tools or a claim of parity.
+- PR #17 remains open/draft/unmerged; main remains untouched.
+- Next: finish Solidify hardening, then execute a cohesive transform/interaction phase before moving to advanced mesh selection and repair.
+
+
+## 2026-12-22 — Professional transform foundations
+- Added Global/Local orientation selection to the object transform gizmo.
+- Added X/Y/Z gizmo-handle filtering with a guard that keeps at least one axis available.
+- Rotation values in the object properties panel are now displayed and entered in degrees while the scene continues storing radians.
+- Batch duplication now supports 1–10 copies and a configurable world-X spacing offset; generated copies preserve object data and transform orientation/scale while receiving distinct IDs and names.
+- Added Android-sized browser assertions for orientation, axis constraints, degree entry and batch duplication. These are automated browser checks, not a physical Android-device test.
+- Still pending in this workstream: true pivot modes (including 3D cursor), numeric transform draft/apply/cancel workflow, transform snapping targets and deeper modal interaction parity.
+
+
+## 2026-12-22 — 3D cursor pivot foundation
+- Added a visible viewport cursor marker with editable numeric X/Y/Z placement.
+- Added Object Origin / 3D Cursor pivot selection to the numeric transform editor.
+- Numeric rotation and scale now transform the selected object's position around the cursor when position is not explicitly edited; direct position entry remains absolute.
+- Added an Android-sized E2E regression test for rotation around the cursor and cursor coordinate controls.
+- This is a single-object numeric pivot foundation, not full Blender pivot parity. Gizmo attachment, multi-object pivots, click-to-place cursor and full modal gizmo previews remain outstanding.
+- Awaiting fresh full GitHub Actions validation; no physical Android test is claimed.
+
+
+## 2026-12-22 — 3D cursor pivot floating-point hardening
+- After disambiguating the duplicate desktop/mobile cursor-coordinate selector, the browser regression reached the transform assertion and exposed a floating-point residue (`1.1102230246251565e-16`) where the mathematically expected coordinate was zero.
+- Normalized only near-zero computed pivot coordinates (absolute magnitude below `1e-10`) to exact zero. This prevents numerical noise from leaking into editable transform fields without rounding meaningful coordinates.
+- TypeScript, geometry, production build passed on the previous head; full browser suite is being rerun on the new head. No physical Android testing is claimed.
+
+
+## 2026-12-22 — Interactive 3D cursor placement (implementation; CI pending)
+- Added a one-shot viewport placement mode for the visible 3D cursor. A tap on a mesh records the exact world-space intersection; a tap on the ground plane places the cursor on the floor.
+- Prevented the placement gesture from also selecting the hit object. The placement mode exits after one successful tap and temporarily disables OrbitControls to prevent touch navigation from competing with placement.
+- Disabled the action while Sculpt or Knife mode is active. Added an Android-sized browser E2E test that checks ground placement updates the editable cursor Y coordinate and returns the tool to inactive state.
+- Files: `src/App.tsx`, `tests/e2e/editor.e2e.ts`, `docs/MASTER_ROADMAP.md`.
+- Validation: last complete CI run on prior head `0293eac` passed; this new source/test head requires fresh TypeScript, geometry, build and browser checks. No physical Android device test is claimed.
+- Remaining in transform workstream: TransformControls gizmo pivot attachment, multi-object pivot modes, snapping targets and full modal preview/confirm/cancel.
+
+
+## 2026-12-22 — Cursor placement browser-test correction
+- CI run `51151433534` passed TypeScript validation, geometry tests and production build; 28/29 Android-sized browser tests passed. The new cursor-placement test timed out because the mobile transform panel overlays the center of the canvas and intercepted Playwright's hit-tested click.
+- Updated the test to dispatch a touch `PointerEvent` directly on the canvas at the same viewport coordinate. This isolates the renderer's raycast and placement behavior from the unrelated overlay hit-test. It does not claim a full physical-device touch test.
+- The app placement code was not changed by this test correction. Await a fresh complete CI run before marking the placement phase validated.
+
+
+## 2026-12-22 — Phase 1 persistence foundation
+
+- Added `src/editor/project-storage.ts`: versioned RIW project documents (schema v2), a stable project/scene envelope, IndexedDB project storage, and bounded recovery snapshots.
+- Added migration from the legacy `riw3d-scene` localStorage array and the version-one native RIW export shape. Valid v2 documents with multiple scenes are preserved by the schema layer so scene management can be added without another storage-format break.
+- Integrated IndexedDB hydration into the editor and debounced autosave after scene changes. The editor flushes a project save and recovery checkpoint when the page becomes hidden or is leaving; manual Save also writes a recovery checkpoint.
+- Recovery history is capped at 20 snapshots per project. The legacy localStorage scene key remains as a compatibility fallback; when IndexedDB is unavailable, the editor reports the fallback storage mode instead of claiming IndexedDB was used.
+- Added unit tests for v2 document creation, legacy scene-array migration, v1 project migration, valid multi-scene document preservation and malformed-data fallback.
+- Scope boundary: the recovery data layer exists, but users still need a recovery browser/restore flow, portable backup/restore UX, and multi-scene editor controls. Linked assets, asset library and saved workspaces remain pending.
+- Commits: `e8d7307`, `2ecaf92`, `8873dbb`, `0c351d2`, `59a0b0c`, `80e853a`. Latest branch head: `80e853a911d09e8b83c70f4036801166eaac0324`.
+- Validation: latest-head GitHub Actions run is pending; do not mark this persistence batch validated until TypeScript, geometry tests, production build and Android-sized browser smoke tests finish. No physical Android-device test is claimed.

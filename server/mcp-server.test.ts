@@ -130,9 +130,16 @@ describe('RIW 3D Studio MCP HTTP service', () => {
       'riw3d_mesh_inset_faces',
       'riw3d_mesh_bevel_faces',
       'riw3d_mesh_move_vertices',
+      'riw3d_mesh_dissolve_coplanar_edges',
+      'riw3d_mesh_fill_boundary_loop',
+      'riw3d_mesh_bridge_boundary_loops',
+      'riw3d_mesh_merge_by_distance',
       'riw3d_mesh_subdivide_edges',
       'riw3d_mesh_set_face_uvs',
       'riw3d_mesh_loop_cut',
+      'riw3d_mesh_select_edge_loop',
+      'riw3d_mesh_select_edge_ring',
+      'riw3d_mesh_slide_edges',
     ])
   })
 
@@ -242,10 +249,165 @@ describe('RIW 3D Studio MCP HTTP service', () => {
       expect(response.status).toBe(200)
       const payload = parseRpcResponse(await response.text())
       const result = payload.result as { content?: Array<{ text?: string }>; isError?: boolean }
-      expect(result.isError).not.toBe(true)
+      expect(result.isError, result.content?.[0]?.text ?? 'MCP extrusion returned no diagnostic content').not.toBe(true)
       expect(result.content?.[0]?.text).toContain('"distance":0.5')
     } finally {
       socket.close()
+    }
+  })
+
+  it('forwards validated edge slide parameters to the editor bridge', async () => {
+    const socket = new WebSocket('ws://127.0.0.1:' + port + '/bridge')
+    await new Promise<void>((resolve, reject) => {
+      socket.once('open', resolve)
+      socket.once('error', reject)
+    })
+    socket.on('message', raw => {
+      const message = JSON.parse(raw.toString()) as { type?: string; id?: string; method?: string; params?: { edgeIndices?: number[]; amount?: number } }
+      if (message.type === 'request' && message.method === 'mesh.slideEdges' && message.id) {
+        socket.send(JSON.stringify({
+          type: 'response',
+          id: message.id,
+          result: { success: true, edges: message.params?.edgeIndices, amount: message.params?.amount },
+        }))
+      }
+    })
+    try {
+      const response = await postMcp(baseUrl, {
+        jsonrpc: '2.0',
+        id: 13,
+        method: 'tools/call',
+        params: { name: 'riw3d_mesh_slide_edges', arguments: { objectId: 'cube-1', edgeIndices: [1, 4], amount: -0.35 } },
+      })
+      expect(response.status).toBe(200)
+      const payload = parseRpcResponse(await response.text())
+      const result = payload.result as { content?: Array<{ text?: string }>; isError?: boolean }
+      expect(result.isError, result.content?.[0]?.text ?? 'MCP edge slide returned no diagnostic content').not.toBe(true)
+      expect(result.content?.[0]?.text).toContain('"amount":-0.35')
+      expect(result.content?.[0]?.text).toContain('"edges":[1,4]')
+    } finally {
+      socket.close()
+    }
+  })
+
+  it('forwards all boundary topology tools to the editor bridge with validated parameters', async () => {
+    const socket = new WebSocket('ws://127.0.0.1:' + port + '/bridge')
+    await new Promise<void>((resolve, reject) => {
+      socket.once('open', resolve)
+      socket.once('error', reject)
+    })
+    socket.on('message', raw => {
+      const message = JSON.parse(raw.toString()) as { type?: string; id?: string; method?: string; params?: Record<string, unknown> }
+      if (message.type === 'request' && message.id && [
+        'mesh.dissolveCoplanarEdges',
+        'mesh.fillBoundaryLoop',
+        'mesh.bridgeBoundaryLoops',
+      ].includes(message.method ?? '')) {
+        socket.send(JSON.stringify({
+          type: 'response',
+          id: message.id,
+          result: { success: true, method: message.method, params: message.params },
+        }))
+      }
+    })
+    const operations = [
+      { tool: 'riw3d_mesh_dissolve_coplanar_edges', method: 'mesh.dissolveCoplanarEdges', args: { objectId: 'cube-1', edgeIndices: [2], tolerance: 0.00001 } },
+      { tool: 'riw3d_mesh_fill_boundary_loop', method: 'mesh.fillBoundaryLoop', args: { objectId: 'cube-1', edgeIndices: [0, 1, 2, 3] } },
+      { tool: 'riw3d_mesh_bridge_boundary_loops', method: 'mesh.bridgeBoundaryLoops', args: { objectId: 'cube-1', edgeIndices: [0, 1, 2, 3, 4, 5, 6, 7] } },
+    ]
+    try {
+      for (const [index, operation] of operations.entries()) {
+        const response = await postMcp(baseUrl, {
+          jsonrpc: '2.0',
+          id: 20 + index,
+          method: 'tools/call',
+          params: { name: operation.tool, arguments: operation.args },
+        })
+        expect(response.status).toBe(200)
+        const payload = parseRpcResponse(await response.text())
+        const result = payload.result as { content?: Array<{ text?: string }>; isError?: boolean }
+        expect(result.isError, result.content?.[0]?.text ?? operation.tool + ' returned no diagnostic content').not.toBe(true)
+        expect(result.content?.[0]?.text).toContain(operation.method)
+        expect(result.content?.[0]?.text).toContain('"edgeIndices"')
+      }
+      const invalid = await postMcp(baseUrl, {
+        jsonrpc: '2.0',
+        id: 24,
+        method: 'tools/call',
+        params: { name: 'riw3d_mesh_fill_boundary_loop', arguments: { objectId: 'cube-1', edgeIndices: [0, 1] } },
+      })
+      const invalidPayload = parseRpcResponse(await invalid.text())
+      expect((invalidPayload.result as { isError?: boolean }).isError).toBe(true)
+    } finally {
+      socket.close()
+    }
+  })
+
+  it('forwards edge-loop and edge-ring selection seeds to the editor bridge', async () => {
+    const socket = new WebSocket('ws://127.0.0.1:' + port + '/bridge')
+    await new Promise<void>((resolve, reject) => {
+      socket.once('open', resolve)
+      socket.once('error', reject)
+    })
+    socket.on('message', raw => {
+      const message = JSON.parse(raw.toString()) as { type?: string; id?: string; method?: string; params?: { edgeIndices?: number[] } }
+      if (message.type === 'request' && message.id && (message.method === 'mesh.selectEdgeLoop' || message.method === 'mesh.selectEdgeRing')) {
+        socket.send(JSON.stringify({
+          type: 'response',
+          id: message.id,
+          result: { success: true, operation: message.method, selectedEdgeIndices: message.params?.edgeIndices },
+        }))
+      }
+    })
+    try {
+      for (const [id, name, method] of [
+        [14, 'riw3d_mesh_select_edge_loop', 'mesh.selectEdgeLoop'],
+        [15, 'riw3d_mesh_select_edge_ring', 'mesh.selectEdgeRing'],
+      ] as const) {
+        const response = await postMcp(baseUrl, {
+          jsonrpc: '2.0',
+          id,
+          method: 'tools/call',
+          params: { name, arguments: { objectId: 'cube-1', edgeIndices: [1, 4] } },
+        })
+        expect(response.status).toBe(200)
+        const payload = parseRpcResponse(await response.text())
+        const result = payload.result as { content?: Array<{ text?: string }>; isError?: boolean }
+        expect(result.isError, result.content?.[0]?.text ?? 'MCP edge selection returned no diagnostic content').not.toBe(true)
+        expect(result.content?.[0]?.text).toContain('"operation":"' + method + '"')
+        expect(result.content?.[0]?.text).toContain('"selectedEdgeIndices":[1,4]')
+      }
+    } finally {
+      socket.close()
+    }
+  })
+
+  it('rejects empty edge-loop and edge-ring seed lists at the MCP schema boundary', async () => {
+    for (const name of ['riw3d_mesh_select_edge_loop', 'riw3d_mesh_select_edge_ring']) {
+      const response = await postMcp(baseUrl, {
+        jsonrpc: '2.0',
+        id: 16,
+        method: 'tools/call',
+        params: { name, arguments: { objectId: 'cube-1', edgeIndices: [] } },
+      })
+      expect(response.status).toBe(200)
+      const payload = parseRpcResponse(await response.text())
+      const result = payload.result as { isError?: boolean }
+      expect(result.isError).toBe(true)
+    }
+  })
+
+  it('rejects zero and out-of-range edge slide amounts at the MCP schema boundary', async () => {
+    for (const amount of [0, 1.01, -1.01]) {
+      const response = await postMcp(baseUrl, {
+        jsonrpc: '2.0',
+        id: 14,
+        method: 'tools/call',
+        params: { name: 'riw3d_mesh_slide_edges', arguments: { objectId: 'cube-1', edgeIndices: [1], amount } },
+      })
+      expect(response.status).toBe(200)
+      const payload = parseRpcResponse(await response.text())
+      expect((payload.result as { isError?: boolean }).isError).toBe(true)
     }
   })
 
@@ -353,4 +515,24 @@ describe('RIW 3D Studio MCP HTTP service', () => {
     }
     expect(disconnected).toBe(true)
   })
+  it('forwards bounded merge-by-distance settings to the connected editor bridge', async () => {
+    const socket = new WebSocket('ws://127.0.0.1:' + port + '/bridge')
+    await new Promise<void>((resolve, reject) => { socket.once('open', resolve); socket.once('error', reject) })
+    socket.on('message', raw => {
+      const message = JSON.parse(raw.toString()) as { type?: string; id?: string; method?: string; params?: { distance?: number } }
+      if (message.type === 'request' && message.method === 'mesh.mergeByDistance' && message.id) {
+        socket.send(JSON.stringify({ type: 'response', id: message.id, result: { success: true, mergedVertices: 3, distance: message.params?.distance } }))
+      }
+    })
+    try {
+      const response = await postMcp(baseUrl, { jsonrpc: '2.0', id: 14, method: 'tools/call', params: { name: 'riw3d_mesh_merge_by_distance', arguments: { objectId: 'cube-1', distance: 0.0025 } } })
+      expect(response.status).toBe(200)
+      const payload = parseRpcResponse(await response.text())
+      const result = payload.result as { content?: Array<{ text?: string }>; isError?: boolean }
+      expect(result.isError, result.content?.[0]?.text ?? 'MCP merge-by-distance returned no diagnostic content').not.toBe(true)
+      expect(result.content?.[0]?.text).toContain('"mergedVertices":3')
+      expect(result.content?.[0]?.text).toContain('"distance":0.0025')
+    } finally { socket.close() }
+  })
+
 })

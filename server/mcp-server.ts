@@ -15,7 +15,7 @@ if (!TOKEN) {
 }
 
 let editor: WebSocket | null = null
-const pending = new Map<string, { resolve: (value: unknown) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }>()
+const pending = new Map<string, { socket: WebSocket; resolve: (value: unknown) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }>()
 
 function authorized(req: IncomingMessage): boolean {
   const supplied = Buffer.from(req.headers.authorization || '')
@@ -27,14 +27,15 @@ function askEditor(method: string, params: Record<string, unknown> = {}): Promis
   if (!editor || editor.readyState !== WebSocket.OPEN) {
     throw new Error('RIW 3D Studio editor is offline. Open the editor on this device and start the local bridge.')
   }
+  const targetEditor = editor
   const id = randomUUID()
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       pending.delete(id)
       reject(new Error('Editor response timed out'))
     }, method === 'project.exportGLB' ? 30000 : 8000)
-    pending.set(id, { resolve, reject, timer })
-    editor!.send(JSON.stringify({ type: 'request', id, method, params }))
+    pending.set(id, { socket: targetEditor!, resolve, reject, timer })
+    targetEditor!.send(JSON.stringify({ type: 'request', id, method, params }))
   })
 }
 
@@ -122,6 +123,22 @@ function createMcpServer() {
     description: 'Move selected mesh vertices by a bounded XYZ delta.',
     inputSchema: z.object({ objectId, vertexIndices: indices, delta: vector }),
   }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('mesh.moveVertices', args)) }] }))
+  server.registerTool('riw3d_mesh_dissolve_coplanar_edges', {
+    description: 'Dissolve selected internal edges when adjacent faces are coplanar within a bounded tolerance.',
+    inputSchema: z.object({ objectId, edgeIndices: indices, tolerance: z.number().finite().positive().max(0.01).default(0.000001) }),
+  }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('mesh.dissolveCoplanarEdges', args)) }] }))
+  server.registerTool('riw3d_mesh_fill_boundary_loop', {
+    description: 'Create a polygon face from one closed boundary edge loop. Requires at least three selected boundary edges.',
+    inputSchema: z.object({ objectId, edgeIndices: z.array(z.number().int().min(0).max(100000)).min(3).max(10000) }),
+  }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('mesh.fillBoundaryLoop', args)) }] }))
+  server.registerTool('riw3d_mesh_bridge_boundary_loops', {
+    description: 'Bridge two selected closed boundary edge loops with connecting faces. Requires at least six selected boundary edges.',
+    inputSchema: z.object({ objectId, edgeIndices: z.array(z.number().int().min(0).max(100000)).min(6).max(10000) }),
+  }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('mesh.bridgeBoundaryLoops', args)) }] }))
+  server.registerTool('riw3d_mesh_merge_by_distance', {
+    description: 'Weld mesh vertices within a bounded local-space distance using spatial hashing. Returns the number of vertices merged and validates the resulting topology.',
+    inputSchema: z.object({ objectId, distance: z.number().finite().positive().max(1).default(0.001) }),
+  }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('mesh.mergeByDistance', args)) }] }))
   server.registerTool('riw3d_mesh_subdivide_edges', {
     description: 'Subdivide selected mesh edges by inserting midpoints.',
     inputSchema: z.object({ objectId, edgeIndices: indices }),
@@ -138,6 +155,18 @@ function createMcpServer() {
     description: 'Perform a topology-aware loop cut from a selected edge.',
     inputSchema: z.object({ objectId, edgeIndex: z.number().int().min(0).max(100000), factor: z.number().finite().min(0.002).max(0.998).default(0.5) }),
   }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('mesh.loopCut', args)) }] }))
+  server.registerTool('riw3d_mesh_select_edge_loop', {
+    description: 'Select the connected edge loop(s) reachable from one or more seed edges on a mesh. Traversal stops at irregular poles, boundaries and ambiguous topology.',
+    inputSchema: z.object({ objectId, edgeIndices: indices }),
+  }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('mesh.selectEdgeLoop', args)) }] }))
+  server.registerTool('riw3d_mesh_select_edge_ring', {
+    description: 'Select opposite edges across connected quad faces starting from one or more seed edges. Traversal stops at boundaries and non-quad or ambiguous topology.',
+    inputSchema: z.object({ objectId, edgeIndices: indices }),
+  }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('mesh.selectEdgeRing', args)) }] }))
+  server.registerTool('riw3d_mesh_slide_edges', {
+    description: 'Slide one connected selected edge chain or closed loop across manifold quad faces. The signed amount must be non-zero and between -1 and 1.',
+    inputSchema: z.object({ objectId, edgeIndices: indices, amount: z.number().finite().min(-1).max(1).refine(value => Math.abs(value) >= 0.0000000001, 'Slide amount must be non-zero') }),
+  }, async args => ({ content: [{ type: 'text', text: JSON.stringify(await askEditor('mesh.slideEdges', args)) }] }))
   return server
 }
 
@@ -194,8 +223,10 @@ wsServer.on('connection', socket => {
     } catch { /* Ignore malformed messages. */ }
   })
   socket.on('close', () => {
+    // A replaced editor socket must not reject requests already sent to its successor.
     if (editor === socket) editor = null
     for (const [id, request] of pending) {
+      if (request.socket !== socket) continue
       clearTimeout(request.timer)
       request.reject(new Error('Editor disconnected'))
       pending.delete(id)

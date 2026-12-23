@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, fillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, setEdgeSeams, preserveEdgeSeams, unwrapSeamIslands, validateMeshData, type MeshData } from './mesh'
+import { assignFaceMaterial, bevelFace, bevelFaces, createBoxMesh, simplifyCollinearVertices, mergeCoplanarTriangles, extrudeFace, extrudeFaces, faceIdForTriangle, insetFace, insetFaces, loopCutEdge, moveVertices, moveVerticesProportionally, mergeVertices, mergeVerticesByDistance, fillBoundaryLoop, gridFillBoundaryLoop, bridgeBoundaryLoops, dissolveCoplanarEdges, flipSelectedFaces, recalculateClosedMeshNormals, inspectMeshDiagnostics, removeLooseVertices, triangulateSelectedFaces, rebuildEdges, splitEdge, splitEdges, setFaceUVs, planarUnwrapFaces, triangulateMesh, setEdgeSeams, preserveEdgeSeams, unwrapSeamIslands, getUvIslandFaceGroups, inspectUvOverlaps, packUvIslands, projectCurvedUVs, sculptMesh, sculptMeshStroke, slideVertices, slideEdgeLoop, separateSelectedFaces, deleteSelectedFaces, deleteSelectedVertices, deleteSelectedEdges, bisectMesh, knifeCutFace, knifeCutFacePolyline, knifeCutCoplanarPatch, knifeCutCoplanarPatchPolyline, traceKnifeSurfacePath, knifeCutSurfacePolyline, validateMeshData, type MeshData } from './mesh'
 
 describe('RIW editable mesh kernel', () => {
   it('creates separate packed UV islands at marked seams and shares UVs across uncut edges', () => {
@@ -402,6 +402,231 @@ describe('RIW editable mesh kernel', () => {
     expect(() => simplifyCollinearVertices(createBoxMesh(), 1)).toThrow('tolerance')
   })
 
+  it('knife-cuts a convex open quad with interpolated UVs and retained material data', () => {
+    const faces=[{vertices:[0,1,2,3],uvs:[[0,0],[1,0],[1,1],[0,1]] as [number,number][],materialIndex:2}]
+    const source:MeshData={name:'Knife quad',vertices:[[0,0,0],[2,0,0],[2,2,0],[0,2,0]],faces,edges:rebuildEdges(faces),seams:[[0,1]]}
+    const original=structuredClone(source)
+    const result=knifeCutFace(source,0,[1,0,0],[1,2,0])
+    expect(result.faces).toHaveLength(2)
+    expect(result.vertices).toHaveLength(6)
+    expect(result.faces.every(face=>face.materialIndex===2)).toBe(true)
+    expect(result.faces.every(face=>face.uvs.length===face.vertices.length)).toBe(true)
+    expect(result.faces.flatMap(face=>face.uvs)).toContainEqual([0.5,0])
+    expect(result.seams).toHaveLength(2)
+    expect(validateMeshData(result).valid).toBe(true)
+    expect(source).toEqual(original)
+  })
+
+  it('rejects unsafe Knife strokes outside the supported convex open-face boundary', () => {
+    const faces=[{vertices:[0,1,2,3],uvs:[[0,0],[1,0],[1,1],[0,1]] as [number,number][],materialIndex:0}]
+    const source:MeshData={name:'Knife quad',vertices:[[0,0,0],[1,0,0],[1,1,0],[0,1,0]],faces,edges:rebuildEdges(faces)}
+    expect(()=>knifeCutFace(source,0,[0.5,0.5,0],[0.5,1,0])).toThrow('boundary edges')
+    expect(()=>knifeCutFace(source,0,[-0.2,0,0],[0.5,1,0])).toThrow('selected face')
+    expect(()=>knifeCutFace(source,0,[0.5,0,0],[0.5,0,0])).toThrow('too short')
+    expect(()=>knifeCutFace(source,8,[0,0.5,0],[1,0.5,0])).toThrow('out of range')
+  })
+
+
+
+  it('knife-cuts a convex face with a sampled multi-segment stroke and preserves UVs, material and seams', () => {
+    const faces=[{vertices:[0,1,2,3],uvs:[[0,0],[1,0],[1,1],[0,1]] as [number,number][],materialIndex:2}]
+    const source:MeshData={name:'Polyline Knife',vertices:[[0,0,0],[2,0,0],[2,2,0],[0,2,0]],faces,edges:rebuildEdges(faces),seams:[[0,1]]}
+    const original=structuredClone(source)
+    const result=knifeCutFacePolyline(source,0,[[0.5,0,0],[0.9,0.8,0],[1.1,1.1,0],[1.5,2,0]])
+    expect(result.faces).toHaveLength(2)
+    expect(result.vertices).toHaveLength(8)
+    expect(result.faces.every(face=>face.materialIndex===2)).toBe(true)
+    expect(result.faces.every(face=>face.uvs.length===face.vertices.length&&face.uvs.flat().every(Number.isFinite))).toBe(true)
+    expect(result.seams).toEqual([[0,4],[4,1]])
+    expect(validateMeshData(result).valid).toBe(true)
+    expect(source).toEqual(original)
+  })
+
+  it('rejects unsafe multi-segment Knife paths without changing the source mesh', () => {
+    const faces=[{vertices:[0,1,2,3],uvs:[[0,0],[1,0],[1,1],[0,1]] as [number,number][],materialIndex:0}]
+    const source:MeshData={name:'Polyline Knife safety',vertices:[[0,0,0],[2,0,0],[2,2,0],[0,2,0]],faces,edges:rebuildEdges(faces)}
+    const original=structuredClone(source)
+    expect(()=>knifeCutFacePolyline(source,0,[[0.5,0,0],[1,1,0],[1.5,2,0.1]])).toThrow('face plane')
+    expect(()=>knifeCutFacePolyline(source,0,[[0.5,0,0],[2.5,1,0],[1.5,2,0]])).toThrow('inside')
+    expect(()=>knifeCutFacePolyline(source,0,[[0.5,0,0],[1,1,0],[1,1,0],[1.5,2,0]])).toThrow('duplicate')
+    expect(()=>knifeCutFacePolyline(source,0,[[0.5,0,0],[1.5,2,0]])).toThrow('3 to 128')
+    expect(()=>knifeCutFacePolyline(source,0,[[0.5,0,0],[1.5,1.5,0],[0.5,1.5,0],[1.5,0.5,0],[1.8,2,0]])).toThrow('self-intersect')
+    expect(source).toEqual(original)
+  })
+
+  it('knife-cuts across connected coplanar faces with shared intersection vertices and per-face UV/material preservation', () => {
+    const faces=[
+      {vertices:[0,1,4,3],uvs:[[0,0],[1,0],[1,1],[0,1]] as [number,number][],materialIndex:2},
+      {vertices:[1,2,5,4],uvs:[[0,0],[1,0],[1,1],[0,1]] as [number,number][],materialIndex:3},
+    ]
+    const source:MeshData={name:'Two connected quads',vertices:[[0,0,0],[1,0,0],[2,0,0],[0,2,0],[1,2,0],[2,2,0]],faces,edges:rebuildEdges(faces),seams:[[1,4]]}
+    const original=structuredClone(source)
+    const result=knifeCutCoplanarPatch(source,0,[0,1,0],[2,1,0])
+    expect(result.faces).toHaveLength(4)
+    expect(result.vertices).toHaveLength(9)
+    expect(result.faces.map(face=>face.materialIndex)).toEqual([2,2,3,3])
+    expect(result.faces.every(face=>face.uvs.length===face.vertices.length)).toBe(true)
+    const sharedCutVertex=result.vertices.filter(point=>Math.abs(point[0]-1)<1e-7&&Math.abs(point[1]-1)<1e-7)
+    expect(sharedCutVertex).toHaveLength(1)
+    expect(result.seams).toHaveLength(2)
+    expect(validateMeshData(result).valid).toBe(true)
+    expect(source).toEqual(original)
+  })
+
+  it('rejects Knife strokes that leave the coplanar patch or cross existing vertices', () => {
+    const faces=[
+      {vertices:[0,1,4,3],uvs:[[0,0],[1,0],[1,1],[0,1]] as [number,number][],materialIndex:0},
+      {vertices:[1,2,5,4],uvs:[[0,0],[1,0],[1,1],[0,1]] as [number,number][],materialIndex:0},
+    ]
+    const source:MeshData={name:'Two connected quads',vertices:[[0,0,0],[1,0,0],[2,0,0],[0,2,0],[1,2,0],[2,2,0]],faces,edges:rebuildEdges(faces)}
+    expect(()=>knifeCutCoplanarPatch(source,0,[0,1,0],[2,1,0.2])).toThrow('starting face plane')
+    expect(()=>knifeCutCoplanarPatch(source,0,[0,0,0],[2,2,0])).toThrow('existing vertices')
+    expect(()=>knifeCutCoplanarPatch(source,0,[0,1,0],[3,1,0])).toThrow('boundary')
+    expect(()=>knifeCutCoplanarPatch(source,99,[0,1,0],[2,1,0])).toThrow('out of range')
+  })
+
+  it('knife-cuts a three-face span across a larger coplanar grid with one shared vertex per crossed edge', () => {
+    const vertices:Array<[number,number,number]>=[]
+    for(let y=0;y<=3;y++)for(let x=0;x<=3;x++)vertices.push([x,y,0])
+    const faces:MeshData['faces']=[]
+    for(let y=0;y<3;y++)for(let x=0;x<3;x++){
+      const a=y*4+x,b=a+1,d=a+4,c=d+1
+      faces.push({vertices:[a,b,c,d],uvs:[[0,0],[1,0],[1,1],[0,1]],materialIndex:(x+y)%3})
+    }
+    const source:MeshData={name:'Three-face Knife span',vertices,faces,edges:rebuildEdges(faces),seams:[[5,9],[6,10]]}
+    const original=structuredClone(source)
+    const result=knifeCutCoplanarPatch(source,3,[0,1.5,0],[3,1.5,0])
+    expect(result.faces).toHaveLength(12)
+    expect(result.vertices).toHaveLength(20)
+    expect(result.faces.filter(face=>face.materialIndex===1)).toHaveLength(4)
+    expect(result.faces.every(face=>face.uvs.length===face.vertices.length)).toBe(true)
+    expect(result.seams).toContainEqual([5,16])
+    expect(result.seams).toContainEqual([16,9])
+    expect(validateMeshData(result).valid).toBe(true)
+    expect(source).toEqual(original)
+  })
+
+
+  it('knife-cuts a curved sampled stroke across multiple coplanar faces with welded edge hits', () => {
+    const vertices:Array<[number,number,number]>=[]
+    for(let y=0;y<=3;y++)for(let x=0;x<=3;x++)vertices.push([x,y,0])
+    const faces:MeshData['faces']=[]
+    for(let y=0;y<3;y++)for(let x=0;x<3;x++){const a=y*4+x,b=a+1,d=a+4,c=d+1;faces.push({vertices:[a,b,c,d],uvs:[[0,0],[1,0],[1,1],[0,1]],materialIndex:(x+y)%3})}
+    const source:MeshData={name:'Curved coplanar Knife',vertices,faces,edges:rebuildEdges(faces),seams:[[1,5]]}
+    const original=structuredClone(source)
+    const stroke:[[number,number,number],[number,number,number],[number,number,number],[number,number,number],[number,number,number]]=[[0,0.5,0],[0.7,0.65,0],[1.4,0.7,0],[2.2,0.65,0],[3,0.5,0]]
+    const result=knifeCutCoplanarPatchPolyline(source,0,stroke)
+    expect(result.faces.length).toBeGreaterThan(source.faces.length)
+    expect(result.vertices.length).toBeGreaterThan(source.vertices.length+2)
+    expect(result.faces.every(face=>face.uvs.length===face.vertices.length&&face.uvs.flat().every(Number.isFinite))).toBe(true)
+    expect(result.faces.every(face=>face.materialIndex>=0&&face.materialIndex<3)).toBe(true)
+    const seamVertex=result.vertices.findIndex((point,index)=>index>=source.vertices.length&&Math.abs(point[0]-1)<1e-6&&point[1]>0&&point[1]<1)
+    expect(seamVertex).toBeGreaterThanOrEqual(source.vertices.length)
+    expect(result.seams).toContainEqual([1,seamVertex])
+    expect(result.seams).toContainEqual([seamVertex,5])
+    expect(validateMeshData(result).valid).toBe(true)
+    expect(source).toEqual(original)
+  })
+
+  it('rejects a sampled Knife path that revisits a face or leaves the coplanar patch', () => {
+    const faces=[{vertices:[0,1,2,3],uvs:[[0,0],[1,0],[1,1],[0,1]] as [number,number][],materialIndex:0}]
+    const source:MeshData={name:'Knife path safety',vertices:[[0,0,0],[2,0,0],[2,2,0],[0,2,0]],faces,edges:rebuildEdges(faces)}
+    expect(()=>knifeCutCoplanarPatchPolyline(source,0,[[0.5,0,0],[1,2.5,0],[1.5,2,0]])).toThrow()
+    expect(()=>knifeCutCoplanarPatchPolyline(source,0,[[0.5,0,0],[1,1,0],[1.5,2,0.1]])).toThrow('starting face plane')
+  })
+
+  it('does not silently extend a coplanar Knife stroke onto a folded neighboring face', () => {
+    const faces=[
+      {vertices:[0,1,4,3],uvs:[[0,0],[1,0],[1,1],[0,1]] as [number,number][],materialIndex:0},
+      {vertices:[1,2,5,4],uvs:[[0,0],[1,0],[1,1],[0,1]] as [number,number][],materialIndex:1},
+    ]
+    const source:MeshData={name:'Folded Knife surface',vertices:[[0,0,0],[1,0,0],[2,0,0],[0,2,0],[1,2,0],[2,2,0.4]],faces,edges:rebuildEdges(faces)}
+    expect(()=>knifeCutCoplanarPatch(source,0,[0,1,0],[2,1,0.2])).toThrow('starting face plane')
+    expect(()=>knifeCutCoplanarPatch(source,0,[0,1,0],[2,1,0])).toThrow('boundary')
+    expect(validateMeshData(source).valid).toBe(true)
+  })
+
+  it('bisects a box with a capped planar cut while preserving source and face-corner attributes', () => {
+    const source = createBoxMesh()
+    const original = structuredClone(source)
+    const result = bisectMesh(source, 0, 0)
+    expect(result.faces).toHaveLength(11)
+    expect(result.vertices.length).toBe(12)
+    expect(result.faces.at(-1)?.vertices).toHaveLength(4)
+    expect(result.faces.every(face => face.uvs.length === face.vertices.length)).toBe(true)
+    expect(result.faces.every(face => face.uvs.every(uv => uv.every(Number.isFinite)))).toBe(true)
+    expect(result.vertices.slice(8).every(vertex => Math.abs(vertex[0]) < 1e-8)).toBe(true)
+    expect(validateMeshData(result).valid).toBe(true)
+    expect(source).toEqual(original)
+  })
+
+  it('rejects bisect planes that miss the mesh, cross existing vertices or create unsupported cuts', () => {
+    const source = createBoxMesh()
+    expect(() => bisectMesh(source, 0, 2)).toThrow('pass through the mesh')
+    expect(() => bisectMesh(source, 0, 0.5)).toThrow('existing vertices')
+    expect(() => bisectMesh(source, 1, Number.NaN)).toThrow('invalid')
+    expect(() => bisectMesh(source, 0, 0.5)).toThrow()
+  })
+
+  it('fills a rectangular two-by-two boundary with a validated quad grid', () => {
+    const vertices: [number,number,number][]=[]
+    for(let y=0;y<=4;y++) for(let x=0;x<=4;x++) vertices.push([x,y,0])
+    const faces=[]
+    for(let y=0;y<4;y++) for(let x=0;x<4;x++){
+      if(x>=1&&x<3&&y>=1&&y<3) continue
+      const a=y*5+x,b=a+1,d=a+5,c=d+1
+      faces.push({vertices:[a,b,c,d],uvs:[[0,0],[1,0],[1,1],[0,1]] as [number,number][],materialIndex:0})
+    }
+    const source:MeshData={name:'Grid hole',vertices,faces,edges:rebuildEdges(faces)}
+    const boundary=source.edges.map(([a,b],index)=>({a,b,index})).filter(edge=>{
+      const a=source.vertices[edge.a],b=source.vertices[edge.b]
+      const inside=(point:[number,number,number])=>point[0]>=1&&point[0]<=3&&point[1]>=1&&point[1]<=3
+      const onHoleBorder=(point:[number,number,number])=>point[0]===1||point[0]===3||point[1]===1||point[1]===3
+      return inside(a)&&inside(b)&&onHoleBorder(a)&&onHoleBorder(b)
+    }).map(edge=>edge.index)
+    expect(boundary).toHaveLength(8)
+    const result=gridFillBoundaryLoop(source,boundary)
+    expect(result.faces).toHaveLength(source.faces.length+4)
+    expect(result.vertices).toHaveLength(source.vertices.length+1)
+    expect(result.faces.slice(-4).every(face=>face.vertices.length===4)).toBe(true)
+    expect(validateMeshData(result).valid).toBe(true)
+    expect(source.faces).toHaveLength(12)
+  })
+
+  it('rejects a selection containing multiple disconnected boundary loops', () => {
+    const vertices: [number,number,number][]=[]
+    for(let y=0;y<=4;y++) for(let x=0;x<=4;x++) vertices.push([x,y,0])
+    const faces=[]
+    for(let y=0;y<4;y++) for(let x=0;x<4;x++){
+      if(x>=1&&x<3&&y>=1&&y<3) continue
+      const a=y*5+x,b=a+1,d=a+5,c=d+1
+      faces.push({vertices:[a,b,c,d],uvs:[[0,0],[1,0],[1,1],[0,1]] as [number,number][],materialIndex:0})
+    }
+    const source:MeshData={name:'Grid hole',vertices,faces,edges:rebuildEdges(faces)}
+    const allBoundary=source.edges.map(([a,b],index)=>({a,b,index})).filter(edge=>{
+      let count=0
+      for(const face of source.faces) for(let k=0;k<face.vertices.length;k++){
+        const p=face.vertices[k],q=face.vertices[(k+1)%face.vertices.length]
+        if((p===edge.a&&q===edge.b)||(p===edge.b&&q===edge.a)) count++
+      }
+      return count===1
+    }).map(edge=>edge.index)
+    expect(()=>gridFillBoundaryLoop(source,allBoundary)).toThrow('exactly one closed boundary loop')
+  })
+
+  it('rejects Grid Fill loops with unmatched opposing segment counts', () => {
+    const source=createBoxMesh()
+    const boundary=source.edges.map((edge,index)=>({edge,index})).filter(({edge})=>{
+      let count=0
+      for(const face of source.faces) for(let k=0;k<face.vertices.length;k++){
+        const a=face.vertices[k],b=face.vertices[(k+1)%face.vertices.length]
+        if((a===edge[0]&&b===edge[1])||(a===edge[1]&&b===edge[0])) count++
+      }
+      return count===1
+    }).map(item=>item.index)
+    expect(()=>gridFillBoundaryLoop(source,boundary)).toThrow('at least eight')
+  })
+
 })
 
 
@@ -764,6 +989,58 @@ describe('proportional vertex editing', () => {
   })
 })
 
+
+describe('topology-aware vertex slide', () => {
+  const chainMesh: MeshData = {
+    name: 'vertex-slide-chain',
+    vertices: [[0,0,0],[1,0,0],[2,1,0]],
+    edges: [[0,1],[1,2],[2,0]],
+    faces: [{ vertices:[0,1,2], uvs:[[0,0],[1,0],[0,1]], materialIndex:2 }],
+    seams: [[0,1]],
+  }
+
+  it('slides a valence-two vertex along its local edge-chain tangent without changing topology or face data', () => {
+    const original = structuredClone(chainMesh)
+    const result = slideVertices(chainMesh, [1], 0.5)
+    expect(chainMesh).toEqual(original)
+    expect(result.vertices[1][0]).toBeGreaterThan(1)
+    expect(result.vertices[1][1]).toBeGreaterThan(0)
+    expect(result.vertices[0]).toEqual(chainMesh.vertices[0])
+    expect(result.vertices[2]).toEqual(chainMesh.vertices[2])
+    expect(result.edges).toEqual(chainMesh.edges)
+    expect(result.faces).toEqual(chainMesh.faces)
+    expect(result.seams).toEqual(chainMesh.seams)
+    expect(validateMeshData(result).valid).toBe(true)
+  })
+
+  it('supports reverse and zero movement with bounded signed amounts', () => {
+    const forward = slideVertices(chainMesh, [1], 0.5)
+    const reverse = slideVertices(chainMesh, [1], -0.5)
+    const unchanged = slideVertices(chainMesh, [1], 0)
+    expect(reverse.vertices[1][0]).toBeLessThan(1)
+    expect(reverse.vertices[1][1]).toBeLessThan(0)
+    expect(unchanged.vertices).toEqual(chainMesh.vertices)
+    expect(forward.vertices[1]).not.toEqual(reverse.vertices[1])
+  })
+
+  it('rejects ambiguous valence, duplicate/invalid selections and unsafe amounts', () => {
+    expect(() => slideVertices(createBoxMesh(), [0], 0.1)).toThrow('exactly two connected edges')
+    expect(() => slideVertices(chainMesh, [1,1], 0.1)).toThrow('duplicate')
+    expect(() => slideVertices(chainMesh, [99], 0.1)).toThrow('invalid')
+    expect(() => slideVertices(chainMesh, [], 0.1)).toThrow('at least one')
+    expect(() => slideVertices(chainMesh, [1], 1.01)).toThrow('between -1 and 1')
+    expect(() => slideVertices(chainMesh, [1], Number.NaN)).toThrow('between -1 and 1')
+  })
+
+  it('rejects a vertex whose two-edge tangent has no unique direction', () => {
+    const reversal: MeshData = {
+      ...chainMesh,
+      vertices: [[0,0,0],[1,0,0],[0,0,0]],
+    }
+    expect(() => slideVertices(reversal, [1], 0.2)).toThrow('ambiguous slide direction')
+  })
+})
+
 describe('selected-face triangulation', () => {
   it('triangulates only selected polygons and preserves UVs, materials and selection mapping', () => {
     const source = createBoxMesh()
@@ -913,4 +1190,458 @@ describe('selected UV island transforms', () => {
     expect(() => transformFaceUVs(mesh, [0], { scale: 0 })).toThrow('positive')
     expect(() => transformFaceUVs(mesh, [0], { rotation: Number.NaN })).toThrow('finite')
   })
+})
+
+
+describe('UV island selection, overlap inspection and packing', () => {
+  const pair = (): MeshData => {
+    const faces = [
+      { vertices:[0,1,4,3], uvs:[[0,0],[0.5,0],[0.5,1],[0,1]] as [number,number][], materialIndex:0 },
+      { vertices:[1,2,5,4], uvs:[[0.5,0],[1,0],[1,1],[0.5,1]] as [number,number][], materialIndex:0 },
+    ]
+    return { name:'UV pair', vertices:[[0,0,0],[1,0,0],[2,0,0],[0,1,0],[1,1,0],[2,1,0]], edges:rebuildEdges(faces), faces }
+  }
+  it('groups faces into one island only when shared-edge UVs match', () => {
+    const mesh=pair()
+    expect(getUvIslandFaceGroups(mesh)).toEqual([[0,1]])
+    const split={...mesh,faces:mesh.faces.map((face,index)=>index===1?{...face,uvs:face.uvs.map(([u,v])=>[u+0.2,v] as [number,number])}:face)}
+    expect(getUvIslandFaceGroups(split)).toEqual([[0],[1]])
+  })
+  it('detects positive-area UV overlap but ignores shared borders', () => {
+    const mesh=pair()
+    expect(inspectUvOverlaps(mesh)).toEqual([])
+    const overlapped={...mesh,faces:mesh.faces.map((face,index)=>index===1?{...face,uvs:face.uvs.map(([u,v])=>[u-0.35,v] as [number,number])}:face)}
+    expect(inspectUvOverlaps(overlapped)).toHaveLength(1)
+    expect(inspectUvOverlaps(overlapped)[0].area).toBeGreaterThan(0)
+  })
+  it('packs disconnected UV islands into the unit atlas and preserves their internal layout', () => {
+    const mesh=pair()
+    const split={...mesh,faces:mesh.faces.map((face,index)=>index===1?{...face,uvs:face.uvs.map(([u,v])=>[u+2,v] as [number,number])}:face)}
+    const packed=packUvIslands(split)
+    expect(packed.faces.flatMap(face=>face.uvs).every(([u,v])=>u>=-1e-8&&u<=1+1e-8&&v>=-1e-8&&v<=1+1e-8)).toBe(true)
+    expect(packed.faces[0].uvs[0]).not.toEqual(packed.faces[1].uvs[0])
+    expect(validateMeshData(packed).valid).toBe(true)
+  })
+  it('spherically projects curved geometry and safely falls back for degenerate charts', () => {
+    const faces=[
+      {vertices:[0,2,4],uvs:[[0,0],[0,0],[0,0]] as [number,number][],materialIndex:0},
+      {vertices:[0,4,3],uvs:[[0,0],[0,0],[0,0]] as [number,number][],materialIndex:0},
+      {vertices:[0,3,5],uvs:[[0,0],[0,0],[0,0]] as [number,number][],materialIndex:0},
+      {vertices:[0,5,2],uvs:[[0,0],[0,0],[0,0]] as [number,number][],materialIndex:0},
+      {vertices:[1,4,2],uvs:[[0,0],[0,0],[0,0]] as [number,number][],materialIndex:0},
+      {vertices:[1,3,4],uvs:[[0,0],[0,0],[0,0]] as [number,number][],materialIndex:0},
+      {vertices:[1,5,3],uvs:[[0,0],[0,0],[0,0]] as [number,number][],materialIndex:0},
+      {vertices:[1,2,5],uvs:[[0,0],[0,0],[0,0]] as [number,number][],materialIndex:0},
+    ]
+    const octahedron:MeshData={name:'octahedron',vertices:[[0,1,0],[0,-1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]],edges:rebuildEdges(faces),faces}
+    const projected=projectCurvedUVs(octahedron,octahedron.faces.map((_,i)=>i),0.01)
+    expect(validateMeshData(projected).valid).toBe(true)
+    expect(projected.faces.flatMap(face=>face.uvs).every(([u,v])=>Number.isFinite(u)&&Number.isFinite(v)&&u>=0&&u<=1&&v>=0&&v<=1)).toBe(true)
+    const box=createBoxMesh(1,1,1,'degenerate spherical charts')
+    expect(validateMeshData(projectCurvedUVs(box,box.faces.map((_,i)=>i),0.01)).valid).toBe(true)
+  })
+})
+
+describe('sculpt brush kernel', () => {
+  it('draws within a smooth bounded radius without changing the source', () => {
+    const mesh=createBoxMesh(1,1,1,'sculpt')
+    const before=JSON.stringify(mesh.vertices)
+    const sculpted=sculptMesh(mesh,[0.5,0.5,0.5],2,0.5,'draw')
+    expect(JSON.stringify(mesh.vertices)).toBe(before)
+    expect(sculpted.vertices.some((point,index)=>point.some((value,axis)=>Math.abs(value-mesh.vertices[index][axis])>1e-8))).toBe(true)
+    expect(validateMeshData(sculpted).valid).toBe(true)
+  })
+  it('interpolates a continuous stroke and keeps the source immutable', () => {
+    const mesh=createBoxMesh(2,2,2,'stroke')
+    const before=JSON.stringify(mesh.vertices)
+    const result=sculptMeshStroke(mesh,[[-0.5,0,0],[0.5,0,0]],2,0.45,'draw')
+    expect(JSON.stringify(mesh.vertices)).toBe(before)
+    expect(result.vertices).not.toEqual(mesh.vertices)
+    expect(validateMeshData(result).valid).toBe(true)
+  })
+  it('rejects empty, excessive and over-sampled stroke input', () => {
+    const mesh=createBoxMesh(1,1,1,'stroke safety')
+    expect(()=>sculptMeshStroke(mesh,[],1,0.5)).toThrow('1–128')
+    expect(()=>sculptMeshStroke(mesh,Array.from({length:129},()=>[0,0,0] as [number,number,number]),1,0.5)).toThrow('1–128')
+    expect(()=>sculptMeshStroke(mesh,[[0,0,0],[1000,0,0]],0.1,0.5)).toThrow('512-sample')
+  })
+  it('supports inflate and smooth brushes and rejects unsafe parameters', () => {
+    const mesh=createBoxMesh(1,1,1,'sculpt')
+    expect(sculptMesh(mesh,[0,0,0],2,0.4,'inflate').vertices).not.toEqual(mesh.vertices)
+    expect(sculptMesh(mesh,[0,0,0],2,0.4,'smooth').vertices).not.toEqual(mesh.vertices)
+    expect(()=>sculptMesh(mesh,[0,0,0],0,0.5,'draw')).toThrow('safe limits')
+    expect(()=>sculptMesh(mesh,[0,0,0],1,2,'draw')).toThrow('safe limits')
+  })
+})
+
+
+
+describe('delete selected faces', () => {
+  it('deletes selected polygons, compacts unused vertices and preserves surviving face data', () => {
+    const source = createBoxMesh()
+    source.faces[1].materialIndex = 3
+    source.seams = [[0, 1], [0, 4]]
+    const original = structuredClone(source)
+    const result = deleteSelectedFaces(source, [0])
+    expect(source).toEqual(original)
+    expect(result.faces).toHaveLength(5)
+    expect(result.vertices).toHaveLength(8)
+    expect(result.edges).toEqual(rebuildEdges(result.faces))
+    expect(result.faces).toEqual(source.faces.slice(1))
+    expect(result.faces[0].materialIndex).toBe(3)
+    expect(result.seams).toBeDefined()
+    expect(result.seams?.every(([a, b]) => result.edges.some(([x, y]) => x === a && y === b || x === b && y === a))).toBe(true)
+    expect(validateMeshData(result)).toEqual({ valid: true, errors: [] })
+  })
+
+  it('remaps compacted vertex indices and keeps face-corner UVs aligned', () => {
+    const source: MeshData = {
+      name: 'delete leading face',
+      vertices: [[-2,0,0],[0,0,0],[0,1,0],[-2,1,0],[2,0,0],[2,1,0]],
+      faces: [
+        { vertices: [0,1,2,3], uvs: [[0,0],[1,0],[1,1],[0,1]], materialIndex: 0 },
+        { vertices: [1,4,5,2], uvs: [[0.1,0.2],[0.8,0.2],[0.8,0.9],[0.1,0.9]], materialIndex: 2 },
+      ],
+      edges: [],
+      seams: [[1,4]],
+    }
+    source.edges = rebuildEdges(source.faces)
+    const result = deleteSelectedFaces(source, [0])
+    // Compaction preserves the original vertex order: old indices 1, 2, 4, 5.
+    expect(result.vertices).toEqual([[0,0,0],[0,1,0],[2,0,0],[2,1,0]])
+    expect(result.faces[0]).toEqual({ vertices: [0,2,3,1], uvs: source.faces[1].uvs, materialIndex: 2 })
+    expect(result.seams).toEqual([[0,2]])
+    expect(validateMeshData(result).valid).toBe(true)
+  })
+
+  it('rejects empty, duplicate, out-of-range, whole-mesh and invalid-mesh input', () => {
+    const source = createBoxMesh()
+    expect(() => deleteSelectedFaces(source, [])).toThrow('at least one face')
+    expect(() => deleteSelectedFaces(source, [0,0])).toThrow('duplicate')
+    expect(() => deleteSelectedFaces(source, [99])).toThrow('out-of-range')
+    expect(() => deleteSelectedFaces(source, source.faces.map((_, index) => index))).toThrow('every face')
+    expect(() => deleteSelectedFaces({ ...source, faces: [] }, [0])).toThrow('invalid mesh')
+  })
+})
+
+describe('delete selected vertices and edges', () => {
+  it('deletes selected vertices with incident faces and preserves surviving UV/material/seam data', () => {
+    const source = createBoxMesh()
+    source.faces[4].materialIndex = 2
+    const survivingFace = source.faces.find(face => !face.vertices.includes(0))!
+    const seam = source.edges.find(edge => survivingFace.vertices.includes(edge[0]) && survivingFace.vertices.includes(edge[1]))!
+    source.seams = [seam]
+    const original = structuredClone(source)
+    const affected = source.faces.filter(face => face.vertices.includes(0))
+    const result = deleteSelectedVertices(source, [0])
+    expect(source).toEqual(original)
+    expect(result.faces).toHaveLength(source.faces.length - affected.length)
+    expect(result.vertices).toHaveLength(7)
+    expect(result.vertices).not.toContainEqual(source.vertices[0])
+    expect(result.faces.map(face => face.uvs)).toEqual(source.faces.filter(face => !face.vertices.includes(0)).map(face => face.uvs))
+    expect(result.faces.map(face => face.materialIndex)).toEqual(source.faces.filter(face => !face.vertices.includes(0)).map(face => face.materialIndex))
+    expect(result.seams).toHaveLength(1)
+    expect(result.edges).toEqual(rebuildEdges(result.faces))
+    expect(validateMeshData(result).valid).toBe(true)
+  })
+
+  it('deletes selected edges together with adjacent faces while preserving unrelated topology', () => {
+    const source = createBoxMesh()
+    const edgeIndex = 0
+    const [a,b] = source.edges[edgeIndex]
+    const adjacent = (face: MeshData['faces'][number]) => face.vertices.some((vertex, corner) => {
+      const next = face.vertices[(corner + 1) % face.vertices.length]
+      return (vertex===a&&next===b)||(vertex===b&&next===a)
+    })
+    const unaffectedFace = source.faces.find(face => !adjacent(face))!
+    source.seams = [source.edges.find(edge => unaffectedFace.vertices.includes(edge[0]) && unaffectedFace.vertices.includes(edge[1]))!]
+    const affected = source.faces.filter(adjacent)
+    const result = deleteSelectedEdges(source, [edgeIndex])
+    expect(result.faces).toHaveLength(source.faces.length - affected.length)
+    expect(result.faces.map(face => face.uvs)).toEqual(source.faces.filter(face => !adjacent(face)).map(face => face.uvs))
+    expect(result.seams).toHaveLength(1)
+    expect(result.edges).toEqual(rebuildEdges(result.faces))
+    expect(validateMeshData(result).valid).toBe(true)
+  })
+
+  it('rejects empty, duplicate, out-of-range and whole-mesh destructive selections', () => {
+    const source = createBoxMesh()
+    expect(() => deleteSelectedVertices(source, [])).toThrow('at least one vertex')
+    expect(() => deleteSelectedVertices(source, [0,0])).toThrow('duplicate')
+    expect(() => deleteSelectedVertices(source, [99])).toThrow('out-of-range')
+    expect(() => deleteSelectedVertices(source, source.vertices.map((_, index) => index))).toThrow('every face')
+    expect(() => deleteSelectedEdges(source, [])).toThrow('at least one edge')
+    expect(() => deleteSelectedEdges(source, [0,0])).toThrow('duplicate')
+    expect(() => deleteSelectedEdges(source, [99])).toThrow('out-of-range')
+    expect(() => deleteSelectedEdges(source, source.edges.map((_, index) => index))).toThrow('every face')
+    expect(() => deleteSelectedEdges({ ...source, faces: [] }, [0])).toThrow('invalid mesh')
+  })
+})
+
+describe('separate selected faces into a new mesh', () => {
+  it('creates two compact valid meshes and preserves face UVs and material assignments', () => {
+    const source = createBoxMesh()
+    const original = structuredClone(source)
+    const result = separateSelectedFaces(source, [0, 2])
+    expect(result.remaining.faces).toHaveLength(4)
+    expect(result.separated.faces).toHaveLength(2)
+    expect(result.separated.faces.map(face => face.uvs)).toEqual([source.faces[0].uvs, source.faces[2].uvs])
+    expect(result.remaining.faces.map(face => face.uvs)).toEqual(source.faces.filter((_, index) => index !== 0 && index !== 2).map(face => face.uvs))
+    expect(result.separated.vertices).toHaveLength(6)
+    expect(result.remaining.vertices).toHaveLength(8)
+    expect(result.separated.vertices.every(vertex => source.vertices.some(originalVertex => originalVertex.every((value, axis) => value === vertex[axis])))).toBe(true)
+    expect(validateMeshData(result.remaining).valid).toBe(true)
+    expect(validateMeshData(result.separated).valid).toBe(true)
+    expect(source).toEqual(original)
+  })
+
+  it('keeps material indices and only remaps seams that survive in each partition', () => {
+    const source = createBoxMesh()
+    const marked = setEdgeSeams(source, [0, 1], true)
+    const result = separateSelectedFaces(marked, [0, 1])
+    expect(result.separated.faces.map(face => face.materialIndex)).toEqual([0, 0])
+    expect(result.remaining.seams).toBeDefined()
+    expect(result.separated.seams).toBeDefined()
+    expect(validateMeshData(result.remaining).valid).toBe(true)
+    expect(validateMeshData(result.separated).valid).toBe(true)
+  })
+
+  it('rejects empty, duplicate, out-of-range and whole-mesh selections', () => {
+    const source = createBoxMesh()
+    expect(() => separateSelectedFaces(source, [])).toThrow('Select at least one face')
+    expect(() => separateSelectedFaces(source, [0, 0])).toThrow('duplicate')
+    expect(() => separateSelectedFaces(source, [99])).toThrow('out-of-range')
+    expect(() => separateSelectedFaces(source, source.faces.map((_, index) => index))).toThrow('Keep at least one face')
+    expect(() => separateSelectedFaces({ ...source, faces: [] }, [0])).toThrow('invalid mesh')
+  })
+})
+
+
+describe('merge vertices by distance', () => {
+  const nearMesh: MeshData = {
+    name: 'near-parts',
+    vertices: [[0,0,0],[1,0,0],[0,1,0],[0.0005,0,0],[1,0,1],[0,1,1]],
+    faces: [
+      { vertices:[0,1,2], uvs:[[0,0],[1,0],[0,1]], materialIndex:0 },
+      { vertices:[3,4,5], uvs:[[0.2,0.2],[0.8,0.2],[0.2,0.8]], materialIndex:1 },
+    ],
+    edges: [[0,1],[1,2],[2,0],[3,4],[4,5],[5,3]],
+    seams: [[0,1],[3,4]],
+  }
+
+  it('welds nearby vertices transitively and keeps face UVs and material slots', () => {
+    const result = mergeVerticesByDistance(nearMesh, 0.001)
+    expect(result.mergedVertices).toBe(1)
+    expect(result.mesh.vertices).toHaveLength(5)
+    expect(result.mesh.faces).toHaveLength(2)
+    expect(result.mesh.faces.map(face => face.materialIndex)).toEqual([0,1])
+    expect(result.mesh.faces[1].uvs).toEqual([[0.2,0.2],[0.8,0.2],[0.2,0.8]])
+    expect(validateMeshData(result.mesh).valid).toBe(true)
+  })
+
+  it('remaps valid seam metadata and does not mutate the source', () => {
+    const before = JSON.stringify(nearMesh)
+    const result = mergeVerticesByDistance(nearMesh, 0.001)
+    expect(JSON.stringify(nearMesh)).toBe(before)
+    expect(result.mesh.seams).toHaveLength(2)
+    expect(result.mesh.edges).toContainEqual(result.mesh.seams![0])
+  })
+
+  it('returns the original mesh when no vertices are close enough', () => {
+    const result = mergeVerticesByDistance(nearMesh, 0.0001)
+    expect(result.mergedVertices).toBe(0)
+    expect(result.mesh).toBe(nearMesh)
+  })
+
+  it('rejects unsafe thresholds and invalid input meshes', () => {
+    expect(() => mergeVerticesByDistance(nearMesh, 0)).toThrow('greater than zero')
+    expect(() => mergeVerticesByDistance(nearMesh, 2)).toThrow('no more than 1')
+    expect(() => mergeVerticesByDistance({ ...nearMesh, edges: [] }, 0.001)).toThrow('invalid mesh')
+  })
+})
+
+
+describe('quad edge-loop slide', () => {
+  const grid: MeshData = {
+    name: 'quad strip',
+    vertices: [[0,0,0],[1,0,0],[2,0,0],[0,1,0],[1,1,0],[2,1,0],[0,2,0],[1,2,0],[2,2,0]],
+    faces: [
+      { vertices:[0,1,4,3], uvs:[[0,0],[1,0],[1,1],[0,1]], materialIndex:0 },
+      { vertices:[1,2,5,4], uvs:[[0,0],[1,0],[1,1],[0,1]], materialIndex:1 },
+      { vertices:[3,4,7,6], uvs:[[0,0],[1,0],[1,1],[0,1]], materialIndex:0 },
+      { vertices:[4,5,8,7], uvs:[[0,0],[1,0],[1,1],[0,1]], materialIndex:1 },
+    ],
+    edges: [],
+    seams: [[1,4]],
+  }
+  const source = { ...grid, edges: rebuildEdges(grid.faces) }
+  const loop = [source.edges.findIndex(([a,b]) => (a===1&&b===4)||(a===4&&b===1)), source.edges.findIndex(([a,b]) => (a===4&&b===7)||(a===7&&b===4))]
+
+  it('slides a connected edge chain toward either adjacent quad side while preserving topology and attributes', () => {
+    const original = structuredClone(source)
+    const positive = slideEdgeLoop(source, loop, 0.5)
+    const negative = slideEdgeLoop(source, loop, -0.5)
+    expect(positive.vertices).not.toEqual(source.vertices)
+    expect(negative.vertices).not.toEqual(source.vertices)
+    expect(positive.vertices).not.toEqual(negative.vertices)
+    expect(positive.faces).toEqual(source.faces)
+    expect(positive.edges).toEqual(source.edges)
+    expect(positive.seams).toEqual(source.seams)
+    expect(validateMeshData(positive).valid).toBe(true)
+    expect(validateMeshData(negative).valid).toBe(true)
+    expect(source).toEqual(original)
+  })
+
+  it('rejects empty, duplicate, invalid, disconnected, non-manifold and non-quad selections', () => {
+    expect(() => slideEdgeLoop(source, [], 0.5)).toThrow('at least one')
+    expect(() => slideEdgeLoop(source, [loop[0],loop[0]], 0.5)).toThrow('duplicate')
+    expect(() => slideEdgeLoop(source, [999], 0.5)).toThrow('invalid index')
+    expect(() => slideEdgeLoop(source, loop, 0)).toThrow('non-zero')
+    expect(() => slideEdgeLoop(source, [loop[0], source.edges.findIndex(([a,b]) => (a===0&&b===1)||(a===1&&b===0))], 0.5)).toThrow()
+    const triangle = { ...source, faces: [{ vertices:[0,1,4], uvs:[[0,0],[1,0],[1,1]] as [number,number][], materialIndex:0 }], edges: [[0,1],[1,4],[4,0]] as [number,number][] }
+    expect(() => slideEdgeLoop(triangle, [0], 0.5)).toThrow()
+  })
+
+  it('traces a Knife stroke across a folded pair of adjacent faces by unfolding their shared edge', () => {
+    const faces = [
+      { vertices: [0, 1, 3, 2], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 2 },
+      { vertices: [1, 4, 5, 3], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 3 },
+    ]
+    const source: MeshData = {
+      name: 'Folded strip',
+      vertices: [[0,0,0],[1,0,0],[0,1,0],[1,1,0],[1,0,1],[1,1,1]],
+      faces,
+      edges: rebuildEdges(faces),
+      seams: [[1,4]],
+    }
+    const original = structuredClone(source)
+    const trace = traceKnifeSurfacePath(source, [
+      { point: [0.5,0.5,0], faceIndex: 0 },
+      { point: [1,0.5,0.5], faceIndex: 1 },
+    ])
+    expect(trace.facePaths.map(path => path.faceIndex)).toEqual([0,1])
+    expect(trace.transitions).toHaveLength(1)
+    expect(trace.transitions[0].edge).toEqual([1,3])
+    expect(trace.transitions[0].point[0]).toBeCloseTo(1, 6)
+    expect(trace.transitions[0].point[1]).toBeCloseTo(0.5, 6)
+    expect(trace.transitions[0].point[2]).toBeCloseTo(0, 6)
+    expect(trace.facePaths[0].points.at(-1)?.[0]).toBeCloseTo(1, 6)
+    expect(trace.facePaths[1].points[0][0]).toBeCloseTo(1, 6)
+    expect(source).toEqual(original)
+  })
+
+  it('rejects surface Knife samples on the wrong face and non-adjacent face jumps', () => {
+    const faces = [
+      { vertices: [0,1,3,2], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 0 },
+      { vertices: [1,4,5,3], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 0 },
+      { vertices: [4,6,7,5], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 0 },
+    ]
+    const source: MeshData = {
+      name: 'Folded chain',
+      vertices: [[0,0,0],[1,0,0],[0,1,0],[1,1,0],[1,0,1],[1,1,1],[2,0,1],[2,1,1]],
+      faces,
+      edges: rebuildEdges(faces),
+    }
+    expect(() => traceKnifeSurfacePath(source, [
+      { point: [0.5,0.5,0], faceIndex: 0 },
+      { point: [1.5,0.5,1], faceIndex: 2 },
+    ])).toThrow('exactly one shared edge')
+    expect(() => traceKnifeSurfacePath(source, [
+      { point: [0.5,0.5,0.2], faceIndex: 0 },
+      { point: [1,0.5,0.5], faceIndex: 1 },
+    ])).toThrow('does not lie on its declared face')
+  })
+
+  it('rejects surface Knife traversal across a non-planar face', () => {
+    const faces = [
+      { vertices: [0,1,3,2], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 0 },
+      { vertices: [1,4,5,3], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 0 },
+    ]
+    const source: MeshData = {
+      name: 'Warped folded strip',
+      vertices: [[0,0,0],[1,0,0],[0,1,0],[1,1,0.2],[1,0,1],[1,1,1]],
+      faces,
+      edges: rebuildEdges(faces),
+    }
+    expect(() => traceKnifeSurfacePath(source, [
+      { point: [0.5,0.5,0.05], faceIndex: 0 },
+      { point: [1,0.5,1], faceIndex: 1 },
+    ])).toThrow('requires planar faces')
+  })
+
+  it('cuts a folded two-face surface with one welded transition vertex and preserved metadata', () => {
+    const faces = [
+      { vertices: [0,1,3,2], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 2 },
+      { vertices: [1,4,5,3], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 3 },
+    ]
+    const source: MeshData = {
+      name: 'Folded cut fixture',
+      vertices: [[0,0,0],[1,0,0],[0,1,0],[1,1,0],[1,0,1],[1,1,1]],
+      faces, edges: rebuildEdges(faces), seams: [[1,3]],
+    }
+    const original = structuredClone(source)
+    const result = knifeCutSurfacePolyline(source, [
+      { point: [0,0.5,0], faceIndex: 0 },
+      { point: [1,0.5,1], faceIndex: 1 },
+    ])
+    expect(result.faces).toHaveLength(4)
+    expect(result.vertices).toHaveLength(9)
+    expect(result.vertices.filter(point => Math.hypot(point[0]-1,point[1]-0.5,point[2])<1e-6)).toHaveLength(1)
+    expect(result.seams).toHaveLength(2)
+    expect(result.faces.map(face => face.materialIndex).sort()).toEqual([2,2,3,3])
+    expect(result.faces.every(face => face.uvs.length===face.vertices.length)).toBe(true)
+    expect(validateMeshData(result).valid).toBe(true)
+    expect(source).toEqual(original)
+  })
+
+
+  it('cuts a three-face folded chain through two shared edges without duplicate transition vertices', () => {
+    const faces = [
+      { vertices: [0,1,3,2], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 1 },
+      { vertices: [1,4,5,3], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 2 },
+      { vertices: [4,6,7,5], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 3 },
+    ]
+    const source: MeshData = {
+      name: 'Three-face folded chain',
+      vertices: [[0,0,0],[1,0,0],[0,1,0],[1,1,0],[1,0,1],[1,1,1],[2,0,1],[2,1,1]],
+      faces,
+      edges: rebuildEdges(faces),
+      seams: [[1,3],[4,5]],
+    }
+    const original = structuredClone(source)
+    const result = knifeCutSurfacePolyline(source, [
+      { point: [0,0.5,0], faceIndex: 0 },
+      { point: [1,0.5,0.5], faceIndex: 1 },
+      { point: [1.5,0.5,1], faceIndex: 2 },
+      { point: [2,0.5,1], faceIndex: 2 },
+    ])
+    expect(result.faces).toHaveLength(6)
+    expect(result.vertices).toHaveLength(14)
+    expect(result.vertices.filter(point => Math.hypot(point[0]-1,point[1]-0.5,point[2])<1e-6)).toHaveLength(1)
+    expect(result.vertices.filter(point => Math.hypot(point[0]-1,point[1]-0.5,point[2]-1)<1e-6)).toHaveLength(1)
+    expect(result.seams).toHaveLength(4)
+    expect(result.faces.map(face => face.materialIndex).sort()).toEqual([1,1,2,2,3,3])
+    expect(result.faces.every(face => face.uvs.length===face.vertices.length)).toBe(true)
+    expect(validateMeshData(result).valid).toBe(true)
+    expect(source).toEqual(original)
+  })
+
+  it('rejects a surface Knife stroke that revisits a face', () => {
+    const faces = [
+      { vertices: [0,1,3,2], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 0 },
+      { vertices: [1,4,5,3], uvs: [[0,0],[1,0],[1,1],[0,1]] as [number,number][], materialIndex: 0 },
+    ]
+    const source: MeshData = {
+      name: 'Folded revisit',
+      vertices: [[0,0,0],[1,0,0],[0,1,0],[1,1,0],[1,0,1],[1,1,1]],
+      faces,
+      edges: rebuildEdges(faces),
+    }
+    expect(() => traceKnifeSurfacePath(source, [
+      { point: [0.5,0.25,0], faceIndex: 0 },
+      { point: [1,0.25,0.5], faceIndex: 1 },
+      { point: [0.5,0.75,0], faceIndex: 0 },
+    ])).toThrow('cannot revisit a face')
+  })
+
 })

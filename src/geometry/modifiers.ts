@@ -28,7 +28,8 @@ export type BevelModifier = {
 }
 
 export type SubdivisionModifier = { id: string; type: 'subdivision'; enabled: boolean; levels: number }
-export type ObjectModifier = ArrayModifier | MirrorModifier | BevelModifier | SubdivisionModifier
+export type SolidifyModifier = { id: string; type: 'solidify'; enabled: boolean; thickness: number; offset: number; rim: boolean }
+export type ObjectModifier = ArrayModifier | MirrorModifier | BevelModifier | SubdivisionModifier | SolidifyModifier
 
 const axisIndex: Record<'x' | 'y' | 'z', 0 | 1 | 2> = { x: 0, y: 1, z: 2 }
 
@@ -57,6 +58,12 @@ function validateModifier(modifier: ObjectModifier) {
   }
   if (modifier.type === 'subdivision') {
     if (!Number.isInteger(modifier.levels) || modifier.levels < 1 || modifier.levels > 3) throw new Error('Subdivision levels must be an integer from 1 to 3')
+    return
+  }
+  if (modifier.type === 'solidify') {
+    if (!Number.isFinite(modifier.thickness) || modifier.thickness <= 0 || modifier.thickness > 100) throw new Error('Solidify thickness must be greater than zero and at most 100')
+    if (!Number.isFinite(modifier.offset) || modifier.offset < -1 || modifier.offset > 1) throw new Error('Solidify offset must be between -1 and 1')
+    if (typeof modifier.rim !== 'boolean') throw new Error('Solidify rim setting must be boolean')
     return
   }
   if (modifier.type === 'bevel') {
@@ -119,11 +126,22 @@ export function mirrorMesh(mesh: MeshData, modifier: MirrorModifier): MeshData {
     const uvs = face.uvs.slice().reverse().map(([u, v]) => [1 - u, v] as [number, number])
     return [{ vertices: mirroredVertices, uvs, materialIndex: face.materialIndex }]
   })
+  const faces = [...mesh.faces.map(face => ({ ...face, vertices: [...face.vertices], uvs: face.uvs.map(([u, v]) => [u, v] as [number, number]) })), ...reflectedFaces]
+  const edges = rebuildEdges(faces)
+  const edgeSet = new Set(edges.map(([a,b]) => a < b ? `${a}:${b}` : `${b}:${a}`))
+  const seams = new Set<string>()
+  for (const [a,b] of mesh.seams ?? []) {
+    for (const [start,end] of [[a,b],[reflectedIndex[a],reflectedIndex[b]]] as const) {
+      const key = start < end ? `${start}:${end}` : `${end}:${start}`
+      if (edgeSet.has(key)) seams.add(key)
+    }
+  }
   const result: MeshData = {
     name: mesh.name,
     vertices,
-    edges: rebuildEdges([...mesh.faces, ...reflectedFaces]),
-    faces: [...mesh.faces.map(face => ({ ...face, vertices: [...face.vertices], uvs: face.uvs.map(([u, v]) => [u, v] as [number, number]) })), ...reflectedFaces],
+    edges,
+    faces,
+    seams: [...seams].map(key => key.split(':').map(Number) as [number,number]),
   }
   const resultValidation = validateMeshData(result)
   if (!resultValidation.valid) throw new Error('Mirror produced invalid mesh: ' + resultValidation.errors.join('; '))
@@ -195,12 +213,46 @@ export function subdivideCatmullClark(mesh: MeshData, levels = 1): MeshData {
         faces.push({vertices:[a,edgeIndices.get(key1)!,faceIndices[fi],edgeIndices.get(key2)!],uvs:[[...ua],[(ua[0]+ub[0])/2,(ua[1]+ub[1])/2],[...uvCenter],[(up[0]+ua[0])/2,(up[1]+ua[1])/2]],materialIndex:face.materialIndex})
       }
     })
-    const result: MeshData={name:current.name,vertices,edges:rebuildEdges(faces),faces}
+    const edges = rebuildEdges(faces)
+    const edgeSet = new Set(edges.map(([a,b]) => a < b ? `${a}:${b}` : `${b}:${a}`))
+    const seams = new Set<string>()
+    for (const [a,b] of current.seams ?? []) {
+      const midpoint = edgeIndices.get(a < b ? `${a}:${b}` : `${b}:${a}`)
+      if (midpoint === undefined) throw new Error('Subdivision could not resolve a marked seam edge')
+      for (const [start,end] of [[a,midpoint],[midpoint,b]]) {
+        const key = start < end ? `${start}:${end}` : `${end}:${start}`
+        if (edgeSet.has(key)) seams.add(key)
+      }
+    }
+    const result: MeshData={name:current.name,vertices,edges,faces,seams:[...seams].map(key=>key.split(':').map(Number) as [number,number])}
     const validation=validateMeshData(result)
     if(!validation.valid)throw new Error('Subdivision produced invalid topology: '+validation.errors.join('; '))
     current=result
   }
   return current
+}
+
+export function solidifyMesh(mesh: MeshData, modifier: SolidifyModifier): MeshData {
+  validateModifier(modifier)
+  if (modifier.type !== 'solidify') throw new Error('Expected a Solidify modifier')
+  const sourceValidation=validateMeshData(mesh)
+  if(!sourceValidation.valid)throw new Error('Cannot solidify invalid mesh: '+sourceValidation.errors.join('; '))
+  if(mesh.vertices.length>25000||mesh.faces.length>25000)throw new Error('Solidify input exceeds the 25,000 vertex/face safety limit')
+  const edgeFaces=new Map<string,{face:number;a:number;b:number}[]>(),normals:Vec3[]=mesh.vertices.map(()=>[0,0,0])
+  const cross=(a:Vec3,b:Vec3):Vec3=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
+  const unit=(v:Vec3):Vec3=>{const length=Math.hypot(...v);if(length<1e-12)throw new Error('Solidify cannot process degenerate face normals');return[v[0]/length,v[1]/length,v[2]/length]}
+  mesh.faces.forEach((face,faceIndex)=>{const origin=mesh.vertices[face.vertices[0]],sum:Vec3=[0,0,0];for(let i=1;i<face.vertices.length-1;i++){const p=mesh.vertices[face.vertices[i]],q=mesh.vertices[face.vertices[i+1]],n=cross([p[0]-origin[0],p[1]-origin[1],p[2]-origin[2]],[q[0]-origin[0],q[1]-origin[1],q[2]-origin[2]]);sum[0]+=n[0];sum[1]+=n[1];sum[2]+=n[2]}unit(sum);face.vertices.forEach(index=>{normals[index][0]+=sum[0];normals[index][1]+=sum[1];normals[index][2]+=sum[2]});for(let i=0;i<face.vertices.length;i++){const a=face.vertices[i],b=face.vertices[(i+1)%face.vertices.length],key=a<b?String(a)+':'+b:String(b)+':'+a,uses=edgeFaces.get(key)??[];uses.push({face:faceIndex,a,b});edgeFaces.set(key,uses);if(uses.length>2)throw new Error('Solidify does not support non-manifold edges')}})
+  const vertexNormals=normals.map(unit),outerDistance=modifier.thickness*(1+modifier.offset)/2,innerDistance=-modifier.thickness*(1-modifier.offset)/2,count=mesh.vertices.length
+  const vertices:Vec3[]=[...mesh.vertices.map((p,i)=>[p[0]+vertexNormals[i][0]*outerDistance,p[1]+vertexNormals[i][1]*outerDistance,p[2]+vertexNormals[i][2]*outerDistance] as Vec3),...mesh.vertices.map((p,i)=>[p[0]+vertexNormals[i][0]*innerDistance,p[1]+vertexNormals[i][1]*innerDistance,p[2]+vertexNormals[i][2]*innerDistance] as Vec3)]
+  const faces:MeshData['faces']=[]
+  for(const face of mesh.faces){faces.push({vertices:[...face.vertices],uvs:face.uvs.map(([u,v])=>[u,v] as [number,number]),materialIndex:face.materialIndex});faces.push({vertices:face.vertices.slice().reverse().map(index=>index+count),uvs:face.uvs.slice().reverse().map(([u,v])=>[u,v] as [number,number]),materialIndex:face.materialIndex})}
+  if(modifier.rim)for(const uses of edgeFaces.values())if(uses.length===1){const {a,b,face}=uses[0],pa=mesh.vertices[a],pb=mesh.vertices[b],length=Math.hypot(pb[0]-pa[0],pb[1]-pa[1],pb[2]-pa[2]);if(length<1e-10)throw new Error('Solidify encountered a degenerate boundary edge');faces.push({vertices:[a,b,b+count,a+count],uvs:[[0,0],[length,0],[length,modifier.thickness],[0,modifier.thickness]],materialIndex:mesh.faces[face].materialIndex})}
+  if(vertices.length>100000||faces.length>100000)throw new Error('Solidify result exceeds the 100,000 vertex/face safety limit')
+  const edges=rebuildEdges(faces),edgeSet=new Set(edges.map(([a,b])=>a<b?String(a)+':'+b:String(b)+':'+a)),seams=new Set<string>()
+  for(const [a,b] of mesh.seams??[])for(const [x,y] of [[a,b],[a+count,b+count]] as const){const key=x<y?String(x)+':'+y:String(y)+':'+x;if(edgeSet.has(key))seams.add(key)}
+  const result:MeshData={name:mesh.name,vertices,edges,faces,seams:[...seams].map(key=>key.split(':').map(Number) as [number,number])},validation=validateMeshData(result)
+  if(!validation.valid)throw new Error('Solidify produced invalid topology: '+validation.errors.join('; '))
+  return result
 }
 
 /** Apply geometric modifiers in order; instance modifiers are evaluated separately. */
@@ -218,6 +270,7 @@ export function evaluateMeshModifiers(mesh: MeshData, modifiers: readonly Object
     if (modifier.type === 'mirror') return mirrorMesh(current, modifier)
     if (modifier.type === 'bevel') return bevelFaces(current, modifier.faces, modifier.width, modifier.depth)
     if (modifier.type === 'subdivision') return subdivideCatmullClark(current, modifier.levels)
+    if (modifier.type === 'solidify') return solidifyMesh(current, modifier)
     return current
   }, mesh)
 }

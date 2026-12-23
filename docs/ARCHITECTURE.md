@@ -105,3 +105,10 @@ Keep the editor usable on mid-range Android: cap device pixel ratio, use instanc
 - Current supported modifiers: Array, Mirror and Bevel. Subdivision remains planned.
 - The stack is limited to eight entries, modifier IDs must be unique, and the UI supports immutable up/down reordering through scene history.
 - Array evaluation is bounded to 2,000 generated instances. Mesh modifiers are evaluated in stored stack order, and the same evaluated mesh data is used by viewport rendering and GLB export.
+
+
+## Modifier UV seam propagation
+- Mirror evaluation carries each marked source edge to its reflected counterpart when that edge exists in the evaluated topology.
+- Catmull–Clark subdivision splits each marked seam edge at its generated edge point and records both child edges for the next level.
+- Per-face-corner UV values remain independently interpolated; seam metadata is editor-owned and survives modifier evaluation without welding UV corners.
+- This is not a weighted crease system: explicit crease/sharpness weights and Blender's full edge attribute model remain future work.
