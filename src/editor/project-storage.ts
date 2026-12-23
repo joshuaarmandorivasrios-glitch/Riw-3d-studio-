@@ -123,8 +123,9 @@ export async function loadProjectDocument<TObject>(projectId = 'riw3d-active-pro
   const database = await openDatabase()
   try {
     const transaction = database.transaction(PROJECT_STORE, 'readonly')
+    const done = transactionDone(transaction)
     const result = await requestResult(transaction.objectStore(PROJECT_STORE).get(projectId)) as ProjectDocument<TObject> | undefined
-    await transactionDone(transaction)
+    await done
     return result ?? null
   } finally {
     database.close()
@@ -135,8 +136,9 @@ export async function saveProjectDocument<TObject>(document: ProjectDocument<TOb
   const database = await openDatabase()
   try {
     const transaction = database.transaction(PROJECT_STORE, 'readwrite')
+    const done = transactionDone(transaction)
     transaction.objectStore(PROJECT_STORE).put(document)
-    await transactionDone(transaction)
+    await done
   } finally {
     database.close()
   }
@@ -152,19 +154,20 @@ export async function saveRecoverySnapshot<TObject>(
     projectId: document.id,
     createdAt: new Date().toISOString(),
     reason,
-    document: structuredClone(document),
+    document: JSON.parse(JSON.stringify(document)) as ProjectDocument<TObject>,
   }
   try {
     const transaction = database.transaction(RECOVERY_STORE, 'readwrite')
+    const done = transactionDone(transaction)
     const store = transaction.objectStore(RECOVERY_STORE)
-    store.add(snapshot)
     const existing = await requestResult(store.index('projectId').getAll(document.id)) as RecoverySnapshot<TObject>[]
+    store.add(snapshot)
     const excess = existing.length + 1 - MAX_RECOVERY_SNAPSHOTS
     if (excess > 0) {
       existing.sort((a, b) => a.createdAt.localeCompare(b.createdAt))
       for (const old of existing.slice(0, excess)) store.delete(old.id)
     }
-    await transactionDone(transaction)
+    await done
     return snapshot
   } finally {
     database.close()
@@ -175,8 +178,9 @@ export async function listRecoverySnapshots<TObject>(projectId = 'riw3d-active-p
   const database = await openDatabase()
   try {
     const transaction = database.transaction(RECOVERY_STORE, 'readonly')
+    const done = transactionDone(transaction)
     const result = await requestResult(transaction.objectStore(RECOVERY_STORE).index('projectId').getAll(projectId)) as RecoverySnapshot<TObject>[]
-    await transactionDone(transaction)
+    await done
     return result.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   } finally {
     database.close()
@@ -187,8 +191,9 @@ export async function restoreRecoverySnapshot<TObject>(snapshotId: string): Prom
   const database = await openDatabase()
   try {
     const transaction = database.transaction(RECOVERY_STORE, 'readonly')
+    const done = transactionDone(transaction)
     const snapshot = await requestResult(transaction.objectStore(RECOVERY_STORE).get(snapshotId)) as RecoverySnapshot<TObject> | undefined
-    await transactionDone(transaction)
+    await done
     return snapshot?.document ?? null
   } finally {
     database.close()
