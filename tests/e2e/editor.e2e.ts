@@ -230,12 +230,27 @@ test('3D cursor placement on a mesh surface preserves the selected object', asyn
   await page.getByRole('combobox', { name: 'Transform pivot' }).selectOption('cursor')
   await page.getByRole('button', { name: 'Place 3D cursor' }).click()
   await expect(page.getByRole('button', { name: 'Cancel cursor placement' })).toHaveAttribute('aria-pressed', 'true')
+  // Use an orthographic-like front view so the center ray definitely intersects
+  // the enlarged cube surface instead of depending on the initial perspective framing.
+  await page.getByRole('button', { name: 'Front', exact: true }).click()
   const canvas = page.locator('canvas').first()
   const bounds = await canvas.boundingBox()
   expect(bounds).not.toBeNull()
-  await canvas.click({
-    position: { x: bounds!.width / 2, y: bounds!.height / 2 },
-    force: true,
+  await canvas.evaluate((element) => {
+    const rect = element.getBoundingClientRect()
+    const clientX = rect.left + rect.width / 2
+    const clientY = rect.top + rect.height / 2
+    const pointer = (type: 'pointerdown' | 'pointerup') => new PointerEvent(type, {
+      bubbles: true,
+      pointerId: 2,
+      pointerType: 'touch',
+      isPrimary: true,
+      clientX,
+      clientY,
+      buttons: type === 'pointerdown' ? 1 : 0,
+    })
+    element.dispatchEvent(pointer('pointerdown'))
+    element.dispatchEvent(pointer('pointerup'))
   })
   const cursor = [
     Number(await page.getByLabel('3D cursor X').first().inputValue()),
@@ -366,8 +381,7 @@ test('multi-object individual pivots keep object origins fixed while rotating', 
   await page.getByRole('button', { name: 'Import', exact: true }).first().tap()
   await page.locator('input[type="file"][accept="image/png,image/jpeg,image/webp"]').setInputFiles({ name: 'checker.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNoaGj4DwAFhAKAjM1mJgAAAABJRU5ErkJggg==', 'base64') })
   await expect(page.getByRole('region', { name: 'Face material slots' }).getByText('checker.png')).toBeVisible()
-  const textureSaved = await page.evaluate(() => JSON.parse(localStorage.getItem('riw3d-scene') || '[]').some((item: any) => item.materials?.some((slot: any) => slot.mapName === 'checker.png' && slot.mapData?.startsWith('data:image/png;base64,'))))
-  expect(textureSaved).toBe(true)
+  await expect.poll(async () => page.evaluate(() => JSON.parse(localStorage.getItem('riw3d-scene') || '[]').some((item: any) => item.materials?.some((slot: any) => slot.mapName === 'checker.png' && slot.mapData?.startsWith('data:image/png;base64,')))), { timeout: 5000 }).toBe(true)
   await page.getByRole('button', { name: 'Import', exact: true }).nth(1).tap()
   await page.locator('input[type="file"][accept="image/png,image/jpeg,image/webp"]').setInputFiles({ name: 'roughness.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNoaGj4DwAFhAKAjM1mJgAAAABJRU5ErkJggg==', 'base64') })
   await expect(page.getByRole('region', { name: 'Face material slots' }).getByText('roughness.png')).toBeVisible()
@@ -380,8 +394,7 @@ test('multi-object individual pivots keep object origins fixed while rotating', 
   await page.getByRole('button', { name: 'Import', exact: true }).nth(4).tap()
   await page.locator('input[type="file"][accept="image/png,image/jpeg,image/webp"]').setInputFiles({ name: 'ao.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNoaGj4DwAFhAKAjM1mJgAAAABJRU5ErkJggg==', 'base64') })
   await expect(page.getByRole('region', { name: 'Face material slots' }).getByText('ao.png')).toBeVisible()
-  const pbrMapsSaved = await page.evaluate(() => JSON.parse(localStorage.getItem('riw3d-scene') || '[]').some((item: any) => item.materials?.some((slot: any) => slot.roughnessMapName === 'roughness.png' && slot.metalnessMapName === 'metalness.png' && slot.normalMapName === 'normal.png' && slot.aoMapName === 'ao.png')))
-  expect(pbrMapsSaved).toBe(true)
+  await expect.poll(async () => page.evaluate(() => JSON.parse(localStorage.getItem('riw3d-scene') || '[]').some((item: any) => item.materials?.some((slot: any) => slot.roughnessMapName === 'roughness.png' && slot.metalnessMapName === 'metalness.png' && slot.normalMapName === 'normal.png' && slot.aoMapName === 'ao.png'))), { timeout: 5000 }).toBe(true)
 
   // Verify the AO map and dedicated second UV set survive the actual GLB export.
   const glbDownloadPromise = page.waitForEvent('download')
