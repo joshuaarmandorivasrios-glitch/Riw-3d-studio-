@@ -160,12 +160,15 @@ export async function saveRecoverySnapshot<TObject>(
     const transaction = database.transaction(RECOVERY_STORE, 'readwrite')
     const done = transactionDone(transaction)
     const store = transaction.objectStore(RECOVERY_STORE)
-    const existing = await requestResult(store.index('projectId').getAll(document.id)) as RecoverySnapshot<TObject>[]
-    store.add(snapshot)
-    const excess = existing.length + 1 - MAX_RECOVERY_SNAPSHOTS
-    if (excess > 0) {
-      existing.sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-      for (const old of existing.slice(0, excess)) store.delete(old.id)
+    const existingRequest = store.index('projectId').getAll(document.id)
+    existingRequest.onsuccess = () => {
+      const existing = existingRequest.result as RecoverySnapshot<TObject>[]
+      store.add(snapshot)
+      const excess = existing.length + 1 - MAX_RECOVERY_SNAPSHOTS
+      if (excess > 0) {
+        existing.sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+        for (const old of existing.slice(0, excess)) store.delete(old.id)
+      }
     }
     await done
     return snapshot
