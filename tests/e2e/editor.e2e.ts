@@ -234,7 +234,7 @@ test('3D cursor placement on a mesh surface preserves the selected object', asyn
   const bounds = await canvas.boundingBox()
   expect(bounds).not.toBeNull()
   await canvas.click({
-    position: { x: bounds!.width / 2, y: bounds!.height * 0.4 },
+    position: { x: bounds!.width / 2, y: bounds!.height / 2 },
     force: true,
   })
   const cursor = [
