@@ -236,22 +236,9 @@ test('3D cursor placement on a mesh surface preserves the selected object', asyn
   const canvas = page.locator('canvas').first()
   const bounds = await canvas.boundingBox()
   expect(bounds).not.toBeNull()
-  await canvas.evaluate((element) => {
-    const rect = element.getBoundingClientRect()
-    const clientX = rect.left + rect.width / 2
-    const clientY = rect.top + rect.height / 2
-    const pointer = (type: 'pointerdown' | 'pointerup') => new PointerEvent(type, {
-      bubbles: true,
-      pointerId: 2,
-      pointerType: 'touch',
-      isPrimary: true,
-      clientX,
-      clientY,
-      buttons: type === 'pointerdown' ? 1 : 0,
-    })
-    element.dispatchEvent(pointer('pointerdown'))
-    element.dispatchEvent(pointer('pointerup'))
-  })
+  // Use Playwright's real touch input so React Three Fiber receives the
+  // complete pointer lifecycle and performs its normal raycast/hit testing.
+  await canvas.tap({ position: { x: bounds!.width / 2, y: bounds!.height / 2 } })
   const cursor = [
     Number(await page.getByLabel('3D cursor X').first().inputValue()),
     Number(await page.getByLabel('3D cursor Y').first().inputValue()),
@@ -417,8 +404,7 @@ test('multi-object individual pivots keep object origins fixed while rotating', 
   expect(glbDocument.meshes?.some(mesh => mesh.primitives?.some(primitive => primitive.attributes?.TEXCOORD_1 !== undefined))).toBe(true)
 
   await page.getByRole('button', { name: 'Remove', exact: true }).last().tap()
-  const aoRemoved = await page.evaluate(() => JSON.parse(localStorage.getItem('riw3d-scene') || '[]').some((item: any) => item.materials?.some((slot: any) => slot.mapName === 'checker.png' && slot.normalMapData !== undefined && slot.aoMapData === undefined)))
-  expect(aoRemoved).toBe(true)
+  await expect.poll(async () => page.evaluate(() => JSON.parse(localStorage.getItem('riw3d-scene') || '[]').some((item: any) => item.materials?.some((slot: any) => slot.mapName === 'checker.png' && slot.normalMapData !== undefined && slot.aoMapData === undefined))), { timeout: 5000 }).toBe(true)
   await expect(page.getByRole('slider', { name: 'UV island margin' })).toBeVisible()
   await page.getByRole('slider', { name: 'UV island margin' }).press('ArrowRight')
   await expect(page.getByRole('slider', { name: 'UV island margin' })).toHaveValue('0.03')
