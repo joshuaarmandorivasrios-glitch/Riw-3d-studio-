@@ -1111,3 +1111,15 @@ A roadmap item is complete only when its implementation exists, automated checks
 - CI run `51151433534` passed TypeScript validation, geometry tests and production build; 28/29 Android-sized browser tests passed. The new cursor-placement test timed out because the mobile transform panel overlays the center of the canvas and intercepted Playwright's hit-tested click.
 - Updated the test to dispatch a touch `PointerEvent` directly on the canvas at the same viewport coordinate. This isolates the renderer's raycast and placement behavior from the unrelated overlay hit-test. It does not claim a full physical-device touch test.
 - The app placement code was not changed by this test correction. Await a fresh complete CI run before marking the placement phase validated.
+
+
+## 2026-12-22 — Phase 1 persistence foundation
+
+- Added `src/editor/project-storage.ts`: versioned RIW project documents (schema v2), a stable project/scene envelope, IndexedDB project storage, and bounded recovery snapshots.
+- Added migration from the legacy `riw3d-scene` localStorage array and the version-one native RIW export shape. Valid v2 documents with multiple scenes are preserved by the schema layer so scene management can be added without another storage-format break.
+- Integrated IndexedDB hydration into the editor and debounced autosave after scene changes. The editor flushes a project save and recovery checkpoint when the page becomes hidden or is leaving; manual Save also writes a recovery checkpoint.
+- Recovery history is capped at 20 snapshots per project. The legacy localStorage scene key remains as a compatibility fallback; when IndexedDB is unavailable, the editor reports the fallback storage mode instead of claiming IndexedDB was used.
+- Added unit tests for v2 document creation, legacy scene-array migration, v1 project migration, valid multi-scene document preservation and malformed-data fallback.
+- Scope boundary: the recovery data layer exists, but users still need a recovery browser/restore flow, portable backup/restore UX, and multi-scene editor controls. Linked assets, asset library and saved workspaces remain pending.
+- Commits: `e8d7307`, `2ecaf92`, `8873dbb`, `0c351d2`, `59a0b0c`, `80e853a`. Latest branch head: `80e853a911d09e8b83c70f4036801166eaac0324`.
+- Validation: latest-head GitHub Actions run is pending; do not mark this persistence batch validated until TypeScript, geometry tests, production build and Android-sized browser smoke tests finish. No physical Android-device test is claimed.
