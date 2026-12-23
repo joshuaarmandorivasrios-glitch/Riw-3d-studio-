@@ -10,6 +10,7 @@ import { getBoundaryEdgeSelection, getBoundaryVertexSelection, getConnectedEdgeS
 import { useRiwMcpBridge } from './ai/mcp-bridge'
 import { evaluateMeshModifiers, evaluateModifierOffsets, moveModifierInStack, type ObjectModifier } from './geometry/modifiers'
 import { applyMultiObjectTransform, findNearestGeometryPoint, shouldCommitTransformDrag } from './editor/transforms'
+import { createProjectDocument, loadProjectDocument, migrateLegacyProject, saveProjectDocument, saveRecoverySnapshot } from './editor/project-storage'
 
 type MaterialTextureChannel = 'baseColor'|'roughness'|'metalness'|'normal'|'ao'
 type MaterialSlot = { name: string; color: string; roughness: number; metalness: number; mapData?: string; mapName?: string; roughnessMapData?: string; roughnessMapName?: string; metalnessMapData?: string; metalnessMapName?: string; normalMapData?: string; normalMapName?: string; aoMapData?: string; aoMapName?: string }
@@ -385,6 +386,12 @@ export default function App() {
   const [showCreate,setShowCreate]=useState(false)
   const [showQuickGuide,setShowQuickGuide]=useState(true)
   const [saved,setSaved]=useState(true)
+  const [storageReady,setStorageReady]=useState(false)
+  const [storageMode,setStorageMode]=useState<'indexeddb'|'legacy'>('indexeddb')
+  const projectCreatedAt=useRef(new Date().toISOString())
+  const initialItemsRef=useRef(items)
+  const hasUserEditedRef=useRef(false)
+  const lastRecoveryAt=useRef(0)
   const [toast,setToast]=useState('')
   const [performance,setPerformance]=useState<PerformanceStats>({fps:0,calls:0,triangles:0,geometries:0,textures:0})
   const [showPerformance,setShowPerformance]=useState(false)
@@ -422,7 +429,7 @@ export default function App() {
   const mobileTools=<><div className="mobile-tool-strip"><button className={tool==='select'?'active':''} onClick={()=>setTool('select')}><MousePointer2 size={15}/> Select</button><button className={tool==='translate'?'active':''} onClick={()=>setTool('translate')}><Move3D size={15}/> Move</button><button className={tool==='rotate'?'active':''} onClick={()=>setTool('rotate')}><Rotate3D size={15}/> Rotate</button><button className={tool==='scale'?'active':''} onClick={()=>setTool('scale')}><Maximize2 size={15}/> Scale</button><button type="button" className={snapEnabled?'active':''} aria-pressed={snapEnabled} onClick={()=>setSnapEnabled(value=>!value)}>Snap {snapEnabled?'ON':'OFF'}</button><label className="transform-snap-step"><span>Step</span><select aria-label="Transform snap step" value={snapStep} onChange={event=>setSnapStep(Number(event.target.value))}><option value={0.1}>0.1</option><option value={0.25}>0.25</option><option value={0.5}>0.5</option><option value={1}>1.0</option></select></label></div><div className="transform-options" aria-label="Transform orientation and axis constraints"><div className="transform-option-row"><span>ORIENTATION</span><div role="group" aria-label="Transform orientation"><button type="button" className={transformSpace==='world'?'active':''} aria-pressed={transformSpace==='world'} onClick={()=>setTransformSpace('world')}>Global</button><button type="button" className={transformSpace==='local'?'active':''} aria-pressed={transformSpace==='local'} onClick={()=>setTransformSpace('local')}>Local</button></div></div><div className="transform-option-row"><span>AXIS CONSTRAINTS</span><div role="group" aria-label="Transform axis constraints">{(['X','Y','Z'] as const).map((axis,index)=><button type="button" key={axis} className={transformAxes[index]?'active':''} aria-label={'Constrain '+axis+' axis'} aria-pressed={transformAxes[index]} onClick={()=>setTransformAxes(current=>current.map((value,i)=>i===index?(current.filter(Boolean).length===1&&value?true:!value):value) as [boolean,boolean,boolean])}>{axis}</button>)}</div></div><small>At least one axis remains enabled.</small></div><div className="transform-options" aria-label="Geometry snapping"><label>SNAP TARGET<select aria-label="Geometry snap target" value={geometrySnapTarget} onChange={event=>setGeometrySnapTarget(event.target.value as 'vertex'|'edge'|'face')}><option value="vertex">Nearest vertex</option><option value="edge">Nearest point on edge</option><option value="face">Nearest point on face</option></select></label><button type="button" disabled={!active||items.filter(item=>item.visible&&item.id!==active.id&&item.kind!=='reference').length===0} onClick={snapSelectedToGeometry}>Snap origin to geometry</button><small>One-shot alignment to the nearest feature on another visible mesh; use Undo to restore.</small></div></>
   const completeKnifeStroke=(preview:{itemId:string;faceIndex:number;points:Vec3[];faceIndices:number[]})=>{setKnifePreview(preview);setKnifeMode(false);notify('Knife preview ready · confirm to cut or cancel to discard')}
   const commitSculptStroke=(itemId:string,centers:Vec3[])=>{const target=items.find(item=>item.id===itemId);if(!target?.meshData)return;try{const meshData=sculptMeshStroke(target.meshData,centers,sculptRadius,sculptStrength,sculptBrush);applyScene(items.map(item=>item.id===itemId?{...item,meshData}:item));notify(sculptBrush+' stroke applied · '+centers.length+' touch samples')}catch(error){notify(error instanceof Error?error.message:'Sculpt stroke failed')}}
-  const applyScene=(next:Item[])=>{const normalized=next.map(item=>{const previous=items.find(current=>current.id===item.id);return item.meshData?{...item,meshData:preserveEdgeSeams(previous?.meshData,item.meshData)}:item});setItems(normalized);setHistory(prev=>[...prev.slice(0,historyIndex+1),normalized.map(x=>({...x,position:[...x.position] as [number,number,number],rotation:[...x.rotation] as [number,number,number],scale:[...x.scale] as [number,number,number]}))].slice(-60));setHistoryIndex(i=>Math.min(i+1,59))}
+  const applyScene=(next:Item[])=>{hasUserEditedRef.current=true;const normalized=next.map(item=>{const previous=items.find(current=>current.id===item.id);return item.meshData?{...item,meshData:preserveEdgeSeams(previous?.meshData,item.meshData)}:item});setItems(normalized);setHistory(prev=>[...prev.slice(0,historyIndex+1),normalized.map(x=>({...x,position:[...x.position] as [number,number,number],rotation:[...x.rotation] as [number,number,number],scale:[...x.scale] as [number,number,number]}))].slice(-60));setHistoryIndex(i=>Math.min(i+1,59))}
   const applySafeOptimization=(itemId:string)=>{
     const target=items.find(item=>item.id===itemId)
     if(!target)return
@@ -464,7 +471,76 @@ export default function App() {
   const undo=()=>{if(historyIndex<=0)return;const next=history[historyIndex-1];setItems(next);setHistoryIndex(i=>i-1);setOptimizationReport(null);notify('Cambio deshecho')}
   const redo=()=>{if(historyIndex>=history.length-1)return;const next=history[historyIndex+1];setItems(next);setHistoryIndex(i=>i+1);setOptimizationReport(null);notify('Cambio restaurado')}
   const notify=(s:string)=>{setToast(s);window.setTimeout(()=>setToast(''),4500)}
-  useEffect(()=>{localStorage.setItem('riw3d-scene',JSON.stringify(items));setSaved(true)},[items])
+  useEffect(()=>{
+    let mounted=true
+    const hydrate=async()=>{
+      try{
+        const stored=await loadProjectDocument<Item>()
+        if(!mounted)return
+        if(stored){
+          const activeScene=stored.scenes.find(scene=>scene.id===stored.activeSceneId)||stored.scenes[0]
+          if(activeScene&&!hasUserEditedRef.current){
+            setItems(activeScene.objects.map(item=>({...item,collection:item.collection||activeScene.name})))
+            setSelected(activeScene.objects[0]?.id||null)
+            setSelectedIds(activeScene.objects[0]?.id?[activeScene.objects[0].id]:[])
+            setProjectName(stored.name)
+            projectCreatedAt.current=stored.createdAt
+          }
+        }else{
+          const legacyText=localStorage.getItem('riw3d-scene')
+          const legacyRaw=legacyText?JSON.parse(legacyText):null
+          const migrated=migrateLegacyProject<Item>(legacyRaw,initialItemsRef.current)
+          await saveProjectDocument(migrated)
+          projectCreatedAt.current=migrated.createdAt
+          if(!hasUserEditedRef.current)setProjectName(migrated.name)
+        }
+        setStorageMode('indexeddb')
+      }catch{
+        if(mounted)setStorageMode('legacy')
+      }finally{
+        if(mounted)setStorageReady(true)
+      }
+    }
+    void hydrate()
+    return()=>{mounted=false}
+  },[])
+  useEffect(()=>{
+    if(!storageReady)return
+    setSaved(false)
+    const projectDocument=createProjectDocument(items,projectName,projectCreatedAt.current)
+    projectDocument.updatedAt=new Date().toISOString()
+    const persist=async(reason:'autosave'|'visibility',makeRecovery:boolean)=>{
+      let indexedDbSaved=false
+      try{
+        await saveProjectDocument(projectDocument)
+        indexedDbSaved=true
+        setStorageMode('indexeddb')
+      }catch{
+        setStorageMode('legacy')
+      }
+      try{localStorage.setItem('riw3d-scene',JSON.stringify(items))}catch{}
+      if(indexedDbSaved&&makeRecovery){
+        try{
+          await saveRecoverySnapshot(projectDocument,reason)
+          lastRecoveryAt.current=Date.now()
+        }catch{}
+      }
+      if(!indexedDbSaved){
+        try{localStorage.setItem('riw3d-project-fallback',JSON.stringify(projectDocument))}catch{}
+      }
+      setSaved(indexedDbSaved||localStorage.getItem('riw3d-scene')!==null)
+    }
+    const timer=window.setTimeout(()=>{void persist('autosave',Date.now()-lastRecoveryAt.current>30000)},650)
+    const flush=()=>{void persist('visibility',true)}
+    const onVisibility=()=>{if(document.visibilityState==='hidden')flush()}
+    document.addEventListener('visibilitychange',onVisibility)
+    window.addEventListener('pagehide',flush)
+    return()=>{
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange',onVisibility)
+      window.removeEventListener('pagehide',flush)
+    }
+  },[items,projectName,storageReady])
   const addObject=(kind:string)=>{const name=kind[0].toUpperCase()+kind.slice(1);const item:Item={id:uid(),name,kind,position:[items.length%3-1,.55,Math.floor(items.length/3)],rotation:[0,0,0],scale:[1,1,1],color:'#a8b6aa',visible:true,collection:'Scene'};applyScene([...items,item]);setSelected(item.id);setShowCreate(false);setMobileTab('settings');notify(name+' añadido')}
   const addMaterialTexture=async(file?:File,channel:MaterialTextureChannel='baseColor')=>{
     if(!file||!active)return
@@ -608,7 +684,30 @@ export default function App() {
     }catch(error){notify(error instanceof Error?error.message:'No se pudo ajustar a la geometría')}
   }
   const updateAxis=(key:'position'|'rotation'|'scale',axis:number,value:number)=>{if(!active||!Number.isFinite(value))return;const next=[...active[key]] as [number,number,number];next[axis]=key==='rotation'?THREE.MathUtils.degToRad(value):value;update(key,next)}
-  const save=()=>{localStorage.setItem('riw3d-scene',JSON.stringify(items));setSaved(true);notify('Proyecto guardado en este dispositivo')}
+  const save=async()=>{
+    const projectDocument=createProjectDocument(items,projectName,projectCreatedAt.current)
+    projectDocument.updatedAt=new Date().toISOString()
+    try{
+      await saveProjectDocument(projectDocument)
+      await saveRecoverySnapshot(projectDocument,'manual')
+      lastRecoveryAt.current=Date.now()
+      localStorage.setItem('riw3d-scene',JSON.stringify(items))
+      setStorageMode('indexeddb')
+      setSaved(true)
+      notify('Proyecto y punto de recuperación guardados')
+    }catch{
+      try{
+        localStorage.setItem('riw3d-scene',JSON.stringify(items))
+        localStorage.setItem('riw3d-project-fallback',JSON.stringify(projectDocument))
+        setStorageMode('legacy')
+        setSaved(true)
+        notify('Guardado de compatibilidad local · IndexedDB no disponible')
+      }catch{
+        setSaved(false)
+        notify('No hay espacio disponible para guardar el proyecto')
+      }
+    }
+  }
   const remove=()=>{if(!active)return;applyScene(items.filter(x=>x.id!==active.id));setSelected(null);notify('Objeto eliminado')}
   useEffect(()=>{
     type McpCommandDetail={id:string;method?:string;params?:Record<string,unknown>;respond:(result:unknown,error?:string)=>void}
