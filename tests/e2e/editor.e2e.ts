@@ -233,6 +233,10 @@ test('3D cursor placement on a mesh surface preserves the selected object', asyn
   // Use an orthographic-like front view so the center ray definitely intersects
   // the enlarged cube surface instead of depending on the initial perspective framing.
   await page.getByRole('button', { name: 'Front', exact: true }).click()
+  // Close the mobile properties drawer: it overlays the lower viewport and
+  // correctly intercepts touch input just as it would on a real phone.
+  await page.locator('.mobile-panel-head button').last().click()
+  await expect(page.locator('.mobile-panel')).toHaveCount(0)
   const canvas = page.locator('canvas').first()
   const bounds = await canvas.boundingBox()
   expect(bounds).not.toBeNull()
